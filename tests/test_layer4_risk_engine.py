@@ -1,0 +1,418 @@
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+
+from hats_api.layer2.contracts import MarketPhase, PhaseDirection
+from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
+from hats_api.layer4.contracts import (
+    AccountReconciliationStatus,
+    Layer4RiskPolicy,
+    RiskAccountSnapshot,
+    RiskInstrumentMetadata,
+    RiskMarketSnapshot,
+)
+from hats_api.layer4.engine import (
+    Layer4RiskEngine,
+    evaluate_open_position_guard,
+)
+from hats_api.layer4.intraday_close import (
+    AccountStateStatus,
+    IntradayClosePolicy,
+    IntradayCloseStatus,
+    OpenPosition,
+    PendingOrder,
+    PendingOrderRole,
+    TradingSessionWindow,
+)
+
+
+NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
+SYMBOL = "EURUSD"
+SOURCE = "broker-feed"
+SESSION = TradingSessionWindow(
+    symbol=SYMBOL,
+    session_id="EURUSD-2026-12-26",
+    schedule_version="broker-calendar-v1",
+    session_open_utc=NOW - timedelta(hours=4),
+    session_close_utc=NOW + timedelta(hours=6),
+)
+
+
+def policy():
+    return Layer4RiskPolicy(
+        max_risk_per_trade_fraction=Decimal("0.01"),
+        max_daily_drawdown_fraction=Decimal("0.03"),
+        max_daily_trades=5,
+        max_open_positions=2,
+        max_open_orders=3,
+        max_leverage=Decimal("3"),
+        max_notional_account_currency=Decimal("100000"),
+        max_spread_price=Decimal("0.00030"),
+        max_quote_age_seconds=5,
+        max_account_state_age_seconds=30,
+        max_signal_age_seconds=3600,
+        authorization_ttl_seconds=60,
+        stop_loss_atr=Decimal("1.0"),
+        take_profit_atr=Decimal("2.0"),
+        minimum_reward_risk_ratio=Decimal("1.5"),
+        max_entry_drift_atr=Decimal("0.5"),
+    )
+
+
+def account(**overrides):
+    values = {
+        "account_id": "paper-account-1",
+        "account_currency": "USD",
+        "balance": Decimal("10000"),
+        "equity": Decimal("10000"),
+        "session_start_equity": Decimal("10000"),
+        "available_margin": Decimal("5000"),
+        "current_leverage": Decimal("0"),
+        "daily_trade_count": 0,
+        "open_position_count": 0,
+        "open_order_count": 0,
+        "reconciliation_status": AccountReconciliationStatus.RECONCILED,
+        "broker_connected": True,
+        "as_of_utc": NOW - timedelta(seconds=1),
+    }
+    values.update(overrides)
+    return RiskAccountSnapshot(**values)
+
+
+def instrument(**overrides):
+    values = {
+        "symbol": SYMBOL,
+        "tick_size": Decimal("0.00001"),
+        "quantity_step": Decimal("1000"),
+        "minimum_quantity": Decimal("1000"),
+        "maximum_quantity": Decimal("1000000"),
+        "risk_value_per_price_unit": Decimal("1"),
+        "notional_value_per_unit": Decimal("1"),
+        "margin_required_per_unit": Decimal("0.02"),
+        "round_trip_cost_per_unit": Decimal("0.0001"),
+    }
+    values.update(overrides)
+    return RiskInstrumentMetadata(**values)
+
+
+def market(**overrides):
+    values = {
+        "symbol": SYMBOL,
+        "source": SOURCE,
+        "bid": Decimal("1.10000"),
+        "ask": Decimal("1.10020"),
+        "quote_available_at_utc": NOW - timedelta(seconds=1),
+    }
+    values.update(overrides)
+    return RiskMarketSnapshot(**values)
+
+
+def proposal(**overrides):
+    values = {
+        "proposal_id": "a" * 64,
+        "symbol": SYMBOL,
+        "source": SOURCE,
+        "side": EntrySide.BUY,
+        "phase": MarketPhase.TREND_CONTINUATION,
+        "direction": PhaseDirection.BULLISH,
+        "reference_time_utc": NOW - timedelta(minutes=5),
+        "created_at_utc": NOW - timedelta(seconds=1),
+        "expires_at_utc": NOW + timedelta(hours=1),
+        "session_close_at_utc": SESSION.session_close_utc,
+        "reference_mid_price": Decimal("1.10010"),
+        "limit_price": Decimal("1.09985"),
+        "tick_size": Decimal("0.00001"),
+        "atr": Decimal("0.001"),
+        "limit_offset_atr": Decimal("0.25"),
+        "stop_distance_atr": Decimal("1.0"),
+        "target_distance_atr": Decimal("2.0"),
+        "expected_fill_probability": Decimal("0.75"),
+        "expected_net_r": Decimal("0.25"),
+        "signal_half_life_seconds": 1800,
+        "layer1_assessment_id": "layer1-risk-test",
+        "phase_prediction_digest": "b" * 64,
+        "feature_digest": "c" * 64,
+        "model_id": "entry-model",
+        "model_version": "1.0.0",
+        "model_artifact_sha256": "d" * 64,
+    }
+    values.update(overrides)
+    return Layer3LimitOrderProposal(**values)
+
+
+def test_layer4_authorizes_bounded_quantity_and_owns_protective_prices():
+    decision = Layer4RiskEngine(policy()).authorize(
+        proposal(),
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        now_utc=NOW,
+    )
+
+    assert decision.authorized is True
+    assert decision.veto_reasons == ()
+    authorization = decision.authorization
+    assert authorization is not None
+    assert authorization.side is EntrySide.BUY
+    assert authorization.authorized_quantity == Decimal("30000")
+    assert authorization.stop_loss_price == Decimal("1.09885")
+    assert authorization.take_profit_price == Decimal("1.10185")
+    assert authorization.risk_budget == Decimal("100.00")
+    assert authorization.expected_max_loss == Decimal("33.000000")
+    assert authorization.notional_account_currency == Decimal("30000")
+    assert authorization.projected_leverage == Decimal("3")
+    assert authorization.expires_at_utc == NOW + timedelta(seconds=60)
+    assert authorization.session_id == SESSION.session_id
+    assert authorization.session_schedule_version == SESSION.schedule_version
+
+
+@pytest.mark.parametrize(
+    ("account_overrides", "reason"),
+    [
+        ({"broker_connected": False}, "broker_disconnected"),
+        (
+            {"reconciliation_status": AccountReconciliationStatus.UNRECONCILED},
+            "account_not_reconciled",
+        ),
+        ({"daily_trade_count": 5}, "maximum_daily_trades_reached"),
+        ({"open_position_count": 2}, "maximum_open_positions_reached"),
+        ({"open_order_count": 3}, "maximum_open_orders_reached"),
+        (
+            {"equity": Decimal("9700")},
+            "daily_drawdown_limit_reached",
+        ),
+        ({"current_leverage": Decimal("3")}, "maximum_leverage_reached"),
+    ],
+)
+def test_layer4_account_state_has_absolute_veto(account_overrides, reason):
+    decision = Layer4RiskEngine(policy()).authorize(
+        proposal(),
+        account(**account_overrides),
+        instrument(),
+        market(),
+        session=SESSION,
+        now_utc=NOW,
+    )
+    assert decision.authorized is False
+    assert reason in decision.veto_reasons
+
+
+def test_layer4_vetoes_stale_wide_or_mismatched_market_data():
+    engine = Layer4RiskEngine(policy())
+    stale = engine.authorize(
+        proposal(),
+        account(),
+        instrument(),
+        market(quote_available_at_utc=NOW - timedelta(seconds=10)),
+        session=SESSION,
+        now_utc=NOW,
+    )
+    wide = engine.authorize(
+        proposal(),
+        account(),
+        instrument(),
+        market(ask=Decimal("1.10050")),
+        session=SESSION,
+        now_utc=NOW,
+    )
+    mismatched = engine.authorize(
+        proposal(),
+        account(),
+        instrument(),
+        market(source="other-feed"),
+        session=SESSION,
+        now_utc=NOW,
+    )
+    assert "market_quote_stale" in stale.veto_reasons
+    assert "maximum_spread_exceeded" in wide.veto_reasons
+    assert "market_source_mismatch" in mismatched.veto_reasons
+
+
+def test_layer4_requires_exact_broker_session_and_preclose_cutoff():
+    engine = Layer4RiskEngine(policy())
+    no_schedule = engine.authorize(
+        proposal(),
+        account(),
+        instrument(),
+        market(),
+        session=None,
+        now_utc=NOW,
+    )
+    assert no_schedule.veto_reasons == ("broker_session_schedule_unavailable",)
+
+    late = NOW + timedelta(hours=4, minutes=30)
+    late_session = TradingSessionWindow(
+        symbol=SYMBOL,
+        session_id=SESSION.session_id,
+        schedule_version=SESSION.schedule_version,
+        session_open_utc=SESSION.session_open_utc,
+        session_close_utc=SESSION.session_close_utc,
+    )
+    close_decision = engine.authorize(
+        proposal(
+            created_at_utc=late - timedelta(seconds=1),
+            expires_at_utc=SESSION.session_close_utc - timedelta(minutes=30),
+        ),
+        account(as_of_utc=late - timedelta(seconds=1)),
+        instrument(),
+        market(quote_available_at_utc=late - timedelta(seconds=1)),
+        session=late_session,
+        now_utc=late,
+    )
+    assert "intraday_close_buffer_reached" in close_decision.veto_reasons
+    assert "proposal_expiry_exceeds_intraday_cutoff" in close_decision.veto_reasons
+
+
+def test_layer4_requires_minimum_executable_quantity_and_margin():
+    decision = Layer4RiskEngine(policy()).authorize(
+        proposal(),
+        account(available_margin=Decimal("1")),
+        instrument(),
+        market(),
+        session=SESSION,
+        now_utc=NOW,
+    )
+    assert decision.authorized is False
+    assert "authorized_quantity_below_instrument_minimum" in decision.veto_reasons
+
+
+def test_layer4_position_guard_uses_same_session_close_policy():
+    position = OpenPosition(
+        position_id="position-1",
+        symbol=SYMBOL,
+        opened_at_utc=SESSION.session_open_utc + timedelta(hours=1),
+        quantity=Decimal("1000"),
+    )
+    entry = PendingOrder(
+        order_id="entry-1",
+        symbol=SYMBOL,
+        role=PendingOrderRole.ENTRY,
+        submitted_at_utc=NOW - timedelta(minutes=1),
+    )
+    stop = PendingOrder(
+        order_id="stop-1",
+        symbol=SYMBOL,
+        role=PendingOrderRole.PROTECTIVE_STOP,
+        submitted_at_utc=NOW - timedelta(minutes=1),
+    )
+    cutoff = SESSION.session_close_utc - timedelta(minutes=90)
+    decision = evaluate_open_position_guard(
+        account(open_position_count=1, open_order_count=2),
+        SYMBOL,
+        SESSION,
+        (position,),
+        (entry, stop),
+        policy(),
+        now_utc=cutoff,
+    )
+    assert decision.halt_new_entries is True
+    assert decision.force_flatten is True
+    assert decision.cancel_pending_entry_ids == ("entry-1",)
+    assert decision.close_position_ids == ("position-1",)
+    assert decision.intraday_status is IntradayCloseStatus.CLOSE_REQUIRED
+
+
+def test_daily_loss_guard_flattens_positions_and_cancels_entry_orders():
+    position = OpenPosition(
+        position_id="position-2",
+        symbol=SYMBOL,
+        opened_at_utc=SESSION.session_open_utc + timedelta(hours=1),
+        quantity=Decimal("1000"),
+    )
+    entry = PendingOrder(
+        order_id="entry-2",
+        symbol=SYMBOL,
+        role=PendingOrderRole.ENTRY,
+        submitted_at_utc=NOW - timedelta(minutes=1),
+    )
+    decision = evaluate_open_position_guard(
+        account(
+            equity=Decimal("9700"),
+            open_position_count=1,
+            open_order_count=1,
+        ),
+        SYMBOL,
+        SESSION,
+        (position,),
+        (entry,),
+        policy(),
+        now_utc=NOW,
+    )
+    assert decision.force_flatten is True
+    assert decision.cancel_pending_entry_ids == ("entry-2",)
+    assert "daily_drawdown_limit_reached" in decision.reasons
+
+
+def test_position_guard_fails_closed_on_unreconciled_state():
+    position = OpenPosition(
+        position_id="position-3",
+        symbol=SYMBOL,
+        opened_at_utc=SESSION.session_open_utc + timedelta(hours=1),
+        quantity=Decimal("1000"),
+    )
+    decision = evaluate_open_position_guard(
+        account(
+            reconciliation_status=AccountReconciliationStatus.UNRECONCILED,
+            open_position_count=1,
+        ),
+        SYMBOL,
+        SESSION,
+        (position,),
+        (),
+        policy(),
+        now_utc=NOW,
+    )
+    assert decision.halt_new_entries is True
+    assert decision.force_flatten is False
+    assert decision.manual_intervention_required is True
+    assert decision.reconcile_required is True
+    assert decision.intraday_status is IntradayCloseStatus.ACCOUNT_STATE_UNRECONCILED
+
+
+def test_risk_policy_requires_explicit_environment_configuration(monkeypatch):
+    names = (
+        "MAX_RISK_PER_TRADE_FRACTION",
+        "MAX_DAILY_DRAWDOWN_FRACTION",
+        "MAX_LEVERAGE",
+        "MAX_NOTIONAL_ACCOUNT_CURRENCY",
+        "MAX_SPREAD_PRICE",
+        "STOP_LOSS_ATR",
+        "TAKE_PROFIT_ATR",
+        "MINIMUM_REWARD_RISK_RATIO",
+        "MAX_ENTRY_DRIFT_ATR",
+        "MAX_DAILY_TRADES",
+        "MAX_OPEN_POSITIONS",
+        "MAX_OPEN_ORDERS",
+        "MAX_QUOTE_AGE_SECONDS",
+        "MAX_ACCOUNT_STATE_AGE_SECONDS",
+        "MAX_SIGNAL_AGE_SECONDS",
+        "AUTHORIZATION_TTL_SECONDS",
+    )
+    for name in names:
+        monkeypatch.delenv(f"HATS_L4_{name}", raising=False)
+    with pytest.raises(ValueError, match="required Layer 4 setting"):
+        Layer4RiskPolicy.from_env()
+
+
+def test_risk_policy_rejects_invalid_stop_target_ratio():
+    with pytest.raises(ValueError, match="below minimum_reward_risk_ratio"):
+        Layer4RiskPolicy(
+            max_risk_per_trade_fraction=Decimal("0.01"),
+            max_daily_drawdown_fraction=Decimal("0.03"),
+            max_daily_trades=5,
+            max_open_positions=2,
+            max_open_orders=3,
+            max_leverage=Decimal("3"),
+            max_notional_account_currency=Decimal("100000"),
+            max_spread_price=Decimal("0.0003"),
+            max_quote_age_seconds=5,
+            max_account_state_age_seconds=30,
+            max_signal_age_seconds=3600,
+            authorization_ttl_seconds=60,
+            stop_loss_atr=Decimal("2"),
+            take_profit_atr=Decimal("2"),
+            minimum_reward_risk_ratio=Decimal("1.5"),
+            max_entry_drift_atr=Decimal("0.5"),
+        )
