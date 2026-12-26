@@ -161,6 +161,10 @@ def validate_layer1_feature_history(
     maximum_evaluation_lag = max(evaluation_lags)
 
     config_digests = {item.feature_config_digest for item in history}
+    if "0" * 64 in config_digests:
+        raise Layer1ValidationError(
+            "legacy feature batches lack feature configuration provenance"
+        )
     if len(config_digests) != 1:
         raise Layer1ValidationError(
             "feature history must use one feature configuration"
