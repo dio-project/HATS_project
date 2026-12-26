@@ -62,7 +62,7 @@ def _dependencies(feature_id: str) -> tuple[str, ...]:
             return ("P.VOL.RANGE",)
         if feature_id.endswith("TRUE_RANGE"):
             return ("P.VOL.TRUE_RANGE",)
-        if feature_id.endswith("RELATIVE") or feature_id.endswith("PERCENTILE"):
+        if feature_id.endswith(("RELATIVE", "PERCENTILE")):
             return ("P.VOL.REALIZED", "P.ROLLING.MEDIAN")
         if feature_id.endswith("REALIZED"):
             return ("P.VOL.REALIZED",)
