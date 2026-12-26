@@ -24,6 +24,7 @@ class PhaseTrainingExample:
 
     symbol: str
     source: str
+    session_id: str
     reference_time_utc: datetime
     label_end_utc: datetime
     features: Mapping[str, Decimal]
@@ -37,10 +38,12 @@ class PhaseTrainingExample:
             raise PhaseDatasetError("label horizon must end after the feature reference")
         symbol = self.symbol.strip().upper()
         source = self.source.strip()
-        if len(symbol) < 3 or len(symbol) > 20 or not source:
+        session = self.session_id.strip()
+        if len(symbol) < 3 or len(symbol) > 20 or not source or not session:
             raise PhaseDatasetError("training example requires a valid symbol and source")
         object.__setattr__(self, "symbol", symbol)
         object.__setattr__(self, "source", source)
+        object.__setattr__(self, "session_id", session)
         if not isinstance(self.label, MarketPhase) or not isinstance(self.direction, PhaseDirection):
             raise PhaseDatasetError("training example label and direction must use Layer 2 enums")
         if set(self.features) != set(PHASE_FEATURES):
@@ -78,13 +81,20 @@ def build_phase_training_example(
         raise PhaseDatasetError("training inputs must be validated Layer 2 1H vectors")
     if not isinstance(label, PhaseLabelResult):
         raise PhaseDatasetError("label must be PhaseLabelResult")
-    if model_input.candle_close_time_utc != label.reference_time_utc:
-        raise PhaseDatasetError("feature and label reference timestamps must match")
+    if (
+        model_input.candle_close_time_utc != label.reference_time_utc
+        or model_input.symbol != label.symbol
+        or model_input.source != label.source
+    ):
+        raise PhaseDatasetError(
+            "feature and label symbol, source, and reference timestamp must match"
+        )
     if label.phase is None or label.horizon_end_utc is None:
         return None
     return PhaseTrainingExample(
         symbol=model_input.symbol,
         source=model_input.source,
+        session_id=label.session_id,
         reference_time_utc=label.reference_time_utc,
         label_end_utc=label.horizon_end_utc,
         features=model_input.features,
