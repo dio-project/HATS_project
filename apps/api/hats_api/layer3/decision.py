@@ -152,43 +152,7 @@ def build_layer3_decision(
                 ),
                 context.session_close_utc,
             )
-            proposal_identity = {
-                "symbol": prediction.symbol,
-                "source_assessment_id": prediction.source_assessment_id,
-                "layer1_feature_set_version": context.assessment.feature_set_version,
-                "layer1_model_bundle_version": context.assessment.model_bundle_version,
-                "intermediate_direction": intermediate_direction.value,
-                "layer2_decision_id": prediction.layer2_decision_id,
-                "layer2_model_id": context.phase_decision.model_id,
-                "layer2_model_version": context.phase_decision.model_version,
-                "layer2_artifact_sha256": context.phase_decision.artifact_sha256,
-                "feature_vector_id": prediction.feature_vector_id,
-                "model_id": prediction.model_id,
-                "model_version": prediction.model_version,
-                "artifact_sha256": prediction.artifact_sha256,
-                "side": side.value,
-                "phase": phase.value,
-                "limit_price": format(limit_price, "f"),
-                "tick_size": format(context.instrument.tick_size, "f"),
-                "limit_offset_ticks": prediction.limit_offset_ticks,
-                "quote_source": context.quote.source,
-                "quote_time_utc": context.quote.timestamp_utc.isoformat(),
-                "session_close_utc": context.session_close_utc.isoformat(),
-                "calibration_version": prediction.calibration_version,
-                "cost_model_version": prediction.cost_model_version,
-                "expected_net_edge_atr": format(prediction.expected_net_edge_atr, "f"),
-                "estimated_fill_probability": format(
-                    prediction.estimated_fill_probability, "f"
-                ),
-                "signal_strength": format(prediction.signal_strength, "f"),
-                "created_at_utc": prediction.available_at_utc.isoformat(),
-                "expires_at_utc": expiry.isoformat(),
-            }
-            proposal_id = hashlib.sha256(
-                json.dumps(proposal_identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
-            ).hexdigest()
-            proposal = Layer3OrderProposal(
-                proposal_id=proposal_id,
+            proposal = Layer3OrderProposal.create(
                 symbol=prediction.symbol,
                 side=side,
                 phase=phase,
