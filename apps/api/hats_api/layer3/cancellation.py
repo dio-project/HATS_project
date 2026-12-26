@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from hats_api.layer1.contracts import Layer1Timeframe, MarketDimension
 from hats_api.layer2.contracts import PhaseDecisionStatus
+from hats_api.layer2.contracts import MarketPhase
 from hats_api.layer3.contracts import (
     Layer3CancellationDecision,
     Layer3CancellationPolicy,
@@ -42,6 +44,28 @@ def evaluate_proposal_cancellation(
         reasons.append(Layer3CancelReason.CONTEXT_CHANGED)
     if current_context.instrument.tick_size != proposal.tick_size:
         reasons.append(Layer3CancelReason.INSTRUMENT_SPEC_CHANGED)
+    if (
+        current_context.assessment.feature_set_version
+        != proposal.layer1_feature_set_version
+    ):
+        reasons.append(Layer3CancelReason.FEATURE_SET_CHANGED)
+    if (
+        current_context.assessment.model_bundle_version
+        != proposal.layer1_model_bundle_version
+        or current_context.phase_decision.model_id != proposal.layer2_model_id
+        or current_context.phase_decision.model_version != proposal.layer2_model_version
+        or current_context.phase_decision.artifact_sha256 != proposal.layer2_artifact_sha256
+    ):
+        reasons.append(Layer3CancelReason.MODEL_VERSION_CHANGED)
+    if proposal.phase is MarketPhase.TREND_PULLBACK:
+        current_direction = next(
+            item.published_class
+            for item in current_context.assessment.dimensions
+            if item.dimension is MarketDimension.DIRECTION
+            and item.timeframe is Layer1Timeframe.INTERMEDIATE
+        )
+        if current_direction is not proposal.intermediate_direction:
+            reasons.append(Layer3CancelReason.TREND_DIRECTION_CHANGED)
     if current_context.session_close_utc != proposal.session_close_utc:
         reasons.append(Layer3CancelReason.SESSION_CLOSE_CHANGED)
     if now >= proposal.expires_at_utc:
