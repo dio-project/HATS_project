@@ -182,7 +182,7 @@ def validate_layer1_feature_history(
     coverage: dict[str, Decimal] = {}
     unavailable: dict[str, int] = {}
     missing_reasons: dict[str, dict[str, int]] = {}
-    for feature_id in feature_ids:
+    for feature_id in feature_versions:
         values = tuple(batch[feature_id] for batch in values_by_batch)
         present_count = sum(value.value is not None for value in values)
         coverage[feature_id] = Decimal(present_count) / Decimal(len(history))
