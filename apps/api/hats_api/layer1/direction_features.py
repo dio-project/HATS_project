@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal, DecimalException, localcontext
-from typing import Sequence
+from collections.abc import Sequence
+from itertools import pairwise
 
 from hats_api.layer1.contracts import FeatureEligibility, FeatureValue, MissingReason
 
