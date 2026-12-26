@@ -82,7 +82,9 @@ If both barriers are touched in one OHLC bar, the label is conservatively
 is reached within the horizon, the label is `no_trade`.
 
 The entire label horizon must contain four contiguous 1H bars inside the same
-broker session as the reference candle. Incomplete, missing-bar, misaligned,
+broker session as the reference candle. Label provenance includes symbol,
+source and broker session; dataset assembly rejects cross-symbol or cross-feed
+joins. Incomplete, missing-bar, misaligned,
 or cross-session horizons are excluded rather than converted into `no_trade`. This prevents overnight/weekend gaps from
 contaminating intraday targets. The broker session identifier must come from
 the canonical broker/instrument schedule, not from a guessed UTC date.
@@ -109,6 +111,11 @@ and decision-threshold selection must use walk-forward folds; the final test
 partition remains untouched until model selection is complete.
 
 ## Persistence and operations
+
+The read-only API exposes `GET /api/layer2/phase/latest` and
+`GET /api/layer2/phase/history`, both scoped by symbol and source. No
+prediction endpoint is activated until an approved model artifact and
+chronologically validated decision policy are available.
 
 `Layer2PhaseStore` is append-only and idempotent by symbol, source, 1H
 reference timestamp, model identity/version and artifact digest. Reusing that
