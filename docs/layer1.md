@@ -72,6 +72,23 @@ break persistence runs. A fully flat window yields zero for all six numeric
 features. Feature definitions are versioned independently from existing
 core-v1 feature snapshots; those snapshots are not reinterpreted in place.
 
+## Trend Strength base features
+
+The initial Trend Strength calculation module implements three non-structural
+features:
+
+- Directional magnitude: absolute net log-price displacement over the exact
+  trailing lookback.
+- Movement consistency: fraction of total absolute log-return magnitude
+  aligned with the net displacement direction. This is magnitude-weighted,
+  not a count of up/down bars.
+- Persistence: longest uninterrupted same-sign run divided by the number of
+  returns, reusing the Direction feature's canonical calculation.
+
+Retracement depth/frequency/duration and recovery magnitude/time are deferred
+until the causal swing detector and structural-leg state machine are available.
+They are not approximated with retrospective extrema.
+
 ## Rolling statistics primitives
 
 The hats_api.layer1.rolling_primitives module provides exact-window Decimal
