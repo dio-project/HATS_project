@@ -11,7 +11,6 @@ from hats_api.layer1.market_primitives import (
     validate_quote_order,
 )
 
-
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
 
@@ -40,7 +39,7 @@ def test_float_prices_are_rejected():
 
 def test_quote_timestamp_is_normalized_to_utc():
     local = datetime(2026, 1, 1, 1, tzinfo=timezone(timedelta(hours=1)))
-    assert Quote(local, Decimal("1"), Decimal("1")).timestamp_utc == T0
+    assert Quote(local, Decimal(1), Decimal(1)).timestamp_utc == T0
 
 
 def test_same_timestamp_events_are_preserved_in_sequence_order():
