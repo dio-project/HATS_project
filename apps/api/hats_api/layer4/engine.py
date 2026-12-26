@@ -462,6 +462,15 @@ class Layer4RiskEngine:
             return Layer4RiskDecision(None, ("protective_price_geometry_invalid",))
 
         actual_stop_distance = abs(proposal.limit_price - stop_price)
+        actual_target_distance = abs(proposal.limit_price - target_price)
+        if (
+            actual_target_distance / actual_stop_distance
+            < self.policy.minimum_reward_risk_ratio
+        ):
+            return Layer4RiskDecision(
+                None,
+                ("protective_reward_risk_below_policy_after_tick_rounding",),
+            )
         risk_per_unit = (
             actual_stop_distance * instrument.risk_value_per_price_unit
             + instrument.round_trip_cost_per_unit
