@@ -218,8 +218,7 @@ class Layer3OrderExecutionStore:
                     == authorization_id.strip()
                 )
                 .order_by(
-                    Layer3OrderExecutionEventRecord.updated_at_utc.desc(),
-                    Layer3OrderExecutionEventRecord.event_digest.desc(),
+                    Layer3OrderExecutionEventRecord.sequence_id.desc(),
                 )
                 .limit(1)
             )
