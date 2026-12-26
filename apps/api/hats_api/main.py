@@ -211,6 +211,28 @@ def get_market_quotes(
     return {"quotes": quotes}
 
 
+@app.get("/api/market-data/quotes/page")
+def get_market_quote_page(
+    start_time_utc: datetime,
+    end_time_utc: datetime,
+    symbol: str = Query(min_length=3, max_length=20),
+    source: str = Query(min_length=1, max_length=100),
+    page_size: int = Query(default=100000, ge=1, le=500000),
+    cursor: str | None = Query(default=None, min_length=1, max_length=64),
+):
+    try:
+        return market_data.get_quotes_page(
+            symbol,
+            source,
+            start_time_utc,
+            end_time_utc,
+            page_size=page_size,
+            cursor=cursor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.get("/api/market-data/quotes/health")
 def get_market_quote_health(
     symbol: str | None = Query(default=None, min_length=3, max_length=20),
