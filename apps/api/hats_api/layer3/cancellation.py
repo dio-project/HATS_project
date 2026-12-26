@@ -1,0 +1,80 @@
+"""Deterministic cancellation recommendations for working Layer 3 proposals."""
+from __future__ import annotations
+
+from decimal import Decimal
+
+from hats_api.layer3.contracts import (
+    Layer3CancelReason,
+    Layer3CancellationDecision,
+    Layer3CancellationPolicy,
+    Layer3CancellationStatus,
+    Layer3EntryContext,
+    Layer3OrderProposal,
+)
+
+
+def evaluate_proposal_cancellation(
+    proposal: Layer3OrderProposal,
+    *,
+    current_context: Layer3EntryContext,
+    current_signal_strength: Decimal,
+    policy: Layer3CancellationPolicy,
+) -> Layer3CancellationDecision:
+    """Decide whether an OMS should cancel the unfilled remainder of an order."""
+    if not isinstance(proposal, Layer3OrderProposal):
+        raise TypeError("proposal must be a Layer3OrderProposal")
+    if not isinstance(current_context, Layer3EntryContext):
+        raise TypeError("current_context must be a Layer3EntryContext")
+    if not isinstance(policy, Layer3CancellationPolicy):
+        raise TypeError("policy must be a Layer3CancellationPolicy")
+    if isinstance(current_signal_strength, (bool, float)) or not isinstance(
+        current_signal_strength, Decimal
+    ):
+        raise TypeError("current_signal_strength must be Decimal")
+    if not current_signal_strength.is_finite() or not Decimal(0) <= current_signal_strength <= Decimal(1):
+        raise ValueError("current_signal_strength must be within [0, 1]")
+
+    reasons: list[Layer3CancelReason] = []
+    now = current_context.now_utc
+    quote = current_context.quote
+    if now >= proposal.expires_at_utc:
+        reasons.append(Layer3CancelReason.EXPIRED)
+    if policy.cancel_at_session_close and now >= current_context.session_close_utc:
+        reasons.append(Layer3CancelReason.SESSION_CLOSED)
+    if (
+        policy.cancel_if_phase_changes
+        and current_context.phase_decision.published_phase is not proposal.phase
+    ):
+        reasons.append(Layer3CancelReason.PHASE_CHANGED)
+    if current_signal_strength < policy.minimum_signal_strength:
+        reasons.append(Layer3CancelReason.SIGNAL_DECAYED)
+    if quote.timestamp_utc < proposal.quote_time_utc:
+        reasons.append(Layer3CancelReason.QUOTE_ORDER_VIOLATION)
+    if quote.source != proposal.quote_source:
+        reasons.append(Layer3CancelReason.QUOTE_SOURCE_CHANGED)
+
+    quote_age = now - quote.timestamp_utc
+    quote_age_seconds = (
+        Decimal(quote_age.days * 86400)
+        + Decimal(quote_age.seconds)
+        + Decimal(quote_age.microseconds) / Decimal(1_000_000)
+    )
+    if quote_age_seconds > policy.maximum_quote_age_seconds:
+        reasons.append(Layer3CancelReason.QUOTE_STALE)
+    spread_ticks = quote.spread / current_context.instrument.tick_size
+    if spread_ticks > policy.maximum_spread_ticks:
+        reasons.append(Layer3CancelReason.SPREAD_WIDENED)
+    distance_ticks = abs(quote.midpoint - proposal.limit_price) / proposal.tick_size
+    if distance_ticks > policy.maximum_distance_from_limit_ticks:
+        reasons.append(Layer3CancelReason.PRICE_MOVED)
+
+    unique_reasons = tuple(dict.fromkeys(reasons))
+    return Layer3CancellationDecision(
+        status=(
+            Layer3CancellationStatus.CANCEL_REMAINDER
+            if unique_reasons
+            else Layer3CancellationStatus.KEEP_WORKING
+        ),
+        reasons=unique_reasons,
+        evaluated_at_utc=now,
+    )
