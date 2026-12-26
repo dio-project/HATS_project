@@ -967,8 +967,6 @@ def test_layer2_manifest_registry_enforces_append_only_lifecycle():
             Layer2ModelState.APPROVED,
             Layer2ModelState.RETIRED,
         ]
-        with pytest.raises(Layer2ModelRegistryConflict, match="invalid model lifecycle"):
-            store.register(shadow)
     finally:
         config.engine.dispose()
 
@@ -1020,5 +1018,30 @@ def test_layer2_manifest_registry_rejects_artifact_reuse_with_changed_digest():
         store.register(candidate)
         with pytest.raises(Layer2ModelRegistryConflict, match="provenance are immutable"):
             store.register(changed_artifact)
+    finally:
+        config.engine.dispose()
+
+
+
+def test_layer2_manifest_registry_rejects_lifecycle_regression():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        store = Layer2ModelManifestStore(config)
+        candidate = make_model_manifest(
+            state=Layer2ModelState.CANDIDATE,
+            approved_at_utc=None,
+        )
+        approved = transition_manifest(
+            candidate,
+            Layer2ModelState.APPROVED,
+            approved_at=START + timedelta(days=7),
+        )
+        shadow = transition_manifest(candidate, Layer2ModelState.SHADOW)
+
+        store.register(candidate)
+        store.register(approved)
+        with pytest.raises(Layer2ModelRegistryConflict, match="invalid model lifecycle"):
+            store.register(shadow)
     finally:
         config.engine.dispose()
