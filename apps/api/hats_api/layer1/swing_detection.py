@@ -118,33 +118,33 @@ def detect_confirmed_swings(
             context.prec = 28
             for index, current in enumerate(ordered[1:], start=1):
                 if direction is None:
-                    if current.close > extreme.close:
-                        movement = (current.close / extreme.close).ln()
-                        if movement >= threshold:
+                    if current.close > initial_high.close:
+                        initial_high_index, initial_high = index, current
+                        if (current.close / initial_low.close).ln() >= threshold:
                             swings.append(
                                 ConfirmedSwing(
                                     SwingType.LOW,
-                                    extreme.close,
-                                    extreme.timestamp_utc,
+                                    initial_low.close,
+                                    initial_low.timestamp_utc,
                                     current.timestamp_utc,
                                     current.timestamp_utc,
-                                    extreme_index,
+                                    initial_low_index,
                                     index,
                                 )
                             )
                             direction = "up"
                             extreme_index, extreme = index, current
-                    elif current.close < extreme.close:
-                        movement = (extreme.close / current.close).ln()
-                        if movement >= threshold:
+                    elif current.close < initial_low.close:
+                        initial_low_index, initial_low = index, current
+                        if (initial_high.close / current.close).ln() >= threshold:
                             swings.append(
                                 ConfirmedSwing(
                                     SwingType.HIGH,
-                                    extreme.close,
-                                    extreme.timestamp_utc,
+                                    initial_high.close,
+                                    initial_high.timestamp_utc,
                                     current.timestamp_utc,
                                     current.timestamp_utc,
-                                    extreme_index,
+                                    initial_high_index,
                                     index,
                                 )
                             )
