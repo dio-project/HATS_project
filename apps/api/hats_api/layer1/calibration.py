@@ -14,8 +14,8 @@ from hats_api.layer1.contracts import (
     ModelFamily,
 )
 from hats_api.layer1.ensemble import (
-    CalibrationStatus,
     DIMENSION_CLASS_LABELS,
+    CalibrationStatus,
     ModelPrediction,
 )
 
