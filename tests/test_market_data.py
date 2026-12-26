@@ -74,6 +74,7 @@ def test_ingest_is_idempotent_and_conflicting_duplicate_is_not_overwritten():
 
     assert first.status == "accepted"
     assert duplicate.status == "duplicate"
+    assert duplicate.quality_events == []
     assert conflict.status == "conflict"
     rows = service.get_candles("EURUSD", "1h")
     assert len(rows) == 1
@@ -342,9 +343,13 @@ def test_quote_health_reports_unavailable_then_fresh_quote():
     service = MarketDataService(store)
     assert service.quote_health()["trading_input_eligible"] is False
     service.ingest_quote(quote())
-    health = service.quote_health()
+    health = service.quote_health(symbol="EURUSD")
     assert health["status"] == "ok"
+    assert health["symbol"] == "EURUSD"
     assert health["trading_input_eligible"] is True
+    other_symbol = service.quote_health(symbol="GBPUSD")
+    assert other_symbol["status"] == "unavailable"
+    assert other_symbol["trading_input_eligible"] is False
 
 
 def test_quote_api_ingests_and_retrieves_bid_ask_ticks():
@@ -366,7 +371,10 @@ def test_quote_api_ingests_and_retrieves_bid_ask_ticks():
     assert len(fetched.json()["quotes"]) == 1
     assert fetched.json()["quotes"][0]["ask"] == "1.1002"
 
-    health = client.get("/api/market-data/quotes/health")
+    health = client.get(
+        "/api/market-data/quotes/health",
+        params={"symbol": "EURUSD"},
+    )
     assert health.status_code == 200
     assert health.json()["trading_input_eligible"] is True
 
