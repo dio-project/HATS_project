@@ -43,6 +43,27 @@ class Layer3Quote:
     ask: Decimal
     available_at_utc: datetime
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.symbol, str) or not self.symbol.strip():
+            raise ValueError("quote symbol must be non-empty")
+        if not isinstance(self.source, str) or not self.source.strip():
+            raise ValueError("quote source must be non-empty")
+        if (
+            not isinstance(self.bid, Decimal)
+            or not isinstance(self.ask, Decimal)
+            or not self.bid.is_finite()
+            or not self.ask.is_finite()
+            or self.bid <= 0
+            or self.ask <= self.bid
+        ):
+            raise ValueError("quote bid/ask must be finite Decimals with 0 < bid < ask")
+        if (
+            not isinstance(self.available_at_utc, datetime)
+            or self.available_at_utc.tzinfo is None
+            or self.available_at_utc.utcoffset() is None
+        ):
+            raise ValueError("quote timestamp must be timezone-aware")
+
 
 @dataclass(frozen=True, slots=True)
 class Layer3ProposalPolicy:
@@ -55,6 +76,8 @@ class Layer3ProposalPolicy:
     maximum_quote_age_seconds: int
     maximum_signal_age_seconds: int
     session_close_buffer_seconds: int
+    maximum_quote_drift_atr: Decimal
+    minimum_remaining_signal_strength: Decimal
 
     def __post_init__(self) -> None:
         decimal_fields = (
@@ -62,6 +85,8 @@ class Layer3ProposalPolicy:
             "minimum_expected_net_r",
             "minimum_reward_risk_ratio",
             "maximum_limit_offset_atr",
+            "maximum_quote_drift_atr",
+            "minimum_remaining_signal_strength",
         )
         for name in decimal_fields:
             value = getattr(self, name)
@@ -79,6 +104,10 @@ class Layer3ProposalPolicy:
             raise ValueError("minimum_reward_risk_ratio must be positive")
         if self.maximum_limit_offset_atr <= 0:
             raise ValueError("maximum_limit_offset_atr must be positive")
+        if self.maximum_quote_drift_atr <= 0:
+            raise ValueError("maximum_quote_drift_atr must be positive")
+        if not Decimal(0) < self.minimum_remaining_signal_strength <= Decimal(1):
+            raise ValueError("minimum_remaining_signal_strength must be within (0, 1]")
         for name in (
             "maximum_order_ttl_seconds",
             "maximum_signal_half_life_seconds",
@@ -246,13 +275,6 @@ class Layer3InferenceService:
         quote_age = (now - quote_time).total_seconds()
         if quote_age > self.policy.maximum_quote_age_seconds:
             return Layer3ProposalOutcome(None, "quote_stale")
-        if (
-            not quote.bid.is_finite()
-            or not quote.ask.is_finite()
-            or quote.bid <= 0
-            or quote.ask <= quote.bid
-        ):
-            raise Layer3InferenceError("quote must have finite positive bid/ask with bid < ask")
         if not isinstance(tick_size, Decimal) or not tick_size.is_finite() or tick_size <= 0:
             raise Layer3InferenceError("tick_size must be a finite positive Decimal")
         if session_close <= now + timedelta(
@@ -311,8 +333,13 @@ class Layer3InferenceService:
         if side is EntrySide.SELL and limit_price <= quote.bid:
             return Layer3ProposalOutcome(None, "sell_limit_would_be_marketable")
 
+        evaluation_time = max(
+            quote_time,
+            layer1_assessment.available_at_utc,
+            phase_prediction.available_at_utc,
+        )
         expiry = min(
-            now + timedelta(seconds=output.order_ttl_seconds),
+            evaluation_time + timedelta(seconds=output.order_ttl_seconds),
             session_close - timedelta(
                 seconds=self.policy.session_close_buffer_seconds
             ),
@@ -331,7 +358,7 @@ class Layer3InferenceService:
             "model_version": self.adapter.model_version,
             "model_artifact_sha256": self.adapter.artifact_sha256,
             "limit_price": format(limit_price, "f"),
-            "created_at_utc": now.isoformat(),
+            "created_at_utc": evaluation_time.isoformat(),
             "expires_at_utc": expiry.isoformat(),
         }
         proposal_id = _digest(identity)
@@ -343,7 +370,7 @@ class Layer3InferenceService:
             phase=phase_prediction.published_phase,
             direction=phase_prediction.direction,
             reference_time_utc=reference,
-            created_at_utc=now,
+            created_at_utc=evaluation_time,
             expires_at_utc=expiry,
             session_close_at_utc=session_close,
             reference_mid_price=midpoint,
