@@ -50,7 +50,13 @@ from hats_api.layer1.trend_features import (
     TrendFeatureError,
     calculate_trend_base_features,
 )
-from hats_api.layer1.volatility_features import (\n    VOLATILITY_FEATURE_DEFINITIONS,\n    VolatilityFeatureDefinition,\n    VolatilityFeatureError,\n    calculate_volatility_features,\n)\nfrom hats_api.layer1.trend_structure_features import (
+from hats_api.layer1.volatility_features import (
+    VOLATILITY_FEATURE_DEFINITIONS,
+    VolatilityFeatureDefinition,
+    VolatilityFeatureError,
+    calculate_volatility_features,
+)
+from hats_api.layer1.trend_structure_features import (
     TREND_STRUCTURE_FEATURE_DEFINITIONS,
     RetracementEpisode,
     TrendStructureFeatureDefinition,
@@ -62,7 +68,8 @@ from hats_api.layer1.volatility_features import (\n    VOLATILITY_FEATURE_DEFINI
 __all__ = [
     "DIRECTION_FEATURE_DEFINITIONS",
     "TREND_BASE_FEATURE_DEFINITIONS",
-    "TREND_STRUCTURE_FEATURE_DEFINITIONS",\n    "VOLATILITY_FEATURE_DEFINITIONS",
+    "TREND_STRUCTURE_FEATURE_DEFINITIONS",
+    "VOLATILITY_FEATURE_DEFINITIONS",
     "AssessmentAvailability",
     "ConfirmedSwing",
     "CrossTimeframeAssessment",
@@ -88,13 +95,16 @@ __all__ = [
     "TrendFeatureDefinition",
     "TrendFeatureError",
     "TrendStructureFeatureDefinition",
-    "TrendStructureFeatureError",\n    "VolatilityFeatureDefinition",\n    "VolatilityFeatureError",
+    "TrendStructureFeatureError",
+    "VolatilityFeatureDefinition",
+    "VolatilityFeatureError",
     "build_midpoint_ohlc",
     "build_retracement_episodes",
     "calculate_direction_features",
     "calculate_log_returns",
     "calculate_trend_base_features",
-    "calculate_trend_structure_features",\n    "calculate_volatility_features",
+    "calculate_trend_structure_features",
+    "calculate_volatility_features",
     "detect_confirmed_swings",
     "median",
     "median_absolute_deviation",
