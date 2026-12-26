@@ -833,3 +833,18 @@ def test_exit_planner_rejects_disabled_emergency_market_fallback():
             emergency_market_exit_lead_seconds=300,
             emergency_market_exit_enabled=False,
         )
+
+
+
+def test_layer4_independently_caps_limit_offset():
+    decision = Layer4RiskEngine(policy()).authorize(
+        proposal(limit_price=Decimal("1.09900")),
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        blackout_configuration=blackout_configuration(),
+        now_utc=NOW,
+    )
+    assert decision.authorized is False
+    assert "maximum_limit_offset_exceeded" in decision.veto_reasons
