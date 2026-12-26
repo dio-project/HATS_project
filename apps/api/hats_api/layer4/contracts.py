@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import os
-import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from hats_api.layer3.contracts import EntrySide
 
 
 def _finite_decimal(value: Decimal, name: str) -> Decimal:
@@ -258,6 +259,7 @@ class Layer4RiskAuthorization(BaseModel):
     account_id: str = Field(min_length=1, max_length=128)
     symbol: str = Field(min_length=3, max_length=20)
     source: str = Field(min_length=1, max_length=100)
+    side: EntrySide
     authorized_quantity: Decimal = Field(gt=0)
     entry_price: Decimal = Field(gt=0)
     stop_loss_price: Decimal = Field(gt=0)
