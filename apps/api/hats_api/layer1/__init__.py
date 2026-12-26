@@ -27,7 +27,7 @@ from hats_api.layer1.market_primitives import (
     calculate_log_returns,
     validate_quote_order,
 )
-from hats_api.layer1.trend_features import (\n    TREND_BASE_FEATURE_DEFINITIONS,\n    TrendFeatureDefinition,\n    TrendFeatureError,\n    calculate_trend_base_features,\n)\nfrom hats_api.layer1.rolling_primitives import (
+from hats_api.layer1.swing_detection import (\n    ConfirmedSwing,\n    PriceObservation,\n    SwingDetectionError,\n    SwingType,\n    detect_confirmed_swings,\n)\nfrom hats_api.layer1.trend_features import (\n    TREND_BASE_FEATURE_DEFINITIONS,\n    TrendFeatureDefinition,\n    TrendFeatureError,\n    calculate_trend_base_features,\n)\nfrom hats_api.layer1.rolling_primitives import (
     RollingPrimitiveError,
     median,
     median_absolute_deviation,
@@ -41,7 +41,7 @@ from hats_api.layer1.trend_features import (\n    TREND_BASE_FEATURE_DEFINITIONS
 __all__ = [
     "AssessmentAvailability",
     "CrossTimeframeAssessment",
-    "CrossTimeframeRelationship",
+    "CrossTimeframeRelationship",\n    "ConfirmedSwing",
     "DIRECTION_FEATURE_DEFINITIONS",
     "DimensionAssessment",
     "DirectionFeatureDefinition",
@@ -55,11 +55,11 @@ __all__ = [
     "MidpointOHLC",
     "MissingReason",
     "ModelArtifactReference",
-    "Quote",
-    "RollingPrimitiveError",\n    "TREND_BASE_FEATURE_DEFINITIONS",\n    "TrendFeatureDefinition",\n    "TrendFeatureError",
+    "PriceObservation",\n    "Quote",
+    "RollingPrimitiveError",\n    "TREND_BASE_FEATURE_DEFINITIONS",\n    "TrendFeatureDefinition",\n    "SwingDetectionError",\n    "SwingType",\n    "TrendFeatureError",
     "build_midpoint_ohlc",
     "calculate_direction_features",
-    "calculate_log_returns",\n    "calculate_trend_base_features",
+    "calculate_log_returns",\n    "calculate_trend_base_features",\n    "detect_confirmed_swings",
     "median",
     "median_absolute_deviation",
     "population_stddev",
