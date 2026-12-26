@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from threading import Event
 
-from hats_api.layer1.feature_processing import CompletedCandleFeatureProcessor
-from hats_api.market_data import MarketDataService, Timeframe
+from hats_api.market_data import CandleEvent, MarketDataService, Timeframe
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +16,7 @@ class Layer1OutboxWorker:
     def __init__(
         self,
         market_data: MarketDataService,
-        processor: CompletedCandleFeatureProcessor,
+        handler: Callable[[CandleEvent], object],
         *,
         source_timeframes: Sequence[Timeframe],
         batch_size: int = 100,
@@ -25,8 +24,8 @@ class Layer1OutboxWorker:
     ) -> None:
         if not isinstance(market_data, MarketDataService):
             raise TypeError("market_data must be a MarketDataService")
-        if not isinstance(processor, CompletedCandleFeatureProcessor):
-            raise TypeError("processor must be a CompletedCandleFeatureProcessor")
+        if not callable(handler):
+            raise TypeError("handler must be callable; use processor.handle_market_candle")
         timeframes = tuple(source_timeframes)
         if not timeframes or any(item not in Timeframe.__args__ for item in timeframes):
             raise ValueError("source_timeframes must contain supported intervals")
@@ -41,7 +40,7 @@ class Layer1OutboxWorker:
         ):
             raise ValueError("poll_interval_seconds must be between 0.1 and 60")
         self.market_data = market_data
-        self.processor = processor
+        self.handler = handler
         self.source_timeframes = timeframes
         self.batch_size = batch_size
         self.poll_interval_seconds = float(poll_interval_seconds)
@@ -49,7 +48,7 @@ class Layer1OutboxWorker:
     def run_once(self) -> int:
         """Dispatch one bounded batch; failed events remain pending with backoff."""
         return self.market_data.dispatch_completed_candles(
-            self.processor.handle_market_candle,
+            self.handler,
             limit=self.batch_size,
             timeframes=self.source_timeframes,
         )
