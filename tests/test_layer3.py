@@ -933,3 +933,29 @@ def test_layer3_shadow_model_can_only_emit_non_executable_abstention():
     assert decision.status is Layer3DecisionStatus.ABSTAINED
     assert decision.proposal is None
     assert "shadow_model_non_executable" in decision.reasons
+
+
+
+def test_layer3_cancels_trend_pullback_when_intermediate_direction_reverses():
+    context = make_context()
+    features = build_layer3_feature_vector(context)
+    decision = build_layer3_decision(
+        make_prediction(features),
+        features=features,
+        context=context,
+        policy=make_policy(),
+    )
+    reversed_context = make_context(
+        intermediate_direction=DirectionClass.BEARISH,
+        now_offset=20,
+        quote_offset=19,
+    )
+    cancellation = evaluate_proposal_cancellation(
+        decision.proposal,
+        current_context=reversed_context,
+        current_signal_strength=Decimal("0.80"),
+        policy=make_cancellation_policy(),
+    )
+
+    assert cancellation.status is Layer3CancellationStatus.CANCEL_REMAINDER
+    assert Layer3CancelReason.TREND_DIRECTION_CHANGED in cancellation.reasons
