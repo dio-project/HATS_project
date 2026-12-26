@@ -78,13 +78,19 @@ class Layer2FeatureVector(ImmutableLayer2Model):
         copied = dict(values)
         if not copied:
             raise ValueError("feature vector must not be empty")
-        for key, value in copied.items():
+        for key, value in tuple(copied.items()):
             if not isinstance(key, str) or not key:
                 raise ValueError("feature identifiers must be non-empty strings")
+            if isinstance(value, str):
+                try:
+                    value = Decimal(value)
+                except Exception as exc:
+                    raise ValueError(f"feature {key} must be Decimal") from exc
             if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
                 raise ValueError(f"feature {key} must be Decimal")
             if not value.is_finite() or not Decimal(0) <= value <= Decimal(1):
                 raise ValueError(f"feature {key} must be finite and within [0, 1]")
+            copied[key] = value
         return MappingProxyType(copied)
 
     @model_validator(mode="after")
@@ -133,13 +139,19 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
         copied = dict(values)
         if set(copied) != set(MarketPhase):
             raise ValueError("probabilities must contain every market phase exactly once")
-        for phase, probability in copied.items():
+        for phase, probability in tuple(copied.items()):
             if not isinstance(phase, MarketPhase):
                 raise ValueError("probability keys must be MarketPhase values")
+            if isinstance(probability, str):
+                try:
+                    probability = Decimal(probability)
+                except Exception as exc:
+                    raise ValueError(f"probability for {phase.value} must be Decimal") from exc
             if isinstance(probability, (bool, float)) or not isinstance(probability, Decimal):
                 raise ValueError(f"probability for {phase.value} must be Decimal")
             if not probability.is_finite() or not Decimal(0) <= probability <= Decimal(1):
                 raise ValueError("probabilities must be finite and within [0, 1]")
+            copied[phase] = probability
         if abs(sum(copied.values(), Decimal(0)) - Decimal(1)) > Decimal("0.000001"):
             raise ValueError("phase probabilities must sum to one")
         return MappingProxyType(copied)
@@ -147,6 +159,8 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
     @field_validator("model_disagreement", mode="before")
     @classmethod
     def validate_disagreement_type(cls, value: Decimal) -> Decimal:
+        if isinstance(value, str):
+            value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
             raise ValueError("model_disagreement must be Decimal")
         return value
@@ -185,6 +199,8 @@ class Layer2DecisionPolicy(ImmutableLayer2Model):
     )
     @classmethod
     def validate_decimal_thresholds(cls, value: Decimal) -> Decimal:
+        if isinstance(value, str):
+            value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
             raise ValueError("decision thresholds must be Decimal")
         if not value.is_finite():
@@ -248,6 +264,8 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
     )
     @classmethod
     def validate_decision_decimal_types(cls, value: Decimal) -> Decimal:
+        if isinstance(value, str):
+            value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
             raise ValueError("decision metrics must be Decimal")
         if not value.is_finite():
