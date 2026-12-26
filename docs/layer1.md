@@ -72,6 +72,16 @@ break persistence runs. A fully flat window yields zero for all six numeric
 features. Feature definitions are versioned independently from existing
 core-v1 feature snapshots; those snapshots are not reinterpreted in place.
 
+## Causal directional-change swing detector
+
+The swing detector uses a configured natural-log reversal threshold. It emits
+a pivot only after a subsequent close confirms a reversal; each immutable
+swing carries occurrence, confirmation, and availability timestamps plus
+source observation indices. Initial direction discovery tracks both running
+extremes, and the final unconfirmed extreme is omitted. Structural features
+must use confirmation/availability time—not pivot occurrence time—as the
+earliest point at which the swing can influence a model input.
+
 ## Trend Strength base features
 
 The initial Trend Strength calculation module implements three non-structural
