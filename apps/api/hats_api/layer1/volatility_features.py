@@ -133,7 +133,7 @@ def _log_volatility_change(current: Decimal, previous: Decimal) -> Decimal | Non
     return (current / previous).ln()
 
 
-def _parkison_volatility(bars: Sequence[MidpointOHLC]) -> Decimal:
+def _parkinson_volatility(bars: Sequence[MidpointOHLC]) -> Decimal:
     log_two = Decimal(2).ln()
     squared_ranges = sum(
         ((bar.high / bar.low).ln() ** 2 for bar in bars), Decimal(0)
@@ -194,7 +194,7 @@ def calculate_volatility_features(
 
             if len(bars) >= long_lookback:
                 results.append(
-                    _present(1, _parkison_volatility(bars[-long_lookback:]))
+                    _present(1, _parkinson_volatility(bars[-long_lookback:]))
                 )
             else:
                 results.append(_missing(1))
