@@ -45,3 +45,10 @@ range rotation is a separate mean-reversion context. Impulses and transitions
 are not automatic entry signals. Unresolved inputs or predictions cause
 abstention. See `docs/layer2.md` for feature, model, label, and validation
 contracts.
+
+
+Layer 4 now includes deterministic proposal authorization, account-level risk
+and daily-loss vetoes, quantity sizing bounded by risk/notional/leverage/margin,
+tick-aligned protective prices, and content-addressed authorization records.
+The 90-minute pre-close guard remains mandatory. Numerical account risk limits
+are required deployment policy and intentionally have no guessed defaults.
