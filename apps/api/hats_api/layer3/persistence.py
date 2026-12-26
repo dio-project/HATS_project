@@ -72,6 +72,10 @@ class Layer3OrderLifecycleRecord(Base):
     __tablename__ = "layer3_order_lifecycles"
     __table_args__ = (
         UniqueConstraint("proposal_id", name="uq_layer3_order_proposal"),
+        UniqueConstraint(
+            "risk_authorization_id",
+            name="uq_layer3_order_risk_authorization",
+        ),
         Index("ix_layer3_order_status_updated", "status", "updated_at_utc"),
     )
 
@@ -235,6 +239,16 @@ class Layer3Store:
                 )
             )
             if existing is None:
+                existing_risk_authorization = session.scalar(
+                    select(Layer3OrderLifecycleRecord).where(
+                        Layer3OrderLifecycleRecord.risk_authorization_id
+                        == risk_authorization_id
+                    )
+                )
+                if existing_risk_authorization is not None:
+                    raise Layer3PersistenceConflict(
+                        "risk authorization receipt has already been consumed"
+                    )
                 existing_proposal_order = session.scalar(
                     select(Layer3OrderLifecycleRecord).where(
                         Layer3OrderLifecycleRecord.proposal_id == proposal_id
