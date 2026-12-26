@@ -113,6 +113,8 @@ def make_layer1(reference=REFERENCE):
 def snapshot_for(layer: str):
     names = PHASE_FEATURES if layer == "layer2_phase" else ENTRY_FEATURES
     layer_view = {name: "0.1" for name in names}
+    if "atr_14" in layer_view:
+        layer_view["atr_14"] = "0.00100"
     features = {"atr_14": "0.00100", "range_position_20": "0.50"}
     layer_views = {layer: layer_view}
     serialized = json.dumps(
