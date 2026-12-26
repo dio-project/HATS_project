@@ -402,9 +402,11 @@ idempotent, while conflicting payloads are rejected. Out-of-order and stale
 quotes are retained with explicit quality events; future timestamps beyond
 the allowed clock-skew window are rejected.
 
-The quote API exposes bounded half-open time-range retrieval and a separate
-quote-freshness health check. Volume is intentionally not inferred or stored
-as traded Forex volume. Midpoint-bar/spread aggregation from persisted quotes
+The quote API exposes source-specific bounded half-open time-range retrieval
+and per-instrument/per-source freshness health. Quote freshness has a separate
+threshold from candle staleness; until that threshold is explicitly configured,
+quote health reports UNCONFIGURED and is not trading-input eligible. Volume is
+intentionally not inferred or stored as traded Forex volume. Midpoint-bar/spread aggregation from persisted quotes
 and its connection to the Layer 1 feature pipeline remain pending.
 
 ## Intraday execution timeframe constraint
