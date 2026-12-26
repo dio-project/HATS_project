@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from decimal import Decimal, DecimalException, localcontext
-from itertools import pairwise
 
 
 class RollingPrimitiveError(ValueError):
