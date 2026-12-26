@@ -13,6 +13,13 @@ from hats_api.layer1.contracts import (
     MissingReason,
     ModelArtifactReference,
 )
+from hats_api.layer1.environmental_stability_features import (
+    ENVIRONMENTAL_STABILITY_FEATURE_DEFINITIONS,
+    EnvironmentalStabilityFeatureDefinition,
+    EnvironmentalStabilityFeatureError,
+    SpreadObservation,
+    calculate_environmental_stability_features,
+)
 from hats_api.layer1.direction_features import (
     DIRECTION_FEATURE_DEFINITIONS,
     DirectionFeatureDefinition,
@@ -73,6 +80,7 @@ from hats_api.layer1.volatility_features import (
 
 __all__ = [
     "DIRECTION_FEATURE_DEFINITIONS",
+    "ENVIRONMENTAL_STABILITY_FEATURE_DEFINITIONS",
     "MARKET_STRUCTURE_FEATURE_DEFINITIONS",
     "TREND_BASE_FEATURE_DEFINITIONS",
     "TREND_STRUCTURE_FEATURE_DEFINITIONS",
@@ -84,6 +92,8 @@ __all__ = [
     "DimensionAssessment",
     "DirectionFeatureDefinition",
     "DirectionFeatureError",
+    "EnvironmentalStabilityFeatureDefinition",
+    "EnvironmentalStabilityFeatureError",
     "FeatureEligibility",
     "FeatureValue",
     "Layer1Assessment",
@@ -99,6 +109,7 @@ __all__ = [
     "Quote",
     "RetracementEpisode",
     "RollingPrimitiveError",
+    "SpreadObservation",
     "SwingDetectionError",
     "SwingType",
     "TrendFeatureDefinition",
@@ -110,6 +121,7 @@ __all__ = [
     "build_midpoint_ohlc",
     "build_retracement_episodes",
     "calculate_direction_features",
+    "calculate_environmental_stability_features",
     "calculate_log_returns",
     "calculate_market_structure_features",
     "calculate_trend_base_features",
