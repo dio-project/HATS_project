@@ -131,7 +131,6 @@ class Layer4RiskStore:
             if (
                 proposal_decision.status.value != "proposed"
                 or proposal is None
-                or proposal.symbol != (authorization.symbol if authorization else proposal.symbol)
             ):
                 raise Layer4PersistenceError(
                     "Layer 4 decision does not reference an executable Layer 3 proposal"
@@ -141,6 +140,7 @@ class Layer4RiskStore:
                     decision.status is not Layer4RiskStatus.AUTHORIZED
                     or decision.intraday_close_decision.block_new_entries
                     or authorization.proposal_id != proposal.proposal_id
+                    or authorization.created_at_utc != decision.evaluated_at_utc
                     or authorization.symbol != proposal.symbol
                     or authorization.side is not proposal.side
                     or authorization.limit_price != proposal.limit_price
