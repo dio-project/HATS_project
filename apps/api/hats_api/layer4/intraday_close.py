@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
+import re
 
 
 class IntradayGuardError(ValueError):
@@ -160,8 +161,8 @@ def _normalize_symbol(value: str) -> str:
     if not isinstance(value, str):
         raise IntradayGuardError("symbol must be a string")
     normalized = value.strip().upper()
-    if not normalized or len(normalized) > 20:
-        raise IntradayGuardError("symbol must be non-empty and at most 20 characters")
+    if not re.fullmatch(r"[A-Z0-9._-]{3,20}", normalized):
+        raise IntradayGuardError("symbol must be a normalized instrument identifier")
     return normalized
 
 
@@ -171,8 +172,17 @@ def _validate_account_snapshot(
     positions: Sequence[OpenPosition],
     pending_orders: Sequence[PendingOrder],
 ) -> tuple[tuple[OpenPosition, ...], tuple[PendingOrder, ...]]:
-    position_tuple = tuple(positions)
-    order_tuple = tuple(pending_orders)
+    try:
+        position_tuple = tuple(positions)
+        order_tuple = tuple(pending_orders)
+    except TypeError as exc:
+        raise IntradayGuardError(
+            "positions and pending_orders must be iterable snapshots"
+        ) from exc
+    if any(not isinstance(item, OpenPosition) for item in position_tuple):
+        raise IntradayGuardError("positions must contain OpenPosition instances")
+    if any(not isinstance(item, PendingOrder) for item in order_tuple):
+        raise IntradayGuardError("pending orders must contain PendingOrder instances")
     position_ids = [item.position_id for item in position_tuple]
     order_ids = [item.order_id for item in order_tuple]
     if len(position_ids) != len(set(position_ids)):
@@ -180,15 +190,11 @@ def _validate_account_snapshot(
     if len(order_ids) != len(set(order_ids)):
         raise IntradayGuardError("pending order IDs must be unique")
     for position in position_tuple:
-        if not isinstance(position, OpenPosition):
-            raise IntradayGuardError("positions must contain OpenPosition instances")
         if position.symbol != symbol:
             raise IntradayGuardError("position symbol does not match guard symbol")
         if position.opened_at_utc > now:
             raise IntradayGuardError("position open time cannot be in the future")
     for order in order_tuple:
-        if not isinstance(order, PendingOrder):
-            raise IntradayGuardError("pending orders must contain PendingOrder instances")
         if order.symbol != symbol:
             raise IntradayGuardError("pending order symbol does not match guard symbol")
         if order.submitted_at_utc > now:
@@ -245,6 +251,8 @@ def evaluate_intraday_close(
             reason="Broker positions and orders are not fully reconciled.",
         )
 
+    if session is not None and not isinstance(session, TradingSessionWindow):
+        raise IntradayGuardError("session must be a TradingSessionWindow or None")
     if session is not None and session.symbol != normalized_symbol:
         raise IntradayGuardError("session symbol does not match guard symbol")
 
