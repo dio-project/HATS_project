@@ -294,3 +294,17 @@ def test_price_observation_cannot_predate_spread_summary_availability():
         match="price observation cannot be available before its spread summary",
     ):
         calculate(observations, bars, delayed_spreads)
+
+
+
+def test_feature_config_rejects_invalid_lookbacks_and_thresholds():
+    with pytest.raises(Layer1FeaturePipelineError, match="direction_lookback_bars"):
+        Layer1FeatureConfig(direction_lookback_bars=0)
+    with pytest.raises(Layer1FeaturePipelineError, match="retracement_lookback_episodes"):
+        Layer1FeatureConfig(retracement_lookback_episodes=0)
+    with pytest.raises(Layer1FeaturePipelineError, match="stability_volatility_window"):
+        Layer1FeatureConfig(stability_volatility_window=0)
+    with pytest.raises(Layer1FeaturePipelineError, match="swing_reversal_threshold"):
+        Layer1FeatureConfig(swing_reversal_threshold=Decimal(0))
+    with pytest.raises(Layer1FeaturePipelineError, match="structure_boundary_tolerance"):
+        Layer1FeatureConfig(structure_boundary_tolerance=Decimal("-0.01"))
