@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 
 
 class EntrySide(StrEnum):
@@ -64,8 +66,8 @@ class Layer3LimitOrderProposal(BaseModel):
     source: str = Field(min_length=1, max_length=100)
     timeframe: Literal["1h"] = "1h"
     side: EntrySide
-    phase: str = Field(min_length=1, max_length=40)
-    direction: str = Field(pattern=r"^(bullish|bearish)$")
+    phase: MarketPhase
+    direction: PhaseDirection
     reference_time_utc: datetime
     created_at_utc: datetime
     expires_at_utc: datetime
@@ -140,15 +142,19 @@ class Layer3LimitOrderProposal(BaseModel):
     def validate_order_semantics(self) -> Layer3LimitOrderProposal:
         if self.expires_at_utc <= self.created_at_utc:
             raise ValueError("proposal expiry must follow creation time")
-        if self.expires_at_utc > self.session_close_at_utc:
-            raise ValueError("proposal must expire no later than its broker session close")
+        if self.expires_at_utc >= self.session_close_at_utc:
+            raise ValueError("proposal must expire before its broker session close")
         if self.reference_time_utc > self.created_at_utc:
             raise ValueError("proposal cannot precede its feature reference")
         if self.expected_net_r <= 0:
             raise ValueError("proposal expected net R must be positive")
-        if self.side is EntrySide.BUY and self.direction != "bullish":
+        if self.phase is MarketPhase.NO_TRADE:
+            raise ValueError("Layer 3 cannot create proposals for NO_TRADE")
+        if self.direction is PhaseDirection.NEUTRAL:
+            raise ValueError("Layer 3 requires a directional Layer 2 phase")
+        if self.side is EntrySide.BUY and self.direction is not PhaseDirection.BULLISH:
             raise ValueError("buy proposals require bullish phase direction")
-        if self.side is EntrySide.SELL and self.direction != "bearish":
+        if self.side is EntrySide.SELL and self.direction is not PhaseDirection.BEARISH:
             raise ValueError("sell proposals require bearish phase direction")
         if self.limit_price % self.tick_size != 0:
             raise ValueError("limit price must align to the instrument tick size")
