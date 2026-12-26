@@ -927,7 +927,9 @@ def test_layer2_inference_supports_explicit_shadow_mode_only():
         policy=make_policy(),
         allow_shadow=True,
     )
-    assert decision.status is PhaseDecisionStatus.PUBLISHED
+    assert decision.status is PhaseDecisionStatus.ABSTAINED
+    assert decision.published_phase is None
+    assert "shadow_model_non_executable" in decision.reasons
 
 
 
