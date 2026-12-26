@@ -122,6 +122,10 @@ class Layer1FeatureConfig:
                 or (not allow_zero and value == 0)
                 or (name == "structure_boundary_tolerance" and value >= 1)
             ):
+                if name == "structure_boundary_tolerance":
+                    raise Layer1FeaturePipelineError(
+                        "structure_boundary_tolerance must be a finite Decimal in [0, 1)"
+                    )
                 qualifier = "non-negative" if allow_zero else "positive"
                 raise Layer1FeaturePipelineError(
                     f"{name} must be a finite {qualifier} Decimal"
