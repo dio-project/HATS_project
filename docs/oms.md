@@ -12,7 +12,10 @@ and fills received during cancel races remain in the ledger.
 
 The persistence store is append-only and assigns monotonic sequence IDs.
 Every new execution history must begin with an authorized state referencing a
-persisted Layer 3 proposal. Subsequent snapshots must preserve order identity,
+persisted Layer 3 proposal and a persisted Layer 4 authorization. OMS verifies
+the authorization's proposal, side, limit price, tick size, quantity, protective
+prices, policy version, account snapshot, and expiry before accepting the
+initial execution snapshot. Subsequent snapshots must preserve order identity,
 authorized quantity, broker order identity, fill history, and legal state
 transitions. Unknown broker state is never treated as cancelled or safe to
 resubmit; reconciliation is required.
