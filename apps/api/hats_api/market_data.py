@@ -507,13 +507,15 @@ class MarketDataService:
 
     @staticmethod
     def _completed_candle_event_key(candle: CandleEvent) -> str:
-        identity = "\\x1f".join(
+        identity = json.dumps(
             (
                 candle.symbol,
                 candle.timeframe,
                 candle.source,
                 candle.open_time_utc.isoformat(),
-            )
+            ),
+            separators=(",", ":"),
+            ensure_ascii=False,
         )
         return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
@@ -567,12 +569,14 @@ class MarketDataService:
             not isinstance(event_key, str) or len(event_key) != 64
         ):
             raise ValueError("event_key must be a SHA-256 hex digest")
-        if timeframes is not None:
-            if not timeframes or any(
+        if timeframes is not None and (
+            not timeframes
+            or any(
                 not isinstance(item, str) or item not in Timeframe.__args__
                 for item in timeframes
-            ):
-                raise ValueError("timeframes must contain supported source intervals")
+            )
+        ):
+            raise ValueError("timeframes must contain supported source intervals")
 
         delivered = 0
         for _ in range(limit):
