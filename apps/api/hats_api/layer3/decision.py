@@ -167,7 +167,20 @@ def build_layer3_decision(
                 "model_version": prediction.model_version,
                 "artifact_sha256": prediction.artifact_sha256,
                 "side": side.value,
+                "phase": phase.value,
                 "limit_price": format(limit_price, "f"),
+                "tick_size": format(context.instrument.tick_size, "f"),
+                "limit_offset_ticks": prediction.limit_offset_ticks,
+                "quote_source": context.quote.source,
+                "quote_time_utc": context.quote.timestamp_utc.isoformat(),
+                "session_close_utc": context.session_close_utc.isoformat(),
+                "calibration_version": prediction.calibration_version,
+                "cost_model_version": prediction.cost_model_version,
+                "expected_net_edge_atr": format(prediction.expected_net_edge_atr, "f"),
+                "estimated_fill_probability": format(
+                    prediction.estimated_fill_probability, "f"
+                ),
+                "signal_strength": format(prediction.signal_strength, "f"),
                 "created_at_utc": prediction.available_at_utc.isoformat(),
                 "expires_at_utc": expiry.isoformat(),
             }
