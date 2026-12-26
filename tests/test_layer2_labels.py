@@ -20,7 +20,6 @@ from hats_api.layer2.labels import (
     label_market_phase,
 )
 
-
 REFERENCE = datetime(2026, 1, 5, 9, tzinfo=UTC)
 SESSION = "broker-session-2026-01-05"
 COSTS = PhaseLabelCosts(
