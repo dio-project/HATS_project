@@ -89,6 +89,21 @@ class Layer3LimitOrderProposal(BaseModel):
     model_version: str = Field(min_length=1, max_length=100)
     model_artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
+    @field_validator("phase", mode="before")
+    @classmethod
+    def normalize_phase(cls, value):
+        return value if isinstance(value, MarketPhase) else MarketPhase(value)
+
+    @field_validator("direction", mode="before")
+    @classmethod
+    def normalize_direction(cls, value):
+        return value if isinstance(value, PhaseDirection) else PhaseDirection(value)
+
+    @field_validator("side", mode="before")
+    @classmethod
+    def normalize_side(cls, value):
+        return value if isinstance(value, EntrySide) else EntrySide(value)
+
     @field_validator("symbol")
     @classmethod
     def normalize_symbol(cls, value: str) -> str:
