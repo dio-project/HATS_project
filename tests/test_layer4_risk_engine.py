@@ -525,3 +525,32 @@ def test_layer4_rejects_instrument_currency_and_account_session_mismatch():
     )
     assert "instrument_account_currency_mismatch" in currency_mismatch.veto_reasons
     assert "account_session_mismatch" in session_mismatch.veto_reasons
+
+
+
+def test_position_guard_requests_immediate_flatten_when_session_schedule_missing():
+    position = OpenPosition(
+        position_id="position-schedule-missing",
+        symbol=SYMBOL,
+        opened_at_utc=SESSION.session_open_utc + timedelta(hours=1),
+        quantity=Decimal("1000"),
+    )
+    entry = PendingOrder(
+        order_id="entry-schedule-missing",
+        symbol=SYMBOL,
+        role=PendingOrderRole.ENTRY,
+        submitted_at_utc=NOW - timedelta(minutes=1),
+    )
+    decision = evaluate_open_position_guard(
+        account(open_position_count=1, open_order_count=1),
+        SYMBOL,
+        None,
+        (position,),
+        (entry,),
+        policy(),
+        now_utc=NOW,
+    )
+    assert decision.intraday_status is IntradayCloseStatus.SCHEDULE_UNAVAILABLE
+    assert decision.force_flatten is True
+    assert decision.cancel_pending_entry_ids == ("entry-schedule-missing",)
+    assert decision.manual_intervention_required is True
