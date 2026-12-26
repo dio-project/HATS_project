@@ -5,7 +5,7 @@ import pytest
 
 from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
-from hats_api.layer3.lifecycle import ExecutionFill, Layer3LifecycleError, OrderLifecycleStatus
+from hats_api.layer3.lifecycle import ExecutionFill, OrderLifecycleStatus
 from hats_api.layer3.persistence import (
     Layer3PersistenceConflict,
     Layer3PersistenceError,
