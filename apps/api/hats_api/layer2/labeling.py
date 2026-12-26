@@ -63,6 +63,8 @@ class Layer2ForwardOutcome(BaseModel):
     )
     @classmethod
     def validate_finite_metrics(cls, value: Decimal) -> Decimal:
+        if isinstance(value, str):
+            value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
             raise ValueError("forward outcome metrics must be Decimal")
         if not value.is_finite():
@@ -122,6 +124,8 @@ class Layer2ForwardLabelPolicy(BaseModel):
     )
     @classmethod
     def validate_finite_thresholds(cls, value: Decimal) -> Decimal:
+        if isinstance(value, str):
+            value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
             raise ValueError("label thresholds must be Decimal")
         if not value.is_finite():
