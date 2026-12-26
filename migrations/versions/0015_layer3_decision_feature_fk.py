@@ -10,33 +10,28 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "layer3_entry_decisions",
-        sa.Column("feature_vector_id", sa.String(length=64), nullable=True),
-    )
-    op.create_foreign_key(
-        "fk_layer3_entry_decisions_feature_vector",
-        "layer3_entry_decisions",
-        "layer3_feature_vectors",
-        ["feature_vector_id"],
-        ["vector_id"],
-    )
-    op.create_index(
-        "ix_layer3_entry_decisions_feature_vector",
-        "layer3_entry_decisions",
-        ["feature_vector_id"],
-        unique=False,
-    )
+    with op.batch_alter_table("layer3_entry_decisions") as batch_op:
+        batch_op.add_column(
+            sa.Column("feature_vector_id", sa.String(length=64), nullable=True),
+        )
+        batch_op.create_foreign_key(
+            "fk_layer3_entry_decisions_feature_vector",
+            "layer3_feature_vectors",
+            ["feature_vector_id"],
+            ["vector_id"],
+        )
+        batch_op.create_index(
+            "ix_layer3_entry_decisions_feature_vector",
+            ["feature_vector_id"],
+            unique=False,
+        )
 
 
 def downgrade() -> None:
-    op.drop_index(
-        "ix_layer3_entry_decisions_feature_vector",
-        table_name="layer3_entry_decisions",
-    )
-    op.drop_constraint(
-        "fk_layer3_entry_decisions_feature_vector",
-        "layer3_entry_decisions",
-        type_="foreignkey",
-    )
-    op.drop_column("layer3_entry_decisions", "feature_vector_id")
+    with op.batch_alter_table("layer3_entry_decisions") as batch_op:
+        batch_op.drop_index("ix_layer3_entry_decisions_feature_vector")
+        batch_op.drop_constraint(
+            "fk_layer3_entry_decisions_feature_vector",
+            type_="foreignkey",
+        )
+        batch_op.drop_column("feature_vector_id")
