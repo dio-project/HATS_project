@@ -103,6 +103,7 @@ from hats_api.layer1.persistence import (
     Layer1PersistenceError,
     Layer1PersistenceResult,
 )
+from hats_api.layer1.quote_batch_factory import QuoteBackedLayer1BatchFactory
 from hats_api.layer1.quote_aggregation import (
     AvailableQuote,
     BarInterval,
@@ -261,6 +262,7 @@ __all__ = [
     "Quote",
     "quote_observations_from_records",
     "QuoteAggregationError",
+    "QuoteBackedLayer1BatchFactory",
     "RetracementEpisode",
     "rolling_mad",
     "rolling_median",
