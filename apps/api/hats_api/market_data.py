@@ -5,6 +5,7 @@ never silently repairs OHLC values or assumes a provider's timestamp convention.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -107,6 +108,76 @@ class CandleIngestResult(BaseModel):
     quality_events: list[str] = Field(default_factory=list)
 
 
+
+class QuoteTickEvent(BaseModel):
+    """Canonical bid/ask quote tick; locked quotes are valid, crossed quotes are not."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal[1] = 1
+    symbol: str = Field(min_length=3, max_length=20)
+    timestamp_utc: datetime
+    bid: Decimal = Field(gt=0)
+    ask: Decimal = Field(gt=0)
+    source: str = Field(min_length=1, max_length=100)
+    sequence: int | None = Field(default=None, ge=0)
+    source_timestamp: str | None = Field(default=None, max_length=100)
+    source_timezone: str | None = Field(default=None, max_length=100)
+
+    @field_validator("symbol")
+    @classmethod
+    def normalize_symbol(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if not normalized:
+            raise ValueError("Symbol must not be empty")
+        return normalized
+
+    @field_validator("source")
+    @classmethod
+    def normalize_source(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Source must not be empty")
+        return normalized
+
+    @field_validator("timestamp_utc")
+    @classmethod
+    def require_aware_utc(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Quote timestamp must include a UTC offset")
+        return value.astimezone(UTC)
+
+    @field_validator("bid", "ask")
+    @classmethod
+    def require_finite_prices(cls, value: Decimal) -> Decimal:
+        if not value.is_finite():
+            raise ValueError("Quote prices must be finite decimals")
+        return value
+
+    @field_validator("source_timezone")
+    @classmethod
+    def validate_source_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"Unknown IANA source time zone: {value}") from exc
+        return value
+
+    @model_validator(mode="after")
+    def validate_quote(self) -> QuoteTickEvent:
+        if self.ask < self.bid:
+            raise ValueError("Ask must be greater than or equal to bid")
+        return self
+
+
+class QuoteIngestResult(BaseModel):
+    status: Literal["accepted", "duplicate", "conflict", "rejected"]
+    quote_key: str | None = None
+    quality_events: list[str] = Field(default_factory=list)
+
+
 class MarketCandle(Base):
     __tablename__ = "market_candles"
     __table_args__ = (
@@ -129,6 +200,29 @@ class MarketCandle(Base):
     close: Mapped[str] = mapped_column(String(40), nullable=False)
     volume: Mapped[str | None] = mapped_column(String(40), nullable=True)
     is_closed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    source: Mapped[str] = mapped_column(String(100), nullable=False)
+    sequence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_timestamp: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    source_timezone: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    ingested_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+
+
+
+class MarketQuote(Base):
+    __tablename__ = "market_quotes"
+    __table_args__ = (
+        Index("ix_market_quotes_symbol_time", "symbol", "timestamp_utc"),
+        Index("ix_market_quotes_source_time", "symbol", "source", "timestamp_utc"),
+    )
+
+    quote_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    symbol: Mapped[str] = mapped_column(String(20), nullable=False)
+    timestamp_utc: Mapped[str] = mapped_column(String(40), nullable=False)
+    bid: Mapped[str] = mapped_column(String(40), nullable=False)
+    ask: Mapped[str] = mapped_column(String(40), nullable=False)
     source: Mapped[str] = mapped_column(String(100), nullable=False)
     sequence: Mapped[int | None] = mapped_column(Integer, nullable=True)
     source_timestamp: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -176,6 +270,178 @@ class MarketDataService:
                 details_json=json.dumps(details, sort_keys=True),
             )
         )
+
+    def _quote_quality(
+        self,
+        session,
+        quote: QuoteTickEvent,
+        event_type: str,
+        severity: str,
+        details: dict,
+    ) -> None:
+        session.add(
+            MarketDataQualityEvent(
+                event_at=self._iso(utc_now()),
+                symbol=quote.symbol,
+                timeframe="tick",
+                source=quote.source,
+                event_type=event_type,
+                severity=severity,
+                details_json=json.dumps(details, sort_keys=True),
+            )
+        )
+
+    @staticmethod
+    def _quote_key(quote: QuoteTickEvent) -> str:
+        identity = "|".join(
+            (
+                quote.symbol,
+                quote.source,
+                quote.timestamp_utc.isoformat(),
+                str(quote.sequence) if quote.sequence is not None else "no-sequence",
+            )
+        )
+        return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+    def ingest_quote(self, quote: QuoteTickEvent) -> QuoteIngestResult:
+        """Persist a quote without guessing the order of duplicate timestamps."""
+        if not isinstance(quote, QuoteTickEvent):
+            raise TypeError("quote must be a QuoteTickEvent")
+        quote_key = self._quote_key(quote)
+        with self.store.session() as session:
+            existing = session.get(MarketQuote, quote_key)
+            if existing is not None:
+                same = (
+                    Decimal(existing.bid) == quote.bid
+                    and Decimal(existing.ask) == quote.ask
+                )
+                event_type = "duplicate_quote" if same else "duplicate_quote_conflict"
+                self._quote_quality(
+                    session,
+                    quote,
+                    event_type,
+                    "info" if same else "error",
+                    {"existing_quote_key": existing.quote_key},
+                )
+                return QuoteIngestResult(
+                    status="duplicate" if same else "conflict",
+                    quote_key=existing.quote_key,
+                    quality_events=[event_type],
+                )
+
+            same_timestamp = session.scalars(
+                select(MarketQuote).where(
+                    MarketQuote.symbol == quote.symbol,
+                    MarketQuote.source == quote.source,
+                    MarketQuote.timestamp_utc == self._iso(quote.timestamp_utc),
+                )
+            ).all()
+            if same_timestamp and (
+                quote.sequence is None
+                or any(item.sequence is None for item in same_timestamp)
+            ):
+                self._quote_quality(
+                    session,
+                    quote,
+                    "duplicate_timestamp_missing_sequence",
+                    "error",
+                    {
+                        "existing_quote_keys": [item.quote_key for item in same_timestamp],
+                        "incoming_sequence": quote.sequence,
+                    },
+                )
+                return QuoteIngestResult(
+                    status="rejected",
+                    quality_events=["duplicate_timestamp_missing_sequence"],
+                )
+
+            now = utc_now()
+            if quote.timestamp_utc > now + timedelta(seconds=60):
+                self._quote_quality(
+                    session,
+                    quote,
+                    "future_quote_timestamp",
+                    "error",
+                    {
+                        "timestamp_utc": self._iso(quote.timestamp_utc),
+                        "allowed_future_skew_seconds": 60,
+                    },
+                )
+                return QuoteIngestResult(
+                    status="rejected",
+                    quality_events=["future_quote_timestamp"],
+                )
+
+            quality_events: list[str] = []
+            age = (now - quote.timestamp_utc).total_seconds()
+            if age > self.max_staleness_seconds:
+                quality_events.append("stale_quote")
+                self._quote_quality(
+                    session,
+                    quote,
+                    "stale_quote",
+                    "warning",
+                    {
+                        "age_seconds": round(age, 3),
+                        "max_staleness_seconds": self.max_staleness_seconds,
+                    },
+                )
+
+            latest = session.scalar(
+                select(MarketQuote)
+                .where(
+                    MarketQuote.symbol == quote.symbol,
+                    MarketQuote.source == quote.source,
+                )
+                .order_by(
+                    MarketQuote.timestamp_utc.desc(),
+                    MarketQuote.sequence.desc(),
+                )
+                .limit(1)
+            )
+            if latest is not None:
+                latest_time = datetime.fromisoformat(latest.timestamp_utc)
+                out_of_order = quote.timestamp_utc < latest_time
+                if quote.timestamp_utc == latest_time:
+                    out_of_order = (
+                        quote.sequence is not None
+                        and latest.sequence is not None
+                        and quote.sequence < latest.sequence
+                    )
+                if out_of_order:
+                    quality_events.append("out_of_order_quote")
+                    self._quote_quality(
+                        session,
+                        quote,
+                        "out_of_order_quote",
+                        "warning",
+                        {
+                            "latest_timestamp_utc": latest.timestamp_utc,
+                            "latest_sequence": latest.sequence,
+                            "incoming_sequence": quote.sequence,
+                        },
+                    )
+
+            row = MarketQuote(
+                quote_key=quote_key,
+                schema_version=quote.schema_version,
+                symbol=quote.symbol,
+                timestamp_utc=self._iso(quote.timestamp_utc),
+                bid=str(quote.bid),
+                ask=str(quote.ask),
+                source=quote.source,
+                sequence=quote.sequence,
+                source_timestamp=quote.source_timestamp,
+                source_timezone=quote.source_timezone,
+                ingested_at=self._iso(now),
+            )
+            session.add(row)
+            session.flush()
+            return QuoteIngestResult(
+                status="accepted",
+                quote_key=quote_key,
+                quality_events=quality_events,
+            )
 
     def ingest(self, candle: CandleEvent) -> CandleIngestResult:
         """Idempotently ingest a bar; never overwrite a conflicting existing bar."""
@@ -302,6 +568,94 @@ class MarketDataService:
                 }
                 for row in reversed(rows)
             ]
+
+    def get_quotes(
+        self,
+        symbol: str,
+        start_time_utc: datetime,
+        end_time_utc: datetime,
+        limit: int = 100000,
+    ) -> list[dict]:
+        """Return ordered quotes from the half-open interval [start, end)."""
+        normalized_symbol = symbol.strip().upper()
+        start = start_time_utc
+        end = end_time_utc
+        if start.tzinfo is None or start.utcoffset() is None:
+            raise ValueError("start_time_utc must be timezone-aware")
+        if end.tzinfo is None or end.utcoffset() is None:
+            raise ValueError("end_time_utc must be timezone-aware")
+        start_iso = self._iso(start)
+        end_iso = self._iso(end)
+        if end <= start:
+            raise ValueError("end_time_utc must follow start_time_utc")
+        if not 1 <= limit <= 500000:
+            raise ValueError("limit must be between 1 and 500000")
+        with self.store.session() as session:
+            rows = session.scalars(
+                select(MarketQuote)
+                .where(
+                    MarketQuote.symbol == normalized_symbol,
+                    MarketQuote.timestamp_utc >= start_iso,
+                    MarketQuote.timestamp_utc < end_iso,
+                )
+                .order_by(
+                    MarketQuote.timestamp_utc.asc(),
+                    MarketQuote.sequence.asc(),
+                    MarketQuote.quote_key.asc(),
+                )
+                .limit(limit)
+            ).all()
+            return [
+                {
+                    "quote_key": row.quote_key,
+                    "schema_version": row.schema_version,
+                    "symbol": row.symbol,
+                    "timestamp_utc": row.timestamp_utc,
+                    "bid": row.bid,
+                    "ask": row.ask,
+                    "source": row.source,
+                    "sequence": row.sequence,
+                    "source_timestamp": row.source_timestamp,
+                    "source_timezone": row.source_timezone,
+                    "ingested_at": row.ingested_at,
+                }
+                for row in rows
+            ]
+
+    def quote_health(self) -> dict:
+        with self.store.session() as session:
+            latest = session.scalar(
+                select(MarketQuote)
+                .order_by(MarketQuote.ingested_at.desc())
+                .limit(1)
+            )
+            if latest is None:
+                return {
+                    "status": "unavailable",
+                    "latest_quote_at_utc": None,
+                    "age_seconds": None,
+                    "trading_input_eligible": False,
+                    "reason": "No bid/ask quotes have been ingested.",
+                }
+            age = max(
+                0.0,
+                (
+                    utc_now() - datetime.fromisoformat(latest.timestamp_utc)
+                ).total_seconds(),
+            )
+            stale = age > self.max_staleness_seconds
+            return {
+                "status": "degraded" if stale else "ok",
+                "latest_quote_at_utc": latest.timestamp_utc,
+                "age_seconds": round(age, 3),
+                "max_staleness_seconds": self.max_staleness_seconds,
+                "trading_input_eligible": not stale,
+                "reason": (
+                    "Latest quote is stale."
+                    if stale
+                    else "Latest quote is within the freshness threshold."
+                ),
+            }
 
     def get_quality_events(self, limit: int = 100) -> list[dict]:
         if not 1 <= limit <= 1000:
