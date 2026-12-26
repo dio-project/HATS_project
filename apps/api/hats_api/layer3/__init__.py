@@ -46,6 +46,11 @@ from hats_api.layer3.manifest import (
     Layer3ModelManifest,
     validate_layer3_model_compatibility,
 )
+from hats_api.layer3.lifecycle_store import (
+    Layer3OrderExecutionStore,
+    Layer3OrderStoreConflict,
+    Layer3OrderStoreError,
+)
 from hats_api.layer3.persistence import (
     Layer3DecisionStore,
     Layer3PersistenceConflict,
@@ -80,7 +85,10 @@ __all__ = [
     "Layer3ModelError",
     "Layer3ModelManifest",
     "Layer3ModelState",
+    "Layer3OrderExecutionStore",
     "Layer3OrderProposal",
+    "Layer3OrderStoreConflict",
+    "Layer3OrderStoreError",
     "Layer3PersistenceConflict",
     "Layer3PersistenceError",
     "Layer3Prediction",
