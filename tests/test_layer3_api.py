@@ -9,7 +9,6 @@ from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
 from hats_api.layer3.persistence import Layer3Store
 from hats_api.storage import ConfigStore
 
-
 NOW = datetime(2026, 1, 5, 12, tzinfo=UTC)
 
 
