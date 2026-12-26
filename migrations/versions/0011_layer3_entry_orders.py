@@ -51,6 +51,10 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("client_order_id"),
         sa.UniqueConstraint("proposal_id", name="uq_layer3_order_proposal"),
+        sa.UniqueConstraint(
+            "risk_authorization_id",
+            name="uq_layer3_order_risk_authorization",
+        ),
     )
     op.create_index(
         "ix_layer3_order_status_updated",
