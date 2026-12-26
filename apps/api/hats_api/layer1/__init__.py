@@ -103,7 +103,6 @@ from hats_api.layer1.persistence import (
     Layer1PersistenceError,
     Layer1PersistenceResult,
 )
-from hats_api.layer1.quote_batch_factory import QuoteBackedLayer1BatchFactory
 from hats_api.layer1.quote_aggregation import (
     AvailableQuote,
     BarInterval,
@@ -112,6 +111,8 @@ from hats_api.layer1.quote_aggregation import (
     build_layer1_quote_inputs,
     quote_observations_from_records,
 )
+from hats_api.layer1.quote_batch_factory import QuoteBackedLayer1BatchFactory
+from hats_api.layer1.worker import Layer1OutboxWorker
 from hats_api.layer1.rolling_primitives import (
     RollingPrimitiveError,
     median,
@@ -237,6 +238,7 @@ __all__ = [
     "Layer1FeaturePipelineError",
     "Layer1FeatureProcessingError",
     "Layer1FeatureProcessingResult",
+    "Layer1OutboxWorker",
     "Layer1FeatureSpec",
     "Layer1PersistenceConflict",
     "Layer1PersistenceError",
