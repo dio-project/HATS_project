@@ -204,3 +204,46 @@ def layer1_context(model_snapshot, direction=DirectionClass.BULLISH):
             ),
         ),
     )
+
+
+
+def test_layer1_assessment_must_be_aligned_and_available():
+    snapshot = model_input()
+    mismatched = layer1_context(snapshot).model_copy(
+        update={"reference_time_utc": snapshot.candle_close_time_utc - timedelta(hours=1)}
+    )
+    with pytest.raises(PhaseClassificationError, match="reference timestamp"):
+        classify_phase(
+            snapshot,
+            probabilities(),
+            layer1_assessment=mismatched,
+            model_artifact_sha256=ARTIFACT,
+            policy=policy(),
+            available_at_utc=NOW,
+        )
+
+    future_layer1 = layer1_context(snapshot).model_copy(
+        update={"available_at_utc": NOW + timedelta(minutes=1)}
+    )
+    with pytest.raises(PhaseClassificationError, match="not yet available"):
+        classify_phase(
+            snapshot,
+            probabilities(),
+            layer1_assessment=future_layer1,
+            model_artifact_sha256=ARTIFACT,
+            policy=policy(),
+            available_at_utc=NOW,
+        )
+
+
+def test_classifier_rejects_noncanonical_feature_names():
+    snapshot = model_input(features={"unexpected": Decimal("0.1")})
+    with pytest.raises(PhaseClassificationError, match="canonical Layer 2 feature schema"):
+        classify_phase(
+            snapshot,
+            probabilities(),
+            layer1_assessment=layer1_context(snapshot),
+            model_artifact_sha256=ARTIFACT,
+            policy=policy(),
+            available_at_utc=NOW,
+        )
