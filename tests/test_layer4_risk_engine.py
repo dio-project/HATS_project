@@ -70,6 +70,8 @@ def account(**overrides):
     values = {
         "account_id": "paper-account-1",
         "account_currency": "USD",
+        "session_id": SESSION.session_id,
+        "session_schedule_version": SESSION.schedule_version,
         "balance": Decimal("10000"),
         "equity": Decimal("10000"),
         "session_start_equity": Decimal("10000"),
