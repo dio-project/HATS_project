@@ -13,7 +13,6 @@ from hats_api.layer1.ensemble import (
     EnsembleError,
     EnsemblePolicy,
     ModelPrediction,
-    equal_weight_ensemble_policy,
     calculate_probability_ensemble,
     equal_weight_ensemble_policy,
 )
