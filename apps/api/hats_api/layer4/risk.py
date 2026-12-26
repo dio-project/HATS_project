@@ -289,10 +289,16 @@ class Layer4RiskPolicy(ImmutableLayer4Model):
             self.max_daily_loss_fraction,
             self.max_risk_per_trade_fraction,
             self.max_total_open_risk_fraction,
-            self.max_single_order_notional_fraction,
         )
         if any(not Decimal(0) < value <= Decimal(1) for value in fractions):
-            raise Layer4RiskError("risk policy fractions must be within (0, 1]")
+            raise Layer4RiskError("risk and drawdown fractions must be within (0, 1]")
+        if (
+            self.max_single_order_notional_fraction <= 0
+            or self.max_single_order_notional_fraction > self.max_total_leverage
+        ):
+            raise Layer4RiskError(
+                "single-order notional cap must be positive and no greater than total leverage"
+            )
         if not Decimal(0) <= self.minimum_free_margin_fraction <= Decimal(1):
             raise Layer4RiskError("minimum free margin fraction must be within [0, 1]")
         if self.max_total_leverage <= 0 or self.max_spread_ticks <= 0:
