@@ -406,8 +406,16 @@ The quote API exposes source-specific bounded half-open time-range retrieval
 and per-instrument/per-source freshness health. Quote freshness has a separate
 threshold from candle staleness; until that threshold is explicitly configured,
 quote health reports UNCONFIGURED and is not trading-input eligible. Volume is
-intentionally not inferred or stored as traded Forex volume. Midpoint-bar/spread aggregation from persisted quotes
-and its connection to the Layer 1 feature pipeline remain pending.
+intentionally not inferred or stored as traded Forex volume.
+
+The Layer 1 quote aggregator converts persisted quotes into midpoint OHLC
+bars, close-price observations, and per-bar median-spread observations. It
+preserves actual ingestion availability, requires every expected bar interval
+to contain quotes, rejects ambiguous/out-of-order event sequences, and refuses
+to use quotes unavailable at the evaluation time. Empty bars are never
+fabricated. The resulting inputs flow directly into the 39-feature Layer 1
+batch pipeline. Quote freshness must still be explicitly configured before
+quotes are eligible as live trading inputs.
 
 ## Intraday execution timeframe constraint
 
