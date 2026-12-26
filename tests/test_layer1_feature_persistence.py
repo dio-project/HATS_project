@@ -9,7 +9,10 @@ from hats_api.layer1.feature_pipeline import (
     Layer1FeatureConfig,
     calculate_layer1_feature_batch,
 )
-from hats_api.layer1.feature_processing import CompletedCandleFeatureProcessor
+from hats_api.layer1.feature_processing import (
+    CompletedCandleFeatureProcessor,
+    Layer1FeatureProcessingError,
+)
 from hats_api.layer1.scheduling import (
     CandleJobStatus,
     CompletedCandle,
@@ -162,7 +165,7 @@ def test_completed_candle_processor_persists_once(stores):
 
 def test_completed_candle_processor_rejects_mismatched_reference(stores):
     _, feature_store, scheduler = stores
-    wrong_batch = make_batch()
+    wrong_batch = make_batch(symbol="GBPUSD")
     processor = CompletedCandleFeatureProcessor(
         scheduler,
         feature_store,
@@ -170,7 +173,7 @@ def test_completed_candle_processor_rejects_mismatched_reference(stores):
     )
     candle = make_candle()
 
-    with pytest.raises(ValueError, match="reference time must match"):
+    with pytest.raises(Layer1FeatureProcessingError, match="symbol must match"):
         processor.process(candle, now_utc=candle.close_time_utc)
 
     assert feature_store.get_history(
