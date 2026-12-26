@@ -523,7 +523,14 @@ class Layer4RiskEngine:
             return Layer4RiskDecision(None, ("authorization_has_no_valid_lifetime",))
 
         authorization_id = uuid4().hex
-        policy_digest = _digest(self.policy.model_dump(mode="json"))
+        policy_digest = _digest(
+            {
+                "risk_policy": self.policy.model_dump(mode="json"),
+                "intraday_preclose_cutoff_seconds": int(
+                    self.intraday_close_policy.preclose_cutoff.total_seconds()
+                ),
+            }
+        )
         proposal_digest = _digest(proposal.model_dump(mode="json"))
         payload = {
             "authorization_id": authorization_id,
