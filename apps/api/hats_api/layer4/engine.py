@@ -1,0 +1,321 @@
+"""Deterministic Layer 4 veto and position-sizing engine."""
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
+from uuid import uuid4
+
+from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
+from hats_api.layer4.contracts import (
+    AccountReconciliationStatus,
+    Layer4RiskAuthorization,
+    Layer4RiskPolicy,
+    RiskAccountSnapshot,
+    RiskInstrumentMetadata,
+    RiskMarketSnapshot,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Layer4RiskDecision:
+    authorization: Layer4RiskAuthorization | None
+    veto_reasons: tuple[str, ...]
+
+    @property
+    def authorized(self) -> bool:
+        return self.authorization is not None
+
+
+def _utc(value: datetime, name: str) -> datetime:
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError(f"{name} must be timezone-aware")
+    return value.astimezone(UTC)
+
+
+def _digest(value: object) -> str:
+    serialized = json.dumps(
+        value,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+        allow_nan=False,
+    )
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def _floor_step(value: Decimal, step: Decimal) -> Decimal:
+    return (value / step).to_integral_value(rounding=ROUND_FLOOR) * step
+
+
+def _round_stop_price(
+    entry: Decimal,
+    distance: Decimal,
+    tick: Decimal,
+    side: EntrySide,
+) -> Decimal:
+    raw = entry - distance if side is EntrySide.BUY else entry + distance
+    rounding = ROUND_FLOOR if side is EntrySide.BUY else ROUND_CEILING
+    return (raw / tick).to_integral_value(rounding=rounding) * tick
+
+
+def _round_target_price(
+    entry: Decimal,
+    distance: Decimal,
+    tick: Decimal,
+    side: EntrySide,
+) -> Decimal:
+    raw = entry + distance if side is EntrySide.BUY else entry - distance
+    rounding = ROUND_CEILING if side is EntrySide.BUY else ROUND_FLOOR
+    return (raw / tick).to_integral_value(rounding=rounding) * tick
+
+
+class Layer4RiskEngine:
+    """Hard-coded veto authority; no predictive model or broker command is invoked."""
+
+    def __init__(self, policy: Layer4RiskPolicy) -> None:
+        if not isinstance(policy, Layer4RiskPolicy):
+            raise TypeError("policy must be Layer4RiskPolicy")
+        self.policy = policy
+
+    def authorize(
+        self,
+        proposal: Layer3LimitOrderProposal,
+        account: RiskAccountSnapshot,
+        instrument: RiskInstrumentMetadata,
+        market: RiskMarketSnapshot,
+        *,
+        now_utc: datetime,
+    ) -> Layer4RiskDecision:
+        if not isinstance(proposal, Layer3LimitOrderProposal):
+            raise TypeError("proposal must be Layer3LimitOrderProposal")
+        if not isinstance(account, RiskAccountSnapshot):
+            raise TypeError("account must be RiskAccountSnapshot")
+        if not isinstance(instrument, RiskInstrumentMetadata):
+            raise TypeError("instrument must be RiskInstrumentMetadata")
+        if not isinstance(market, RiskMarketSnapshot):
+            raise TypeError("market must be RiskMarketSnapshot")
+        now = _utc(now_utc, "now_utc")
+        reasons: list[str] = []
+
+        account_age = (now - account.as_of_utc).total_seconds()
+        quote_age = (now - market.quote_available_at_utc).total_seconds()
+        signal_age = (now - proposal.reference_time_utc).total_seconds()
+        drawdown = max(Decimal(0), account.session_start_equity - account.equity)
+        daily_loss_limit = (
+            account.session_start_equity * self.policy.max_daily_drawdown_fraction
+        )
+        remaining_daily_loss = daily_loss_limit - drawdown
+
+        if not account.broker_connected:
+            reasons.append("broker_disconnected")
+        if account.reconciliation_status is not AccountReconciliationStatus.RECONCILED:
+            reasons.append("account_not_reconciled")
+        if account_age < 0 or account_age > self.policy.max_account_state_age_seconds:
+            reasons.append("account_snapshot_stale")
+        if account.equity <= 0 or account.session_start_equity <= 0:
+            reasons.append("account_equity_invalid")
+        if account.available_margin <= 0:
+            reasons.append("available_margin_exhausted")
+        if account.current_leverage < 0:
+            reasons.append("account_leverage_invalid")
+        if account.daily_trade_count >= self.policy.max_daily_trades:
+            reasons.append("maximum_daily_trades_reached")
+        if account.open_position_count >= self.policy.max_open_positions:
+            reasons.append("maximum_open_positions_reached")
+        if account.open_order_count >= self.policy.max_open_orders:
+            reasons.append("maximum_open_orders_reached")
+        if remaining_daily_loss <= 0:
+            reasons.append("daily_drawdown_limit_reached")
+        if account.current_leverage >= self.policy.max_leverage:
+            reasons.append("maximum_leverage_reached")
+
+        if proposal.symbol != instrument.symbol or proposal.symbol != market.symbol:
+            reasons.append("instrument_symbol_mismatch")
+        if proposal.source != market.source:
+            reasons.append("market_source_mismatch")
+        if proposal.tick_size != instrument.tick_size:
+            reasons.append("instrument_tick_size_mismatch")
+        if quote_age < 0 or quote_age > self.policy.max_quote_age_seconds:
+            reasons.append("market_quote_stale")
+        if market.ask <= market.bid:
+            reasons.append("invalid_market_quote")
+        elif market.ask - market.bid > self.policy.max_spread_price:
+            reasons.append("maximum_spread_exceeded")
+        if signal_age < 0 or signal_age > self.policy.max_signal_age_seconds:
+            reasons.append("phase_signal_stale")
+        if proposal.created_at_utc > now or proposal.expires_at_utc <= now:
+            reasons.append("proposal_expired_or_not_yet_active")
+        if proposal.session_close_at_utc != market.session_close_at_utc:
+            reasons.append("broker_session_mismatch")
+        close_cutoff = market.session_close_at_utc - timedelta(
+            seconds=self.policy.close_buffer_seconds
+        )
+        if now >= close_cutoff:
+            reasons.append("intraday_close_buffer_reached")
+        if proposal.expires_at_utc > close_cutoff:
+            reasons.append("proposal_expiry_exceeds_intraday_cutoff")
+        if market.session_close_at_utc <= now:
+            reasons.append("broker_session_closed")
+        if (
+            proposal.side is EntrySide.BUY
+            and proposal.limit_price >= market.ask
+        ):
+            reasons.append("buy_limit_is_marketable")
+        if (
+            proposal.side is EntrySide.SELL
+            and proposal.limit_price <= market.bid
+        ):
+            reasons.append("sell_limit_is_marketable")
+        if market.bid > 0 and market.ask > market.bid:
+            midpoint = (market.bid + market.ask) / Decimal(2)
+            drift = abs(midpoint - proposal.reference_mid_price) / proposal.atr
+            if drift > self.policy.max_entry_drift_atr:
+                reasons.append("entry_price_drift_exceeded")
+
+        if reasons:
+            return Layer4RiskDecision(None, tuple(dict.fromkeys(reasons)))
+
+        stop_distance = self.policy.stop_loss_atr * proposal.atr
+        target_distance = self.policy.take_profit_atr * proposal.atr
+        stop_price = _round_stop_price(
+            proposal.limit_price,
+            stop_distance,
+            instrument.tick_size,
+            proposal.side,
+        )
+        target_price = _round_target_price(
+            proposal.limit_price,
+            target_distance,
+            instrument.tick_size,
+            proposal.side,
+        )
+        if (
+            stop_price <= 0
+            or target_price <= 0
+            or (
+                proposal.side is EntrySide.BUY
+                and not stop_price < proposal.limit_price < target_price
+            )
+            or (
+                proposal.side is EntrySide.SELL
+                and not target_price < proposal.limit_price < stop_price
+            )
+        ):
+            return Layer4RiskDecision(None, ("protective_price_geometry_invalid",))
+
+        actual_stop_distance = abs(proposal.limit_price - stop_price)
+        risk_per_unit = (
+            actual_stop_distance * instrument.risk_value_per_price_unit
+            + instrument.round_trip_cost_per_unit
+        )
+        risk_budget = min(
+            account.equity * self.policy.max_risk_per_trade_fraction,
+            remaining_daily_loss,
+        )
+        if risk_per_unit <= 0 or risk_budget <= 0:
+            return Layer4RiskDecision(None, ("risk_budget_unavailable",))
+
+        quantity_by_risk = _floor_step(
+            risk_budget / risk_per_unit,
+            instrument.quantity_step,
+        )
+        remaining_leverage_notional = max(
+            Decimal(0),
+            account.equity * (self.policy.max_leverage - account.current_leverage),
+        )
+        notional_capacity = min(
+            self.policy.max_notional_account_currency,
+            remaining_leverage_notional,
+        )
+        quantity_by_notional = _floor_step(
+            notional_capacity / instrument.notional_value_per_unit,
+            instrument.quantity_step,
+        )
+        quantity_by_margin = _floor_step(
+            account.available_margin / instrument.margin_required_per_unit,
+            instrument.quantity_step,
+        )
+        quantity = min(
+            quantity_by_risk,
+            quantity_by_notional,
+            quantity_by_margin,
+            instrument.maximum_quantity,
+        )
+        if quantity < instrument.minimum_quantity:
+            return Layer4RiskDecision(
+                None,
+                ("authorized_quantity_below_instrument_minimum",),
+            )
+
+        expected_max_loss = quantity * risk_per_unit
+        notional = quantity * instrument.notional_value_per_unit
+        projected_leverage = account.current_leverage + notional / account.equity
+        if expected_max_loss > risk_budget:
+            return Layer4RiskDecision(None, ("risk_budget_exceeded_after_rounding",))
+        if notional > self.policy.max_notional_account_currency:
+            return Layer4RiskDecision(None, ("maximum_notional_exceeded",))
+        if projected_leverage > self.policy.max_leverage:
+            return Layer4RiskDecision(None, ("maximum_leverage_exceeded",))
+        if quantity * instrument.margin_required_per_unit > account.available_margin:
+            return Layer4RiskDecision(None, ("available_margin_exceeded",))
+
+        expires_at = min(
+            proposal.expires_at_utc,
+            now + timedelta(seconds=self.policy.authorization_ttl_seconds),
+            close_cutoff,
+        )
+        if expires_at <= now:
+            return Layer4RiskDecision(None, ("authorization_has_no_valid_lifetime",))
+
+        authorization_id = uuid4().hex
+        policy_digest = _digest(self.policy.model_dump(mode="json"))
+        proposal_digest = _digest(proposal.model_dump(mode="json"))
+        payload = {
+            "authorization_id": authorization_id,
+            "proposal_id": proposal.proposal_id,
+            "account_id": account.account_id,
+            "symbol": proposal.symbol,
+            "source": proposal.source,
+            "authorized_quantity": str(quantity),
+            "entry_price": str(proposal.limit_price),
+            "stop_loss_price": str(stop_price),
+            "take_profit_price": str(target_price),
+            "risk_budget": str(risk_budget),
+            "expected_max_loss": str(expected_max_loss),
+            "notional_account_currency": str(notional),
+            "projected_leverage": str(projected_leverage),
+            "issued_at_utc": now.isoformat(),
+            "expires_at_utc": expires_at.isoformat(),
+            "session_close_at_utc": market.session_close_at_utc.isoformat(),
+            "policy_sha256": policy_digest,
+            "proposal_sha256": proposal_digest,
+            "account_snapshot_at_utc": account.as_of_utc.isoformat(),
+            "market_snapshot_at_utc": market.quote_available_at_utc.isoformat(),
+        }
+        authorization = Layer4RiskAuthorization(
+            authorization_id=authorization_id,
+            authorization_sha256=_digest(payload),
+            proposal_id=proposal.proposal_id,
+            account_id=account.account_id,
+            symbol=proposal.symbol,
+            source=proposal.source,
+            authorized_quantity=quantity,
+            entry_price=proposal.limit_price,
+            stop_loss_price=stop_price,
+            take_profit_price=target_price,
+            risk_budget=risk_budget,
+            expected_max_loss=expected_max_loss,
+            notional_account_currency=notional,
+            projected_leverage=projected_leverage,
+            issued_at_utc=now,
+            expires_at_utc=expires_at,
+            session_close_at_utc=market.session_close_at_utc,
+            policy_sha256=policy_digest,
+            proposal_sha256=proposal_digest,
+            account_snapshot_at_utc=account.as_of_utc,
+            market_snapshot_at_utc=market.quote_available_at_utc,
+        )
+        return Layer4RiskDecision(authorization, ())
