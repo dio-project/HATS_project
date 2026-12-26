@@ -65,6 +65,7 @@ class PhaseLabelContext:
     symbol: str
     source: str
     reference_time_utc: datetime
+    session_id: str
     close: Decimal
     atr: Decimal
     market_structure: MarketStructureClass
@@ -77,10 +78,12 @@ class PhaseLabelContext:
     def __post_init__(self) -> None:
         symbol = self.symbol.strip().upper()
         source = self.source.strip()
-        if len(symbol) < 3 or len(symbol) > 20 or not source:
-            raise PhaseLabelError("context requires a valid symbol and source")
+        session = self.session_id.strip() if isinstance(self.session_id, str) else ""
+        if len(symbol) < 3 or len(symbol) > 20 or not source or not session:
+            raise PhaseLabelError("context requires a valid symbol, source, and session")
         object.__setattr__(self, "symbol", symbol)
         object.__setattr__(self, "source", source)
+        object.__setattr__(self, "session_id", session)
         object.__setattr__(
             self,
             "reference_time_utc",
@@ -239,7 +242,7 @@ def label_market_phase(
         if bar.close_time_utc <= previous_time:
             raise PhaseLabelError("future bars must be strictly after and ordered from reference")
         previous_time = bar.close_time_utc
-    if len({bar.session_id for bar in bars}) != 1:
+    if any(bar.session_id != context.session_id for bar in bars):
         return _result(
             context, None, PhaseDirection.NEUTRAL,
             "forward_horizon_crosses_broker_session", bars,
