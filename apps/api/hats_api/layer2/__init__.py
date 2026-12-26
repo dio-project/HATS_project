@@ -34,6 +34,7 @@ from hats_api.layer2.labeling import (
     Layer2LabelingError,
     label_forward_outcome,
 )
+from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
@@ -60,6 +61,7 @@ __all__ = [
     "Layer2PhaseDecision",
     "Layer2PhaseLabel",
     "Layer2PhaseMetrics",
+    "Layer2OutcomeError",
     "Layer2PhasePrediction",
     "Layer2PhaseStore",
     "Layer2Predictor",
@@ -72,5 +74,6 @@ __all__ = [
     "evaluate_layer2_predictions",
     "infer_market_phase",
     "label_forward_outcome",
+    "measure_forward_outcome",
     "split_layer2_dataset",
 ]
