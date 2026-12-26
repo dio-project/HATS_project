@@ -51,6 +51,22 @@ class Layer4RiskPolicy(BaseModel):
     max_entry_drift_atr: Decimal = Field(gt=0)
 
     @field_validator(
+        "max_daily_trades",
+        "max_open_positions",
+        "max_open_orders",
+        "max_quote_age_seconds",
+        "max_account_state_age_seconds",
+        "max_signal_age_seconds",
+        "authorization_ttl_seconds",
+        mode="before",
+    )
+    @classmethod
+    def reject_boolean_limits(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("risk policy counts and durations must be integers, not booleans")
+        return value
+
+    @field_validator(
         "max_risk_per_trade_fraction",
         "max_daily_drawdown_fraction",
         "max_leverage",
