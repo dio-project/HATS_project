@@ -267,6 +267,8 @@ class CompletedCandleOutboxRecord(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at_utc: Mapped[str] = mapped_column(String(40), nullable=False)
+    available_at_utc: Mapped[str] = mapped_column(String(40), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
     lease_token: Mapped[str | None] = mapped_column(String(32), nullable=True)
     lease_until_utc: Mapped[str | None] = mapped_column(String(40), nullable=True)
     delivered_at_utc: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -532,6 +534,8 @@ class MarketDataService:
                 status="pending",
                 attempts=0,
                 created_at_utc=self._iso(utc_now()),
+                available_at_utc=self._iso(utc_now()),
+                timeframe=candle.timeframe,
             )
         )
 
@@ -542,6 +546,7 @@ class MarketDataService:
         limit: int = 100,
         lease_seconds: int = 60,
         event_key: str | None = None,
+        timeframes: tuple[str, ...] | None = None,
     ) -> int:
         """Deliver pending outbox events at least once and recover expired leases.
 
@@ -562,6 +567,12 @@ class MarketDataService:
             not isinstance(event_key, str) or len(event_key) != 64
         ):
             raise ValueError("event_key must be a SHA-256 hex digest")
+        if timeframes is not None:
+            if not timeframes or any(
+                not isinstance(item, str) or item not in Timeframe.__args__
+                for item in timeframes
+            ):
+                raise ValueError("timeframes must contain supported source intervals")
 
         delivered = 0
         for _ in range(limit):
@@ -572,13 +583,20 @@ class MarketDataService:
             with self.store.session() as session:
                 statement = select(CompletedCandleOutboxRecord).where(
                     or_(
-                        CompletedCandleOutboxRecord.status == "pending",
+                        and_(
+                            CompletedCandleOutboxRecord.status == "pending",
+                            CompletedCandleOutboxRecord.available_at_utc <= now_iso,
+                        ),
                         and_(
                             CompletedCandleOutboxRecord.status == "processing",
                             CompletedCandleOutboxRecord.lease_until_utc <= now_iso,
                         ),
                     )
                 )
+                if timeframes is not None:
+                    statement = statement.where(
+                        CompletedCandleOutboxRecord.timeframe.in_(timeframes)
+                    )
                 if event_key is not None:
                     statement = statement.where(
                         CompletedCandleOutboxRecord.event_key == event_key
@@ -596,7 +614,10 @@ class MarketDataService:
                     .where(
                         CompletedCandleOutboxRecord.event_key == candidate.event_key,
                         or_(
-                            CompletedCandleOutboxRecord.status == "pending",
+                            and_(
+                                CompletedCandleOutboxRecord.status == "pending",
+                                CompletedCandleOutboxRecord.available_at_utc <= now_iso,
+                            ),
                             and_(
                                 CompletedCandleOutboxRecord.status == "processing",
                                 CompletedCandleOutboxRecord.lease_until_utc <= now_iso,
@@ -615,10 +636,13 @@ class MarketDataService:
                     continue
                 claimed_key = candidate.event_key
                 payload_json = candidate.payload_json
+                claimed_attempts = candidate.attempts + 1
 
             try:
                 handler(CandleEvent.model_validate_json(payload_json))
             except Exception as exc:
+                retry_delay = min(2 ** min(claimed_attempts, 8), 300)
+                retry_at = self._iso(utc_now() + timedelta(seconds=retry_delay))
                 with self.store.session() as session:
                     session.execute(
                         update(CompletedCandleOutboxRecord)
@@ -628,6 +652,7 @@ class MarketDataService:
                         )
                         .values(
                             status="pending",
+                            available_at_utc=retry_at,
                             lease_token=None,
                             lease_until_utc=None,
                             last_error=f"{type(exc).__name__}: {exc}"[:4000],
