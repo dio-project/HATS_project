@@ -105,7 +105,13 @@ classification accuracy or trade count.
 
 ## Dataset construction and validation
 
-`build_phase_training_example` joins only an exact feature/label reference
+`PhaseLabelingService` assembles labels directly from source-scoped persisted
+1H candles, a validated Layer 2 feature snapshot, and the exactly aligned
+Layer 1 Micro assessment. It requires 20 contiguous prior bars, a 4-bar
+forward horizon, and an injected broker session resolver. The session resolver
+is deliberately an interface: session boundaries must come from the actual
+broker/instrument calendar and are never guessed from UTC dates.
+`build_phase_training_example` joins only an exact symbol/source/reference
 timestamp and excludes labels whose forward horizon is incomplete. The
 chronological splitter groups all instruments at each timestamp and purges
 training/validation rows whose label horizons overlap the next partition.
@@ -126,6 +132,10 @@ separate Layer 3 execution replay with actual limit-order fill assumptions,
 spread, commission, slippage and drawdown constraints.
 
 ## Persistence and operations
+
+The source-scoped market-data API also provides bounded half-open candle
+range retrieval, used by the label builder to avoid cross-feed and truncated
+history errors.
 
 The read-only API exposes `GET /api/layer2/phase/latest` and
 `GET /api/layer2/phase/history`, both scoped by symbol and source. No
