@@ -2,6 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from hats_api.storage import ConfigStore
+
 from hats_api.layer1.scheduling import (
     CandleJobStatus,
     CandleScheduleError,
@@ -9,7 +11,6 @@ from hats_api.layer1.scheduling import (
     CompletedCandleJob,
     CompletedCandleScheduler,
 )
-from hats_api.storage import ConfigStore
 
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
