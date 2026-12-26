@@ -503,18 +503,23 @@ class Layer4RiskEngine:
 
         actual_stop_distance = abs(proposal.limit_price - stop_price)
         actual_target_distance = abs(proposal.limit_price - target_price)
-        if (
-            actual_target_distance / actual_stop_distance
-            < self.policy.minimum_reward_risk_ratio
-        ):
-            return Layer4RiskDecision(
-                None,
-                ("protective_reward_risk_below_policy_after_tick_rounding",),
-            )
         risk_per_unit = (
             actual_stop_distance * instrument.risk_value_per_price_unit
             + instrument.round_trip_cost_per_unit
         )
+        net_reward_per_unit = (
+            actual_target_distance * instrument.risk_value_per_price_unit
+            - instrument.round_trip_cost_per_unit
+        )
+        if (
+            net_reward_per_unit <= 0
+            or net_reward_per_unit / risk_per_unit
+            < self.policy.minimum_reward_risk_ratio
+        ):
+            return Layer4RiskDecision(
+                None,
+                ("protective_net_reward_risk_below_policy_after_costs",),
+            )
         risk_budget = min(
             account.equity * self.policy.max_risk_per_trade_fraction,
             remaining_daily_loss,
