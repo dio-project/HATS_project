@@ -89,6 +89,10 @@ class CompletedCandleFeatureProcessor:
                 raise Layer1FeatureProcessingError(
                     "feature batch symbol must match the completed candle"
                 )
+            if batch.source != item.source:
+                raise Layer1FeatureProcessingError(
+                    "feature batch source must match the completed candle"
+                )
             if batch.reference_time_utc != item.close_time_utc:
                 raise Layer1FeatureProcessingError(
                     "feature batch reference time must match candle close time"
