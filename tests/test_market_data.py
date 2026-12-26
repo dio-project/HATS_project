@@ -695,11 +695,18 @@ def test_completed_candle_outbox_recovers_expired_worker_lease():
 def test_outbox_dispatch_filters_source_timeframes():
     service = MarketDataService(store)
     one_hour = candle(is_closed=True)
-    four_hour = candle(
-        open_time=one_hour.open_time_utc - timedelta(hours=3),
-        close_time=one_hour.close_time_utc + timedelta(hours=3),
+    four_hour = CandleEvent(
+        symbol="EURUSD",
+        timeframe="4h",
+        open_time_utc=one_hour.close_time_utc - timedelta(hours=4),
+        close_time_utc=one_hour.close_time_utc,
+        open="1.0990",
+        high="1.1010",
+        low="1.0980",
+        close="1.1000",
         is_closed=True,
-    ).model_copy(update={"timeframe": "4h"})
+        source="test-provider",
+    )
     service.ingest(one_hour)
     service.ingest(four_hour)
 
