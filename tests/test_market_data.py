@@ -447,3 +447,122 @@ def test_quote_range_limit_requires_a_positive_integer():
                 start + timedelta(seconds=5),
                 limit=invalid_limit,
             )
+
+
+
+def test_quote_keyset_pagination_preserves_total_order_and_returns_all_pages():
+    service = MarketDataService(store)
+    start = datetime.now(UTC) - timedelta(minutes=1)
+    timestamps = (
+        start + timedelta(seconds=1),
+        start + timedelta(seconds=1),
+        start + timedelta(seconds=2),
+        start + timedelta(seconds=3),
+        start + timedelta(seconds=4),
+    )
+    for index, timestamp in enumerate(timestamps, start=1):
+        service.ingest_quote(
+            quote(
+                timestamp=timestamp,
+                sequence=index if timestamp == timestamps[0] else 1,
+                bid=f"1.10{index}",
+                ask=f"1.10{index + 2}",
+            )
+        )
+
+    first = service.get_quotes_page(
+        "EURUSD",
+        "test-provider",
+        start,
+        start + timedelta(minutes=1),
+        page_size=2,
+    )
+    assert len(first["quotes"]) == 2
+    assert first["has_more"] is True
+    assert first["next_cursor"] == first["quotes"][-1]["quote_key"]
+
+    second = service.get_quotes_page(
+        "EURUSD",
+        "test-provider",
+        start,
+        start + timedelta(minutes=1),
+        page_size=2,
+        cursor=first["next_cursor"],
+    )
+    third = service.get_quotes_page(
+        "EURUSD",
+        "test-provider",
+        start,
+        start + timedelta(minutes=1),
+        page_size=2,
+        cursor=second["next_cursor"],
+    )
+    assert len(second["quotes"]) == 2
+    assert len(third["quotes"]) == 1
+    assert third["has_more"] is False
+    paged_keys = [
+        row["quote_key"]
+        for page in (first, second, third)
+        for row in page["quotes"]
+    ]
+    streamed_keys = [
+        row["quote_key"]
+        for row in service.iter_quotes(
+            "EURUSD",
+            "test-provider",
+            start,
+            start + timedelta(minutes=1),
+            page_size=2,
+        )
+    ]
+    assert paged_keys == streamed_keys
+    assert len(paged_keys) == 5
+    assert len(set(paged_keys)) == 5
+
+
+def test_quote_keyset_cursor_is_bound_to_query_scope():
+    service = MarketDataService(store)
+    start = datetime.now(UTC) - timedelta(minutes=1)
+    service.ingest_quote(quote(timestamp=start + timedelta(seconds=1), sequence=1))
+    first = service.get_quotes_page(
+        "EURUSD",
+        "test-provider",
+        start,
+        start + timedelta(minutes=1),
+        page_size=1,
+    )
+    with pytest.raises(ValueError, match="does not belong"):
+        service.get_quotes_page(
+            "GBPUSD",
+            "test-provider",
+            start,
+            start + timedelta(minutes=1),
+            page_size=1,
+            cursor=first["quotes"][0]["quote_key"],
+        )
+
+
+def test_quote_page_api_exposes_keyset_cursor():
+    timestamp = datetime.now(UTC) - timedelta(seconds=5)
+    for index in range(3):
+        client.post(
+            "/api/market-data/quotes",
+            json=quote(
+                timestamp=timestamp + timedelta(seconds=index),
+                sequence=1,
+            ).model_dump(mode="json"),
+        )
+    response = client.get(
+        "/api/market-data/quotes/page",
+        params={
+            "symbol": "EURUSD",
+            "source": "test-provider",
+            "start_time_utc": (timestamp - timedelta(seconds=1)).isoformat(),
+            "end_time_utc": (timestamp + timedelta(seconds=5)).isoformat(),
+            "page_size": 2,
+        },
+    )
+    assert response.status_code == 200
+    assert len(response.json()["quotes"]) == 2
+    assert response.json()["has_more"] is True
+    assert response.json()["next_cursor"]
