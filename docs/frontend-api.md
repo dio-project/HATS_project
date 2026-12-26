@@ -41,3 +41,13 @@ The health response is currently global, not per symbol/timeframe. The UI labels
 During local development and in Codespaces, Vite proxies `/api/*` and `/health` to `http://127.0.0.1:8000`. This avoids hard-coding `localhost:8000` into browser requests, which can point at the user's own machine instead of the Codespaces container. For a separately hosted frontend, configure `VITE_API_BASE_URL` at build time to the API base URL and configure backend CORS/authentication for that deployment.
 
 These APIs are currently development-only and do not implement user authentication or authorization. Do not expose the control plane publicly or connect it to live execution.
+
+
+## Layer 2 phase assessment reads
+
+- `GET /api/layer2/phase/latest?symbol=EURUSD&source=<source>` returns the latest persisted 1H phase assessment.
+- `GET /api/layer2/phase/history?symbol=EURUSD&source=<source>&limit=100` returns source-scoped assessments in chronological order.
+
+Both endpoints are read-only. A missing assessment returns HTTP 404. There is
+no public inference or model-promotion endpoint; those operations require an
+approved model artifact and an independently validated decision policy.
