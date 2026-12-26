@@ -11,7 +11,6 @@ from hats_api.layer1.volatility_features import (
     calculate_volatility_features,
 )
 
-
 START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
