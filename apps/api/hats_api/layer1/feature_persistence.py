@@ -83,12 +83,12 @@ def _payload(batch: Layer1FeatureBatch) -> tuple[str, str, str]:
     return serialized, digest, digest
 
 
-def _restore(payload_json: str) -> Layer1FeatureBatch:
+def _restore(payload_json: str, *, source: str) -> Layer1FeatureBatch:
     payload = json.loads(payload_json)
     return Layer1FeatureBatch(
         symbol=payload["symbol"],
         timeframe=Layer1Timeframe(payload["timeframe"]),
-        source=payload["source"],
+        source=payload.get("source", source),
         evaluated_at_utc=datetime.fromisoformat(payload["evaluated_at_utc"]),
         reference_time_utc=(
             datetime.fromisoformat(payload["reference_time_utc"])
@@ -103,7 +103,7 @@ def _restore(payload_json: str) -> Layer1FeatureBatch:
         feature_values=tuple(
             FeatureValue.model_validate(item) for item in payload["feature_values"]
         ),
-        feature_config_digest=payload["feature_config_digest"],
+        feature_config_digest=payload.get("feature_config_digest", "0" * 64),
         swing_count=payload["swing_count"],
         input_bar_count=payload["input_bar_count"],
         input_spread_count=payload["input_spread_count"],
@@ -159,7 +159,11 @@ class Layer1FeatureBatchStore:
             raise ValueError("batch_id must be a SHA-256 hex digest")
         with self.store.session() as session:
             record = session.get(Layer1FeatureBatchRecord, batch_id)
-        return _restore(record.payload_json) if record is not None else None
+        return (
+            _restore(record.payload_json, source=record.source)
+            if record is not None
+            else None
+        )
 
     def get_history(
         self,
@@ -198,4 +202,7 @@ class Layer1FeatureBatchStore:
                 )
                 .limit(limit)
             ).all()
-        return [_restore(record.payload_json) for record in reversed(records)]
+        return [
+            _restore(record.payload_json, source=record.source)
+            for record in reversed(records)
+        ]
