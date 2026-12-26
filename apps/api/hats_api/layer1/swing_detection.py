@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, DecimalException, localcontext
 from enum import StrEnum
+from itertools import pairwise
 
 
 class SwingDetectionError(ValueError):
@@ -102,7 +103,7 @@ def detect_confirmed_swings(
     ordered = tuple(observations)
     if any(not isinstance(item, PriceObservation) for item in ordered):
         raise SwingDetectionError("all observations must be PriceObservation instances")
-    for previous, current in zip(ordered[:-1], ordered[1:], strict=True):
+    for previous, current in pairwise(ordered):
         if current.timestamp_utc <= previous.timestamp_utc:
             raise SwingDetectionError("observation timestamps must be strictly increasing")
     if len(ordered) < 2:
