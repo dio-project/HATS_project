@@ -228,6 +228,8 @@ def test_layer3_builds_passive_intraday_limit_proposal_without_quantity():
     assert proposal.expires_at_utc < proposal.session_close_at_utc
     assert not hasattr(proposal, "quantity")
     assert proposal.expected_net_r > 0
+    repeated = build_proposal()[0]
+    assert repeated.proposal_id == proposal.proposal_id
 
 
 def test_layer3_never_proposes_for_no_trade_or_abstained_phase():
