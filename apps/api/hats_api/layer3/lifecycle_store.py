@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from sqlalchemy import Index, Integer, String, Text, UniqueConstraint, select
+from sqlalchemy import ForeignKey, Index, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from hats_api.layer3.contracts import Layer3Decision, Layer3DecisionStatus
@@ -88,7 +88,11 @@ class Layer3OrderExecutionEventRecord(Base):
     sequence_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     event_digest: Mapped[str] = mapped_column(String(64), nullable=False)
     authorization_id: Mapped[str] = mapped_column(String(150), nullable=False)
-    proposal_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    proposal_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("layer3_entry_decisions.proposal_id"),
+        nullable=False,
+    )
     broker_order_id: Mapped[str | None] = mapped_column(String(150), nullable=True)
     state: Mapped[str] = mapped_column(String(24), nullable=False)
     filled_quantity: Mapped[str] = mapped_column(String(80), nullable=False)
