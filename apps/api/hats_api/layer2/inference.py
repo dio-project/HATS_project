@@ -12,7 +12,6 @@ from hats_api.layer2.contracts import (
 )
 from hats_api.layer2.decision import decide_market_phase
 from hats_api.layer2.manifest import (
-    Layer2ModelCompatibilityError,
     Layer2ModelManifest,
     validate_layer2_model_compatibility,
 )
@@ -49,7 +48,12 @@ def infer_market_phase(
     prediction = predictor.predict(features)
     if not isinstance(prediction, Layer2PhasePrediction):
         raise TypeError("predictor must return a Layer2PhasePrediction")
-    validate_layer2_model_compatibility(manifest, features, prediction)
+    validate_layer2_model_compatibility(
+        manifest,
+        features,
+        prediction,
+        allow_shadow=allow_shadow,
+    )
     return decide_market_phase(
         prediction,
         features=features,
