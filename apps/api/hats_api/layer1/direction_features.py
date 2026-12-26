@@ -55,7 +55,7 @@ DIRECTION_FEATURE_DEFINITIONS: tuple[DirectionFeatureDefinition, ...] = (
 
 
 def _as_positive_decimal(value: Decimal | str | int) -> Decimal:
-    if isinstance(value, bool) or isinstance(value, float):
+    if isinstance(value, (bool, float)):
         raise DirectionFeatureError("Close prices must be Decimal, string, or integer values")
     try:
         result = value if isinstance(value, Decimal) else Decimal(value)
@@ -114,7 +114,7 @@ def calculate_direction_features(
             context.prec = 28
             returns = tuple(
                 (current / previous).ln()
-                for previous, current in zip(prices[:-1], prices[1:], strict=True)
+                for previous, current in pairwise(prices)
             )
             net = sum(returns, Decimal(0))
             path = sum((abs(value) for value in returns), Decimal(0))
@@ -154,7 +154,7 @@ def calculate_direction_features(
 
             reversal_count = sum(
                 previous != current
-                for previous, current in zip(signs, signs[1:])
+                for previous, current in pairwise(signs)
             )
             reversal_pairs = max(len(signs) - 1, 0)
             reversal_frequency = (
