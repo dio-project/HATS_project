@@ -24,6 +24,9 @@ class PhaseModelAdapter(Protocol):
     @property
     def artifact_sha256(self) -> str: ...
 
+    @property
+    def approved(self) -> bool: ...
+
     def predict_calibrated_proba(
         self,
         features: Mapping[str, Decimal],
@@ -46,9 +49,17 @@ class Layer2InferenceService:
     ) -> None:
         if not isinstance(policy, PhaseDecisionPolicy):
             raise TypeError("policy must be PhaseDecisionPolicy")
-        for attribute in ("model_id", "model_version", "artifact_sha256", "predict_calibrated_proba"):
+        for attribute in (
+            "model_id",
+            "model_version",
+            "artifact_sha256",
+            "approved",
+            "predict_calibrated_proba",
+        ):
             if not hasattr(adapter, attribute):
                 raise TypeError(f"adapter must implement {attribute}")
+        if adapter.approved is not True:
+            raise PhaseInferenceError("phase model artifact is not approved for inference")
         self.adapter = adapter
         self.policy = policy
 
