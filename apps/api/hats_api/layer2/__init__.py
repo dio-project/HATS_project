@@ -35,6 +35,12 @@ from hats_api.layer2.labeling import (
     label_forward_outcome,
 )
 from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
+from hats_api.layer2.manifest import (
+    Layer2ModelCompatibilityError,
+    Layer2ModelManifest,
+    Layer2ModelState,
+    validate_layer2_model_compatibility,
+)
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
@@ -56,6 +62,9 @@ __all__ = [
     "Layer2ForwardLabelPolicy",
     "Layer2ForwardOutcome",
     "Layer2LabelingError",
+    "Layer2ModelCompatibilityError",
+    "Layer2ModelManifest",
+    "Layer2ModelState",
     "Layer2OutcomeError",
     "Layer2PersistenceConflict",
     "Layer2PersistenceError",
@@ -76,4 +85,5 @@ __all__ = [
     "label_forward_outcome",
     "measure_forward_outcome",
     "split_layer2_dataset",
+    "validate_layer2_model_compatibility",
 ]
