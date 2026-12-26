@@ -800,6 +800,9 @@ def evaluate_layer4_risk(
             close_decision=close_decision,
             account_snapshot_id=account.account_snapshot_id,
             policy_version=policy.policy_version,
+            account=account,
+            market=market,
+            policy=policy,
         )
 
     actual_stop_distance = abs(proposal.limit_price - stop_price)
@@ -844,6 +847,9 @@ def evaluate_layer4_risk(
             close_decision=close_decision,
             account_snapshot_id=account.account_snapshot_id,
             policy_version=policy.policy_version,
+            account=account,
+            market=market,
+            policy=policy,
         )
 
     max_quantity = min(
@@ -866,6 +872,9 @@ def evaluate_layer4_risk(
             close_decision=close_decision,
             account_snapshot_id=account.account_snapshot_id,
             policy_version=policy.policy_version,
+            account=account,
+            market=market,
+            policy=policy,
         )
 
     risk_amount = quantity * risk_per_unit
@@ -891,6 +900,9 @@ def evaluate_layer4_risk(
             close_decision=close_decision,
             account_snapshot_id=account.account_snapshot_id,
             policy_version=policy.policy_version,
+            account=account,
+            market=market,
+            policy=policy,
         )
 
     authorization = Layer4Authorization.create(
@@ -930,4 +942,7 @@ def evaluate_layer4_risk(
         close_decision=close_decision,
         account_snapshot_id=account.account_snapshot_id,
         policy_version=policy.policy_version,
+        account=account,
+        market=market,
+        policy=policy,
     )
