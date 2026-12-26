@@ -7,7 +7,6 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from enum import Enum
 
 from sqlalchemy import (
     ForeignKey,
@@ -249,14 +248,37 @@ class Layer1AssessmentStore:
         for event in events:
             if not isinstance(event, Layer1TransitionEvent):
                 raise TypeError("events must contain Layer1TransitionEvent instances")
-            for assessment_id in (
+            previous_record = session.get(
+                Layer1AssessmentRecord,
                 event.previous_assessment_id,
+            )
+            current_record = session.get(
+                Layer1AssessmentRecord,
                 event.current_assessment_id,
+            )
+            if previous_record is None:
+                raise Layer1AssessmentNotFound(
+                    f"Transition event references missing assessment {event.previous_assessment_id}"
+                )
+            if current_record is None:
+                raise Layer1AssessmentNotFound(
+                    f"Transition event references missing assessment {event.current_assessment_id}"
+                )
+            if previous_record.symbol != event.symbol or current_record.symbol != event.symbol:
+                raise Layer1PersistenceError(
+                    "transition event symbol must match both referenced assessments"
+                )
+            if previous_record.reference_time_utc >= current_record.reference_time_utc:
+                raise Layer1PersistenceError(
+                    "transition event assessments must be chronologically ordered"
+                )
+            if (
+                current_record.reference_time_utc != event.reference_time_utc.isoformat()
+                or current_record.available_at_utc != event.available_at_utc.isoformat()
             ):
-                if session.get(Layer1AssessmentRecord, assessment_id) is None:
-                    raise Layer1AssessmentNotFound(
-                        f"Transition event references missing assessment {assessment_id}"
-                    )
+                raise Layer1PersistenceError(
+                    "transition event timestamps must match the current assessment"
+                )
             payload_json, payload_digest = _event_payload(event)
             existing = session.get(Layer1TransitionRecord, event.event_id)
             if existing is not None:
