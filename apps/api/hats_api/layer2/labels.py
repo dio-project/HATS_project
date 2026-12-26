@@ -7,10 +7,10 @@ trade instructions or proof of profitability.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from collections.abc import Sequence
 
 from hats_api.layer1.contracts import (
     DirectionClass,
