@@ -15,6 +15,7 @@ from hats_api.layer1.contracts import (
     Layer1Timeframe,
     MarketDimension,
 )
+from hats_api.layer2.model_contract import PHASE_FEATURES
 from hats_api.layer2.contracts import (
     Layer2PhasePrediction,
     MarketPhase,
@@ -99,6 +100,8 @@ def classify_phase(
         raise PhaseClassificationError("model input must use the Layer 2 projection")
     if model_input.timeframe != "1h":
         raise PhaseClassificationError("Layer 2 requires completed 1H feature snapshots")
+    if set(model_input.features) != set(PHASE_FEATURES):
+        raise PhaseClassificationError("model input does not match the canonical Layer 2 feature schema")
     if not isinstance(layer1_assessment, Layer1Assessment):
         raise PhaseClassificationError("layer1_assessment must be Layer1Assessment")
     if (
