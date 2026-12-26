@@ -1,14 +1,14 @@
+import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-import json
 
 import pytest
 
 from hats_api.layer2.catboost_adapter import CatBoostPhaseModelAdapter
 from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 from hats_api.layer2.dataset import PhaseTrainingExample, split_phase_dataset
-from hats_api.layer2.model_contract import PHASE_FEATURES
 from hats_api.layer2.inference import PhaseInferenceError
+from hats_api.layer2.model_contract import PHASE_FEATURES
 from hats_api.layer2.training import (
     PHASE_LABELS,
     PhaseTrainingConfig,
@@ -21,9 +21,8 @@ BASE = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 class FakeCatBoost:
-    classes_ = list(PHASE_LABELS)
-
     def __init__(self, **kwargs):
+        self.classes_ = list(PHASE_LABELS)
         self.parameters = kwargs
         self.fitted = False
 
