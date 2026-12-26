@@ -285,3 +285,38 @@ def test_range_context_rejects_inconsistent_position():
             ),
             costs=COSTS,
         )
+
+
+
+@pytest.mark.parametrize(
+    ("context_overrides", "expected_reason"),
+    [
+        (
+            {"environmental_stability": EnvironmentalStabilityClass.UNSTABLE},
+            "layer1_environmental_instability",
+        ),
+        (
+            {"volatility_condition": VolatilityConditionClass.EXTREME},
+            "layer1_extreme_volatility",
+        ),
+        (
+            {"trend_strength": TrendStrengthClass.WEAK},
+            "layer1_trend_strength_insufficient",
+        ),
+    ],
+)
+def test_layer1_environment_filters_create_no_trade_labels(
+    context_overrides,
+    expected_reason,
+):
+    future = bars(
+        highs=["1.10030", "1.10110", "1.10120", "1.10130"],
+        lows=["1.09980", "1.10000", "1.10020", "1.10030"],
+    )
+    result = label_market_phase(
+        context(**context_overrides),
+        future,
+        costs=COSTS,
+    )
+    assert result.phase is MarketPhase.NO_TRADE
+    assert result.reason == expected_reason
