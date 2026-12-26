@@ -309,11 +309,11 @@ class Layer3Prediction(ImmutableLayer3Model):
     reference_time_utc: datetime
     available_at_utc: datetime
     model_family: ModelFamily
-    model_id: str
-    model_version: str
+    model_id: str = Field(min_length=1, max_length=100)
+    model_version: str = Field(min_length=1, max_length=100)
     artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    calibration_version: str
-    cost_model_version: str
+    calibration_version: str = Field(min_length=1, max_length=100)
+    cost_model_version: str = Field(min_length=1, max_length=100)
     side_probabilities: Mapping[Layer3Side, Decimal]
     limit_offset_ticks: int
     expected_net_edge_atr: Decimal
@@ -459,9 +459,9 @@ class Layer3OrderProposal(ImmutableLayer3Model):
     feature_vector_id: str
     model_id: str
     model_version: str
-    artifact_sha256: str
-    calibration_version: str
-    cost_model_version: str
+    artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    calibration_version: str = Field(min_length=1, max_length=100)
+    cost_model_version: str = Field(min_length=1, max_length=100)
     expected_net_edge_atr: Decimal
     estimated_fill_probability: Decimal
     signal_strength: Decimal
