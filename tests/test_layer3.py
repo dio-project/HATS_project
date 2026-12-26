@@ -59,6 +59,7 @@ from hats_api.layer4.intraday_close import (
     AccountStateStatus,
     TradingSessionWindow,
 )
+from hats_api.layer4.orchestration import Layer4RiskService
 from hats_api.layer4.persistence import Layer4RiskStore
 from hats_api.layer4.risk import (
     Layer4AccountSnapshot,
@@ -66,7 +67,6 @@ from hats_api.layer4.risk import (
     Layer4InstrumentSpec,
     Layer4MarketSnapshot,
     Layer4RiskPolicy,
-    Layer4RiskService,
 )
 from hats_api.oms.lifecycle import (
     BrokerOrderSnapshot,
