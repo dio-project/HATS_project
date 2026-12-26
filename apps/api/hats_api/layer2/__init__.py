@@ -46,15 +46,15 @@ from hats_api.layer2.manifest_store import (
     Layer2ModelRegistryError,
 )
 from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
-from hats_api.layer2.training_data import (
-    Layer2TrainingDataError,
-    build_layer2_training_sample,
-)
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
     Layer2PersistenceError,
     Layer2PhaseStore,
+)
+from hats_api.layer2.training_data import (
+    Layer2TrainingDataError,
+    build_layer2_training_sample,
 )
 
 __all__ = [
