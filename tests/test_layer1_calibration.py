@@ -40,6 +40,8 @@ def artifact(
         fit_reference_end_utc=START + timedelta(days=30),
         status=status,
         validation_dataset_version=validation_dataset_version,
+        validation_reference_start_utc=validation_reference_start_utc,
+        validation_reference_end_utc=validation_reference_end_utc,
     )
 
 
