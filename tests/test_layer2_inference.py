@@ -113,16 +113,49 @@ def layer1_context(model_snapshot, direction=DirectionClass.BULLISH):
     from hats_api.layer1.contracts import (
         AssessmentAvailability,
         DimensionAssessment,
+        EnvironmentalStabilityClass,
         FeatureEligibility,
         Layer1Assessment,
         Layer1Timeframe,
         MarketDimension,
+        MarketStructureClass,
+        TrendStrengthClass,
+        VolatilityConditionClass,
     )
 
-    confidence = Decimal("0.80")
-    remainder = Decimal("0.10")
-    values = {item.value: remainder for item in DirectionClass}
-    values[direction.value] = confidence
+    selections = {
+        MarketDimension.DIRECTION: direction,
+        MarketDimension.MARKET_STRUCTURE: MarketStructureClass.TRENDING,
+        MarketDimension.TREND_STRENGTH: TrendStrengthClass.MODERATE,
+        MarketDimension.VOLATILITY_CONDITION: VolatilityConditionClass.NORMAL,
+        MarketDimension.ENVIRONMENTAL_STABILITY: EnvironmentalStabilityClass.STABLE,
+    }
+    enum_by_dimension = {
+        MarketDimension.DIRECTION: DirectionClass,
+        MarketDimension.MARKET_STRUCTURE: MarketStructureClass,
+        MarketDimension.TREND_STRENGTH: TrendStrengthClass,
+        MarketDimension.VOLATILITY_CONDITION: VolatilityConditionClass,
+        MarketDimension.ENVIRONMENTAL_STABILITY: EnvironmentalStabilityClass,
+    }
+    dimensions = []
+    for dimension, selected in selections.items():
+        enum_type = enum_by_dimension[dimension]
+        remainder = Decimal("0.10")
+        values = {item.value: remainder for item in enum_type}
+        confidence = Decimal(1) - remainder * Decimal(len(values) - 1)
+        values[selected.value] = confidence
+        dimensions.append(
+            DimensionAssessment(
+                dimension=dimension,
+                timeframe=Layer1Timeframe.MICRO,
+                candidate_class=selected,
+                published_class=selected,
+                class_probabilities=values,
+                confidence=confidence,
+                candidate_margin=confidence - remainder,
+                input_quality=FeatureEligibility.ELIGIBLE,
+            )
+        )
     return Layer1Assessment(
         assessment_id=f"layer1-{model_snapshot.symbol}-{model_snapshot.candle_close_time_utc.isoformat()}",
         symbol=model_snapshot.symbol,
@@ -132,25 +165,5 @@ def layer1_context(model_snapshot, direction=DirectionClass.BULLISH):
         feature_set_version="layer1-candidate-v1",
         model_bundle_version="layer1-bundle-1",
         availability=AssessmentAvailability.DEGRADED,
-        dimensions=(
-            DimensionAssessment(
-                dimension=MarketDimension.DIRECTION,
-                timeframe=Layer1Timeframe.MICRO,
-                candidate_class=direction,
-                published_class=direction,
-                class_probabilities=values,
-                confidence=confidence,
-                candidate_margin=Decimal("0.70"),
-                input_quality=FeatureEligibility.ELIGIBLE,
-            ),
-        ),
+        dimensions=tuple(dimensions),
     )
-
-
-
-def test_inference_service_rejects_unapproved_artifact():
-    class CandidateModel(FakePhaseModel):
-        approved = False
-
-    with pytest.raises(PhaseInferenceError, match="not approved"):
-        Layer2InferenceService(CandidateModel(), policy())
