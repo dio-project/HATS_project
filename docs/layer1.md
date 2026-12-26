@@ -72,6 +72,27 @@ break persistence runs. A fully flat window yields zero for all six numeric
 features. Feature definitions are versioned independently from existing
 core-v1 feature snapshots; those snapshots are not reinterpreted in place.
 
+## Trend Strength structural retracement and recovery features
+
+The structural feature module consumes confirmed swings and the exact source
+observation sequence from which they were detected. It validates swing indices,
+occurrence prices, confirmation timestamps, and availability timestamps before
+calculating outputs.
+
+- Retracement depth is the counter-leg log displacement divided by the prior
+  impulse log displacement. Values above one are preserved; they indicate the
+  counter-leg exceeded the impulse origin.
+- Retracement frequency is the fraction of the last configured N confirmed
+  counter-legs whose depth is below one. It remains unavailable until N full
+  episodes exist; no shortened denominator is used.
+- Retracement duration is elapsed seconds from impulse pivot occurrence to
+  counter-pivot occurrence.
+- Recovery magnitude is the maximum favorable log-price movement since the
+  counter pivot, measured through the latest available observation.
+- Structural recovery time is elapsed seconds until the first completed close
+  reclaims the prior impulse extreme. It remains explicitly NOT_COMPUTED until
+  that reclaim occurs.
+
 ## Causal directional-change swing detector
 
 The swing detector uses a configured natural-log reversal threshold. It emits
