@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 import hashlib
@@ -21,7 +22,7 @@ from hats_api.layer1.contracts import (
     VolatilityConditionClass,
 )
 from hats_api.layer2.classification import PhaseDecisionPolicy, classify_phase
-from hats_api.layer2.contracts import MarketPhase, PhaseDirection, PhasePublicationStatus
+from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 from hats_api.layer2.model_contract import PHASE_FEATURES, build_phase_model_contract
 from hats_api.layer3.contracts import EntrySide, Layer3EntryModelOutput
 from hats_api.layer3.inference import (
@@ -31,6 +32,14 @@ from hats_api.layer3.inference import (
     Layer3Quote,
 )
 from hats_api.layer3.model_contract import ENTRY_FEATURES, build_layer3_model_contract
+from hats_api.layer3.lifecycle import (
+    ExecutionFill,
+    Layer3LifecycleError,
+    OrderCancellationReason,
+    OrderLifecycle,
+    OrderLifecycleStatus,
+    evaluate_pending_order_cancellation,
+)
 
 
 REFERENCE = datetime(2026, 1, 5, 9, tzinfo=UTC)
@@ -318,3 +327,127 @@ def test_layer3_rejects_model_outputs_below_economic_policy():
     )
     assert outcome.proposal is None
     assert outcome.rejection_reason == "expected_fill_probability_below_policy"
+
+
+
+def test_partial_fill_aggregate_is_idempotent_and_quantity_bounded():
+    proposal, _, _ = build_proposal()
+    order = OrderLifecycle.submitted(
+        client_order_id="client-1",
+        proposal=proposal,
+        authorized_quantity=Decimal("2.0"),
+        submitted_at_utc=NOW,
+    )
+    first_fill = ExecutionFill(
+        execution_id="exec-1",
+        quantity=Decimal("0.5"),
+        price=Decimal("1.09985"),
+        executed_at_utc=NOW + timedelta(seconds=1),
+    )
+    partial = order.apply_fill(first_fill)
+    assert partial.status is OrderLifecycleStatus.PARTIALLY_FILLED
+    assert partial.filled_quantity == Decimal("0.5")
+    assert partial.apply_fill(first_fill) is partial
+
+    completed = partial.apply_fill(
+        ExecutionFill(
+            execution_id="exec-2",
+            quantity=Decimal("1.5"),
+            price=Decimal("1.09995"),
+            executed_at_utc=NOW + timedelta(seconds=2),
+        )
+    )
+    assert completed.status is OrderLifecycleStatus.FILLED
+    assert completed.filled_quantity == Decimal("2.0")
+    assert completed.average_fill_price == Decimal("1.099925")
+
+    with pytest.raises(Layer3LifecycleError, match="overfill"):
+        order.apply_fill(
+            ExecutionFill(
+                execution_id="exec-overfill",
+                quantity=Decimal("2.1"),
+                price=Decimal("1.09985"),
+                executed_at_utc=NOW + timedelta(seconds=1),
+            )
+        )
+
+
+def test_cancel_request_allows_racing_partial_fill_until_confirmation():
+    proposal, _, _ = build_proposal()
+    order = OrderLifecycle.submitted(
+        client_order_id="client-2",
+        proposal=proposal,
+        authorized_quantity=Decimal("1.0"),
+        submitted_at_utc=NOW,
+    )
+    partial = order.apply_fill(
+        ExecutionFill(
+            execution_id="exec-3",
+            quantity=Decimal("0.4"),
+            price=Decimal("1.09985"),
+            executed_at_utc=NOW + timedelta(seconds=1),
+        )
+    )
+    cancelling = partial.request_cancel(requested_at_utc=NOW + timedelta(seconds=2))
+    raced_fill = cancelling.apply_fill(
+        ExecutionFill(
+            execution_id="exec-4",
+            quantity=Decimal("0.2"),
+            price=Decimal("1.09990"),
+            executed_at_utc=NOW + timedelta(seconds=3),
+        )
+    )
+    assert raced_fill.status is OrderLifecycleStatus.CANCEL_REQUESTED
+    cancelled = raced_fill.confirm_cancel(confirmed_at_utc=NOW + timedelta(seconds=4))
+    assert cancelled.status is OrderLifecycleStatus.CANCELLED
+    assert cancelled.filled_quantity == Decimal("0.6")
+
+
+def test_signal_decay_and_price_drift_cancel_pending_order():
+    proposal, phase, _ = build_proposal()
+    decay_policy = replace(policy(), maximum_signal_age_seconds=7200)
+    decay_time = NOW + timedelta(seconds=3599)
+    decay_quote = quote(decay_time)
+    reason = evaluate_pending_order_cancellation(
+        proposal,
+        now_utc=decay_time,
+        current_quote=decay_quote,
+        current_phase=phase,
+        policy=decay_policy,
+    )
+    assert reason is OrderCancellationReason.SIGNAL_DECAYED
+
+    drift_quote = Layer3Quote(
+        symbol=SYMBOL,
+        source=SOURCE,
+        bid=Decimal("1.10120"),
+        ask=Decimal("1.10140"),
+        available_at_utc=NOW + timedelta(seconds=1),
+    )
+    drift = evaluate_pending_order_cancellation(
+        proposal,
+        now_utc=NOW + timedelta(seconds=2),
+        current_quote=drift_quote,
+        current_phase=phase,
+        policy=policy(),
+    )
+    assert drift is OrderCancellationReason.PRICE_DRIFT
+
+
+def test_new_no_trade_phase_invalidates_pending_entry():
+    proposal, phase, _ = build_proposal()
+    invalidated_phase = phase.model_copy(
+        update={
+            "reference_time_utc": REFERENCE + timedelta(hours=1),
+            "candidate_phase": MarketPhase.NO_TRADE,
+            "published_phase": MarketPhase.NO_TRADE,
+        }
+    )
+    reason = evaluate_pending_order_cancellation(
+        proposal,
+        now_utc=NOW + timedelta(seconds=5),
+        current_quote=quote(NOW + timedelta(seconds=5)),
+        current_phase=invalidated_phase,
+        policy=policy(),
+    )
+    assert reason is OrderCancellationReason.PHASE_INVALIDATED
