@@ -1,3 +1,5 @@
+import hashlib
+import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -547,16 +549,80 @@ def test_layer3_inference_rejects_candidate_and_feature_set_mismatch():
 
 
 
-def make_order_execution():
-    return create_authorized_execution(
-        proposal_id="a" * 64,
-        authorization_id="layer4-auth-001",
+def make_authorization(
+    *,
+    proposal_id="a" * 64,
+    limit_price=Decimal("1.1000"),
+    quantity=Decimal(100),
+    created_at=START,
+    expires_at=START + timedelta(hours=1),
+    session_close=START + timedelta(hours=2),
+):
+    return Layer4Authorization.create(
+        proposal_id=proposal_id,
+        account_snapshot_id="account-snapshot-oms",
+        policy_version="risk-policy-test-v1",
         symbol="EURUSD",
         side=Layer3Side.BUY,
-        limit_price=Decimal("1.1000"),
+        account_currency="USD",
+        authorized_quote_source="provider-a",
+        authorized_quote_time_utc=created_at - timedelta(seconds=1),
+        authorized_bid=Decimal("1.0999"),
+        authorized_ask=Decimal("1.1001"),
+        quote_to_account_rate=Decimal(1),
+        conversion_rate_as_of_utc=created_at - timedelta(seconds=1),
+        limit_price=limit_price,
         tick_size=Decimal("0.0001"),
-        authorized_quantity=Decimal(100),
-        now_utc=START,
+        quantity=quantity,
+        stop_loss_price=limit_price - Decimal("0.0010"),
+        take_profit_price=limit_price + Decimal("0.0020"),
+        risk_amount_account=Decimal("100"),
+        notional_amount_account=Decimal("110000"),
+        margin_required_account=Decimal("2200"),
+        max_slippage_ticks=2,
+        created_at_utc=created_at,
+        expires_at_utc=expires_at,
+        session_close_utc=session_close,
+    )
+
+
+def make_order_execution():
+    authorization = make_authorization()
+    return create_authorized_execution(
+        authorization,
+        now_utc=START + timedelta(seconds=1),
+    )
+
+
+def make_layer4_authorized_decision(authorization, *, evaluated_at):
+    close_decision = IntradayCloseDecision(
+        status=IntradayCloseStatus.NORMAL,
+        block_new_entries=False,
+        cancel_pending_entry_ids=(),
+        close_position_ids=(),
+        reconcile_required=False,
+        close_deadline_utc=None,
+        escalation=IntradayEscalation.NONE,
+        reason="within_session",
+    )
+    identity = {
+        "proposal_id": authorization.proposal_id,
+        "status": Layer4RiskStatus.AUTHORIZED.value,
+        "authorization_id": authorization.authorization_id,
+        "reasons": (),
+        "evaluated_at_utc": evaluated_at.isoformat(),
+    }
+    decision_id = hashlib.sha256(
+        json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return Layer4RiskDecision(
+        decision_id=decision_id,
+        proposal_id=authorization.proposal_id,
+        status=Layer4RiskStatus.AUTHORIZED,
+        authorization=authorization,
+        reasons=(),
+        evaluated_at_utc=evaluated_at,
+        intraday_close_decision=close_decision,
     )
 
 
@@ -840,16 +906,24 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
         Layer2PhaseStore(config).persist(context.phase_decision)
         Layer3FeatureVectorStore(config).persist(features)
         Layer3DecisionStore(config).persist(decision)
+        authorization = make_authorization(
+            proposal_id=proposal.proposal_id,
+            limit_price=proposal.limit_price,
+            quantity=Decimal(100),
+            created_at=proposal.created_at_utc + timedelta(seconds=1),
+            expires_at=proposal.expires_at_utc,
+            session_close=proposal.session_close_utc,
+        )
+        risk_store = Layer4RiskStore(config)
+        risk_decision = make_layer4_authorized_decision(
+            authorization,
+            evaluated_at=authorization.created_at_utc,
+        )
+        assert risk_store.persist(risk_decision) == "stored"
         store = OMSOrderExecutionStore(config)
         order = create_authorized_execution(
-            proposal_id=proposal.proposal_id,
-            authorization_id="layer4-auth-001",
-            symbol=proposal.symbol,
-            side=proposal.side,
-            limit_price=proposal.limit_price,
-            tick_size=proposal.tick_size,
-            authorized_quantity=Decimal(100),
-            now_utc=proposal.created_at_utc + timedelta(seconds=1),
+            authorization,
+            now_utc=authorization.created_at_utc + timedelta(seconds=1),
         )
         order_start = order.created_at_utc
         assert store.append(order) == "stored"
