@@ -573,16 +573,22 @@ class MarketDataService:
     def get_quotes(
         self,
         symbol: str,
+        source: str,
         start_time_utc: datetime,
         end_time_utc: datetime,
         limit: int = 100000,
     ) -> list[dict]:
-        """Return ordered quotes from the half-open interval [start, end)."""
+        """Return one source's ordered quotes from the half-open interval [start, end)."""
         if not isinstance(symbol, str):
             raise TypeError("symbol must be a string")
         normalized_symbol = symbol.strip().upper()
         if not normalized_symbol:
             raise ValueError("symbol must not be empty")
+        if not isinstance(source, str):
+            raise TypeError("source must be a string")
+        normalized_source = source.strip()
+        if not normalized_source:
+            raise ValueError("source must not be empty")
         if not isinstance(start_time_utc, datetime) or not isinstance(end_time_utc, datetime):
             raise TypeError("quote range bounds must be datetimes")
         start = start_time_utc
@@ -602,6 +608,7 @@ class MarketDataService:
                 select(MarketQuote)
                 .where(
                     MarketQuote.symbol == normalized_symbol,
+                    MarketQuote.source == normalized_source,
                     MarketQuote.timestamp_utc >= start_iso,
                     MarketQuote.timestamp_utc < end_iso,
                 )
@@ -629,9 +636,14 @@ class MarketDataService:
                 for row in rows
             ]
 
-    def quote_health(self, symbol: str | None = None) -> dict:
+    def quote_health(
+        self,
+        symbol: str | None = None,
+        source: str | None = None,
+    ) -> dict:
         statement = select(MarketQuote)
         normalized_symbol = None
+        normalized_source = None
         if symbol is not None:
             if not isinstance(symbol, str):
                 raise TypeError("symbol must be a string")
@@ -639,6 +651,13 @@ class MarketDataService:
             if not normalized_symbol:
                 raise ValueError("symbol must not be empty")
             statement = statement.where(MarketQuote.symbol == normalized_symbol)
+        if source is not None:
+            if not isinstance(source, str):
+                raise TypeError("source must be a string")
+            normalized_source = source.strip()
+            if not normalized_source:
+                raise ValueError("source must not be empty")
+            statement = statement.where(MarketQuote.source == normalized_source)
         with self.store.session() as session:
             latest = session.scalar(
                 statement.order_by(
@@ -651,6 +670,7 @@ class MarketDataService:
                 return {
                     "status": "unavailable",
                     "symbol": normalized_symbol,
+                    "source": normalized_source,
                     "latest_quote_at_utc": None,
                     "age_seconds": None,
                     "trading_input_eligible": False,
@@ -666,6 +686,7 @@ class MarketDataService:
             return {
                 "status": "degraded" if stale else "ok",
                 "symbol": latest.symbol,
+                "source": latest.source,
                 "latest_quote_at_utc": latest.timestamp_utc,
                 "age_seconds": round(age, 3),
                 "max_staleness_seconds": self.max_staleness_seconds,
