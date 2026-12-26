@@ -12,11 +12,17 @@ from uuid import uuid4
 from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
 from hats_api.layer4.contracts import (
     AccountReconciliationStatus,
+    ExitOrderType,
+    ExitTrigger,
+    Layer4ExitOrderPlan,
+    Layer4ExitPolicy,
+    Layer4PositionSnapshot,
     Layer4RiskAuthorization,
     Layer4RiskPolicy,
     ManualBlackoutConfiguration,
     RiskAccountSnapshot,
     RiskInstrumentMetadata,
+    PositionSide,
     RiskMarketSnapshot,
 )
 from hats_api.layer4.intraday_close import (
@@ -95,6 +101,179 @@ def _round_target_price(
     raw = entry + distance if side is EntrySide.BUY else entry - distance
     rounding = ROUND_CEILING if side is EntrySide.BUY else ROUND_FLOOR
     return (raw / tick).to_integral_value(rounding=rounding) * tick
+
+
+@dataclass(frozen=True, slots=True)
+class Layer4ExitPlanDecision:
+    plan: Layer4ExitOrderPlan | None
+    manual_intervention_required: bool
+    retry_after_utc: datetime | None
+    reason: str
+
+
+class Layer4ExitPlanner:
+    """Plan bounded IOC exits and a mandatory market-IOC emergency fallback."""
+
+    def __init__(
+        self,
+        exit_policy: Layer4ExitPolicy,
+        risk_policy: Layer4RiskPolicy,
+    ) -> None:
+        if not isinstance(exit_policy, Layer4ExitPolicy):
+            raise TypeError("exit_policy must be Layer4ExitPolicy")
+        if not isinstance(risk_policy, Layer4RiskPolicy):
+            raise TypeError("risk_policy must be Layer4RiskPolicy")
+        self.exit_policy = exit_policy
+        self.risk_policy = risk_policy
+
+    def plan(
+        self,
+        position: Layer4PositionSnapshot,
+        market: RiskMarketSnapshot,
+        instrument: RiskInstrumentMetadata,
+        session: TradingSessionWindow | None,
+        *,
+        trigger: ExitTrigger,
+        now_utc: datetime,
+        broker_market_ioc_supported: bool,
+    ) -> Layer4ExitPlanDecision:
+        if not isinstance(position, Layer4PositionSnapshot):
+            raise TypeError("position must be Layer4PositionSnapshot")
+        if not isinstance(market, RiskMarketSnapshot):
+            raise TypeError("market must be RiskMarketSnapshot")
+        if not isinstance(instrument, RiskInstrumentMetadata):
+            raise TypeError("instrument must be RiskInstrumentMetadata")
+        if not isinstance(trigger, ExitTrigger):
+            raise TypeError("trigger must be ExitTrigger")
+        now = _utc(now_utc, "now_utc")
+        if session is None:
+            return Layer4ExitPlanDecision(
+                None,
+                True,
+                None,
+                "broker_session_schedule_unavailable",
+            )
+        if not isinstance(session, TradingSessionWindow):
+            raise TypeError("session must be TradingSessionWindow or None")
+        if (
+            position.symbol != market.symbol
+            or position.symbol != instrument.symbol
+            or position.symbol != session.symbol
+        ):
+            return Layer4ExitPlanDecision(None, True, None, "exit_instrument_mismatch")
+        if position.opened_at_utc > now or position.quantity <= 0:
+            return Layer4ExitPlanDecision(None, True, None, "invalid_open_position_snapshot")
+        if position.quantity % instrument.quantity_step != 0:
+            return Layer4ExitPlanDecision(
+                None,
+                True,
+                None,
+                "position_quantity_not_aligned_to_broker_step",
+            )
+        if now >= session.session_close_utc:
+            return Layer4ExitPlanDecision(
+                None,
+                True,
+                None,
+                "session_closed_with_open_position",
+            )
+
+        emergency_cutoff = (
+            session.session_close_utc
+            - timedelta(seconds=self.exit_policy.emergency_market_exit_lead_seconds)
+        )
+        emergency = (
+            trigger is ExitTrigger.EMERGENCY_RISK
+            or now >= emergency_cutoff
+        )
+        if emergency:
+            if not self.exit_policy.emergency_market_exit_enabled:
+                return Layer4ExitPlanDecision(
+                    None,
+                    True,
+                    None,
+                    "emergency_market_exit_disabled",
+                )
+            if not broker_market_ioc_supported:
+                return Layer4ExitPlanDecision(
+                    None,
+                    True,
+                    None,
+                    "broker_market_ioc_unsupported",
+                )
+            return Layer4ExitPlanDecision(
+                Layer4ExitOrderPlan(
+                    position_id=position.position_id,
+                    symbol=position.symbol,
+                    side=(
+                        EntrySide.SELL
+                        if position.side is PositionSide.LONG
+                        else EntrySide.BUY
+                    ),
+                    quantity=position.quantity,
+                    order_type=ExitOrderType.MARKET_IOC,
+                    limit_price=None,
+                    trigger=trigger,
+                    emergency=True,
+                    issued_at_utc=now,
+                    session_close_at_utc=session.session_close_utc,
+                ),
+                False,
+                None,
+                "emergency_market_ioc",
+            )
+
+        quote_age = (now - market.quote_available_at_utc).total_seconds()
+        if quote_age < 0 or quote_age > self.risk_policy.max_quote_age_seconds:
+            return Layer4ExitPlanDecision(
+                None,
+                False,
+                now + timedelta(seconds=1),
+                "exit_quote_stale_retry",
+            )
+        if market.ask <= market.bid:
+            return Layer4ExitPlanDecision(
+                None,
+                False,
+                now + timedelta(seconds=1),
+                "exit_quote_invalid_retry",
+            )
+
+        if position.side is PositionSide.LONG:
+            close_side = EntrySide.SELL
+            raw_limit = market.bid - self.exit_policy.maximum_slippage_price
+            rounding = ROUND_FLOOR
+        else:
+            close_side = EntrySide.BUY
+            raw_limit = market.ask + self.exit_policy.maximum_slippage_price
+            rounding = ROUND_CEILING
+        limit_price = (
+            raw_limit / instrument.tick_size
+        ).to_integral_value(rounding=rounding) * instrument.tick_size
+        if limit_price <= 0:
+            return Layer4ExitPlanDecision(
+                None,
+                True,
+                None,
+                "exit_price_collar_invalid",
+            )
+        return Layer4ExitPlanDecision(
+            Layer4ExitOrderPlan(
+                position_id=position.position_id,
+                symbol=position.symbol,
+                side=close_side,
+                quantity=position.quantity,
+                order_type=ExitOrderType.MARKETABLE_LIMIT_IOC,
+                limit_price=limit_price,
+                trigger=trigger,
+                emergency=False,
+                issued_at_utc=now,
+                session_close_at_utc=session.session_close_utc,
+            ),
+            False,
+            None,
+            "marketable_limit_ioc",
+        )
 
 
 class Layer4RiskEngine:
