@@ -290,3 +290,20 @@ def test_layer1_environment_filters_incompatible_phase_predictions():
         available_at_utc=NOW,
     )
     assert "layer1_extreme_volatility" in continuation.abstention_reasons
+
+
+
+def test_layer1_assessment_source_must_match_feature_source():
+    snapshot = model_input()
+    other_source = layer1_context(snapshot).model_copy(
+        update={"source": "other-feed"}
+    )
+    with pytest.raises(PhaseClassificationError, match="symbol and reference timestamp"):
+        classify_phase(
+            snapshot,
+            probabilities=probabilities(),
+            layer1_assessment=other_source,
+            model_artifact_sha256=ARTIFACT,
+            policy=policy(),
+            available_at_utc=NOW,
+        )
