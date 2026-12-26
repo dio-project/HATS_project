@@ -3,7 +3,13 @@ from decimal import Decimal
 
 import pytest
 
-from hats_api.layer1.contracts import DirectionClass, MarketStructureClass
+from hats_api.layer1.contracts import (
+    DirectionClass,
+    EnvironmentalStabilityClass,
+    MarketStructureClass,
+    TrendStrengthClass,
+    VolatilityConditionClass,
+)
 from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 from hats_api.layer2.labels import (
     PhaseLabelBar,
@@ -34,6 +40,9 @@ def context(**overrides):
         "atr": Decimal("0.00100"),
         "market_structure": MarketStructureClass.TRENDING,
         "direction": DirectionClass.BULLISH,
+        "trend_strength": TrendStrengthClass.MODERATE,
+        "volatility_condition": VolatilityConditionClass.NORMAL,
+        "environmental_stability": EnvironmentalStabilityClass.STABLE,
         "range_high": Decimal("1.10500"),
         "range_low": Decimal("1.09500"),
         "range_position": Decimal("0.50"),
