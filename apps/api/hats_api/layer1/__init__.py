@@ -27,7 +27,7 @@ from hats_api.layer1.market_primitives import (
     calculate_log_returns,
     validate_quote_order,
 )
-from hats_api.layer1.rolling_primitives import (
+from hats_api.layer1.trend_features import (\n    TREND_BASE_FEATURE_DEFINITIONS,\n    TrendFeatureDefinition,\n    TrendFeatureError,\n    calculate_trend_base_features,\n)\nfrom hats_api.layer1.rolling_primitives import (
     RollingPrimitiveError,
     median,
     median_absolute_deviation,
@@ -56,10 +56,10 @@ __all__ = [
     "MissingReason",
     "ModelArtifactReference",
     "Quote",
-    "RollingPrimitiveError",
+    "RollingPrimitiveError",\n    "TREND_BASE_FEATURE_DEFINITIONS",\n    "TrendFeatureDefinition",\n    "TrendFeatureError",
     "build_midpoint_ohlc",
     "calculate_direction_features",
-    "calculate_log_returns",
+    "calculate_log_returns",\n    "calculate_trend_base_features",
     "median",
     "median_absolute_deviation",
     "population_stddev",
