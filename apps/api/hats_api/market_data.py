@@ -683,6 +683,42 @@ class MarketDataService:
                 delivered += 1
         return delivered
 
+    def completed_candle_outbox_status(self) -> dict:
+        """Return bounded operational counters for the completed-candle outbox."""
+        with self.store.session() as session:
+            counts = session.execute(
+                select(
+                    CompletedCandleOutboxRecord.status,
+                    func.count(CompletedCandleOutboxRecord.event_key),
+                ).group_by(CompletedCandleOutboxRecord.status)
+            ).all()
+            oldest_pending = session.scalar(
+                select(func.min(CompletedCandleOutboxRecord.created_at_utc)).where(
+                    CompletedCandleOutboxRecord.status == "pending"
+                )
+            )
+            failed_pending = session.scalar(
+                select(func.count(CompletedCandleOutboxRecord.event_key)).where(
+                    CompletedCandleOutboxRecord.status == "pending",
+                    CompletedCandleOutboxRecord.last_error.is_not(None),
+                )
+            )
+        status_counts = {status: count for status, count in counts}
+        oldest_age = None
+        if oldest_pending is not None:
+            oldest_age = max(
+                0.0,
+                (utc_now() - datetime.fromisoformat(oldest_pending)).total_seconds(),
+            )
+        return {
+            "pending": status_counts.get("pending", 0),
+            "processing": status_counts.get("processing", 0),
+            "delivered": status_counts.get("delivered", 0),
+            "pending_with_errors": failed_pending or 0,
+            "oldest_pending_created_at_utc": oldest_pending,
+            "oldest_pending_age_seconds": oldest_age,
+        }
+
     def ingest(self, candle: CandleEvent) -> CandleIngestResult:
         """Persist the candle and its outbox event before optional dispatch."""
         if not isinstance(candle, CandleEvent):
