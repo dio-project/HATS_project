@@ -178,3 +178,34 @@ def test_order_submission_after_proposal_expiry_is_rejected(layer3_store):
             risk_authorization_sha256="c" * 64,
             submitted_at_utc=NOW + timedelta(hours=1),
         )
+
+
+
+def test_layer4_authorization_receipt_is_single_use(layer3_store):
+    first = proposal()
+    second = first.model_copy(
+        update={
+            "proposal_id": "b" * 64,
+            "feature_digest": "f" * 64,
+        }
+    )
+    layer3_store.persist_proposal(first)
+    layer3_store.persist_proposal(second)
+    layer3_store.create_submitted_order(
+        client_order_id="client-auth-1",
+        proposal_id=first.proposal_id,
+        authorized_quantity=Decimal("1"),
+        risk_authorization_id="single-use-risk-receipt",
+        risk_authorization_sha256="e" * 64,
+        submitted_at_utc=NOW,
+    )
+
+    with pytest.raises(Layer3PersistenceConflict, match="already been consumed"):
+        layer3_store.create_submitted_order(
+            client_order_id="client-auth-2",
+            proposal_id=second.proposal_id,
+            authorized_quantity=Decimal("1"),
+            risk_authorization_id="single-use-risk-receipt",
+            risk_authorization_sha256="e" * 64,
+            submitted_at_utc=NOW,
+        )
