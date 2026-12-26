@@ -424,8 +424,11 @@ class Layer4RiskEngine:
         if market.bid > 0 and market.ask > market.bid:
             midpoint = (market.bid + market.ask) / Decimal(2)
             drift = abs(midpoint - proposal.reference_mid_price) / proposal.atr
+            limit_offset = abs(midpoint - proposal.limit_price) / proposal.atr
             if drift > self.policy.max_entry_drift_atr:
                 reasons.append("entry_price_drift_exceeded")
+            if limit_offset > self.policy.max_limit_offset_atr:
+                reasons.append("maximum_limit_offset_exceeded")
 
         if reasons:
             return Layer4RiskDecision(None, tuple(dict.fromkeys(reasons)))
