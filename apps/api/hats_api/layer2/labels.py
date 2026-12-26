@@ -6,10 +6,10 @@ trade instructions or proof of profitability.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-import re
 from typing import Sequence
 
 from hats_api.layer1.contracts import DirectionClass, MarketStructureClass
