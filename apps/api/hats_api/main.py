@@ -210,8 +210,10 @@ def get_market_quotes(
 
 
 @app.get("/api/market-data/quotes/health")
-def get_market_quote_health():
-    return market_data.quote_health()
+def get_market_quote_health(
+    symbol: str | None = Query(default=None, min_length=3, max_length=20),
+):
+    return market_data.quote_health(symbol)
 
 
 @app.get("/api/market-data/quality")
