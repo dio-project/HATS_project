@@ -18,6 +18,7 @@ class FakePhaseModel:
     model_id = "phase-model"
     model_version = "1.0.0"
     artifact_sha256 = "a" * 64
+    approved = True
 
     def predict_calibrated_proba(self, features):
         return {
