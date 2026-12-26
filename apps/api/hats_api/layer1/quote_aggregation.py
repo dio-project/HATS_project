@@ -112,6 +112,21 @@ class Layer1QuoteInputs:
             raise QuoteAggregationError(
                 "spread observations must contain SpreadObservation instances"
             )
+        for previous, current in pairwise(self.intervals):
+            if current.open_time_utc < previous.close_time_utc:
+                raise QuoteAggregationError(
+                    "quote input intervals must be ordered and non-overlapping"
+                )
+        for previous, current in pairwise(self.price_observations):
+            if current.available_at_utc < previous.available_at_utc:
+                raise QuoteAggregationError(
+                    "price observation availability must be non-decreasing"
+                )
+        for previous, current in pairwise(self.spread_observations):
+            if current.available_at_utc < previous.available_at_utc:
+                raise QuoteAggregationError(
+                    "spread observation availability must be non-decreasing"
+                )
         for interval, bar, price, spread in zip(
             self.intervals,
             self.midpoint_bars,
