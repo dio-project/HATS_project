@@ -14,8 +14,8 @@ from hats_api.layer1.feature_pipeline import Layer1FeatureConfig
 from hats_api.layer1.feature_processing import CompletedCandleFeatureProcessor
 from hats_api.layer1.quote_batch_factory import QuoteBackedLayer1BatchFactory
 from hats_api.layer1.scheduling import CompletedCandleScheduler
-from hats_api.storage import ConfigStore
 from hats_api.market_data import CandleEvent, MarketDataService, Timeframe
+from hats_api.storage import ConfigStore
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +105,8 @@ def _timeframe_mapping_from_environment() -> dict[Layer1Timeframe, str]:
     mapping: dict[Layer1Timeframe, str] = {}
     try:
         for key, value in payload.items():
+            if not isinstance(value, str):
+                raise ValueError("source timeframe values must be strings")
             mapping[Layer1Timeframe(key)] = value
     except (TypeError, ValueError) as exc:
         raise RuntimeError(
