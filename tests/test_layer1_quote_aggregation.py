@@ -296,3 +296,30 @@ def test_persisted_quotes_flow_into_symbol_bound_layer1_feature_batch():
         assert batch.available_at_utc == inputs.available_at_utc
     finally:
         store.engine.dispose()
+
+
+
+def test_quote_input_batch_rejects_overlapping_intervals():
+    quotes, intervals = two_hour_history()
+    result = build_layer1_quote_inputs(
+        quotes,
+        intervals,
+        evaluated_at_utc=START + timedelta(hours=2),
+    )
+    overlapping = (
+        intervals[0],
+        BarInterval(
+            START + timedelta(minutes=30),
+            START + timedelta(hours=2),
+        ),
+    )
+    with pytest.raises(QuoteAggregationError, match="ordered and non-overlapping"):
+        type(result)(
+            symbol=result.symbol,
+            source=result.source,
+            evaluated_at_utc=result.evaluated_at_utc,
+            intervals=overlapping,
+            midpoint_bars=result.midpoint_bars,
+            price_observations=result.price_observations,
+            spread_observations=result.spread_observations,
+        )
