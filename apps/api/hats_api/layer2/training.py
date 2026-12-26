@@ -40,22 +40,23 @@ class PhaseTrainingConfig:
     minimum_calibration_examples_per_class: int = 5
 
     def __post_init__(self) -> None:
-        if isinstance(self.iterations, bool) or self.iterations < 100:
-            raise PhaseTrainingError("iterations must be at least 100")
-        if isinstance(self.depth, bool) or not 4 <= self.depth <= 8:
+        if isinstance(self.iterations, bool) or not isinstance(self.iterations, int) or self.iterations < 100:
+            raise PhaseTrainingError("iterations must be an integer of at least 100")
+        if isinstance(self.depth, bool) or not isinstance(self.depth, int) or not 4 <= self.depth <= 8:
             raise PhaseTrainingError("depth must be between 4 and 8")
-        if not math.isfinite(self.learning_rate) or not 0 < self.learning_rate <= 0.2:
-            raise PhaseTrainingError("learning_rate must be finite and within (0, 0.2]")
-        if not math.isfinite(self.l2_leaf_reg) or self.l2_leaf_reg <= 0:
+        if isinstance(self.learning_rate, bool) or not isinstance(self.learning_rate, float) or not math.isfinite(self.learning_rate) or not 0 < self.learning_rate <= 0.2:
+            raise PhaseTrainingError("learning_rate must be a finite float within (0, 0.2]")
+        if isinstance(self.l2_leaf_reg, bool) or not isinstance(self.l2_leaf_reg, float) or not math.isfinite(self.l2_leaf_reg) or self.l2_leaf_reg <= 0:
             raise PhaseTrainingError("l2_leaf_reg must be finite and positive")
-        if isinstance(self.early_stopping_rounds, bool) or self.early_stopping_rounds < 20:
-            raise PhaseTrainingError("early_stopping_rounds must be at least 20")
-        if isinstance(self.random_seed, bool) or self.random_seed < 0:
+        if isinstance(self.early_stopping_rounds, bool) or not isinstance(self.early_stopping_rounds, int) or self.early_stopping_rounds < 20:
+            raise PhaseTrainingError("early_stopping_rounds must be an integer of at least 20")
+        if isinstance(self.random_seed, bool) or not isinstance(self.random_seed, int) or self.random_seed < 0:
             raise PhaseTrainingError("random_seed must be a non-negative integer")
-        if isinstance(self.thread_count, bool) or self.thread_count == 0 or self.thread_count < -1:
+        if isinstance(self.thread_count, bool) or not isinstance(self.thread_count, int) or self.thread_count == 0 or self.thread_count < -1:
             raise PhaseTrainingError("thread_count must be -1 or a positive integer")
         if (
             isinstance(self.minimum_calibration_examples_per_class, bool)
+            or not isinstance(self.minimum_calibration_examples_per_class, int)
             or self.minimum_calibration_examples_per_class < 2
         ):
             raise PhaseTrainingError(
@@ -83,10 +84,13 @@ class PhaseTrainingReport:
 
 
 def _matrix(examples: tuple[PhaseTrainingExample, ...]) -> list[list[float]]:
-    return [
+    matrix = [
         [float(example.features[name]) for name in PHASE_FEATURES]
         for example in examples
     ]
+    if any(not math.isfinite(value) for row in matrix for value in row):
+        raise PhaseTrainingError("feature conversion to estimator floats overflowed")
+    return matrix
 
 
 def _targets(examples: tuple[PhaseTrainingExample, ...]) -> list[str]:
@@ -371,6 +375,8 @@ def train_catboost_phase_model(
     except Exception as exc:
         temporary_artifact.unlink(missing_ok=True)
         temporary_metadata.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)
+        metadata_target.unlink(missing_ok=True)
         if isinstance(exc, PhaseTrainingError):
             raise
         raise PhaseTrainingError("failed to persist immutable CatBoost candidate artifact") from exc
