@@ -522,8 +522,9 @@ def _close_identity(value: IntradayCloseDecision) -> dict[str, object]:
 class Layer4RiskDecision(ImmutableLayer4Model):
     decision_id: str = Field(pattern=r"^[0-9a-f]{64}$")
     proposal_id: str = Field(pattern=r"^[0-9a-f]{64}$")
-    status: Layer4RiskStatus
-    authorization: Layer4Authorization | None
+    account_snapshot_id: str
+    policy_version: str
+    status: Layer4RiskStatus Layer4Authorization | None
     reasons: tuple[Layer4VetoReason, ...]
     evaluated_at_utc: datetime
     intraday_close_decision: IntradayCloseDecision
@@ -546,6 +547,8 @@ class Layer4RiskDecision(ImmutableLayer4Model):
             raise Layer4RiskError("vetoed decision requires reasons and no authorization")
         identity = {
             "proposal_id": self.proposal_id,
+            "account_snapshot_id": self.account_snapshot_id,
+            "policy_version": self.policy_version,
             "status": self.status.value,
             "authorization_id": (
                 self.authorization.authorization_id
@@ -572,9 +575,13 @@ def _decision(
     reasons: tuple[Layer4VetoReason, ...],
     now: datetime,
     close_decision: IntradayCloseDecision,
+    account_snapshot_id: str,
+    policy_version: str,
 ) -> Layer4RiskDecision:
     identity = {
         "proposal_id": proposal.proposal_id,
+        "account_snapshot_id": account_snapshot_id,
+        "policy_version": policy_version,
         "status": status.value,
         "authorization_id": authorization.authorization_id if authorization else None,
         "reasons": tuple(reason.value for reason in reasons),
@@ -587,6 +594,8 @@ def _decision(
     return Layer4RiskDecision(
         decision_id=decision_id,
         proposal_id=proposal.proposal_id,
+        account_snapshot_id=account_snapshot_id,
+        policy_version=policy_version,
         status=status,
         authorization=authorization,
         reasons=reasons,
@@ -715,6 +724,8 @@ def evaluate_layer4_risk(
             reasons=tuple(dict.fromkeys(reasons)),
             now=now,
             close_decision=close_decision,
+            account_snapshot_id=account.account_snapshot_id,
+            policy_version=policy.policy_version,
         )
 
     stop_distance = market.atr * policy.stop_loss_atr_multiple
