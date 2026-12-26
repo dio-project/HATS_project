@@ -86,13 +86,13 @@ def test_trend_pullback_uses_only_reference_time_pullback_depth():
 
 def test_breakout_label_requires_follow_through():
     future = bars(
-        highs=["1.10100", "1.10200", "1.10210", "1.10220"],
-        lows=["1.10020", "1.10050", "1.10060", "1.10070"],
+        highs=["1.10580", "1.10620", "1.10630", "1.10640"],
+        lows=["1.10520", "1.10550", "1.10560", "1.10570"],
     )
 
     result = label_market_phase(
         context(
-            close=Decimal("1.10600"),
+            close=Decimal("1.10520"),
             market_structure=MarketStructureClass.TRANSITIONAL,
             direction=DirectionClass.NEUTRAL,
             range_high=Decimal("1.10500"),
