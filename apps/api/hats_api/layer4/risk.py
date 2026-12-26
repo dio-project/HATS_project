@@ -331,6 +331,7 @@ class Layer4Authorization(ImmutableLayer4Model):
     proposal_id: str = Field(pattern=r"^[0-9a-f]{64}$")
     account_snapshot_id: str
     policy_version: str
+    risk_evidence_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     symbol: str
     side: Layer3Side
     account_currency: str
@@ -475,6 +476,7 @@ class Layer4Authorization(ImmutableLayer4Model):
             "proposal_id": self.proposal_id,
             "account_snapshot_id": self.account_snapshot_id,
             "policy_version": self.policy_version,
+            "risk_evidence_digest": self.risk_evidence_digest,
             "symbol": self.symbol,
             "side": self.side.value,
             "account_currency": self.account_currency,
@@ -905,10 +907,16 @@ def evaluate_layer4_risk(
             policy=policy,
         )
 
+    evidence_digest = Layer4RiskEvidence(
+        account_snapshot=account,
+        market_snapshot=market,
+        policy=policy,
+    ).digest()
     authorization = Layer4Authorization.create(
         proposal_id=proposal.proposal_id,
         account_snapshot_id=account.account_snapshot_id,
         policy_version=policy.policy_version,
+        risk_evidence_digest=evidence_digest,
         symbol=proposal.symbol,
         side=proposal.side,
         account_currency=account.account_currency,
