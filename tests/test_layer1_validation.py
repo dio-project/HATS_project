@@ -23,6 +23,7 @@ def make_batch(
     *,
     start=START,
     timeframe=Layer1Timeframe.MICRO,
+    source="dukascopy",
     available_delay=0,
     evaluation_delay=0,
     config=None,
@@ -39,6 +40,7 @@ def make_batch(
     )
     return calculate_layer1_feature_batch(
         symbol="EURUSD",
+        source=source,
         timeframe=timeframe,
         evaluated_at_utc=observations[-1].timestamp_utc
         + timedelta(seconds=evaluation_delay),
