@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 
 from hats_api.layer2.contracts import (
-    MarketPhase,
     Layer2PhasePrediction,
     PhasePublicationStatus,
 )
@@ -109,7 +108,7 @@ class OrderLifecycle:
         if self.filled_quantity == 0 and self.average_fill_price is not None:
             raise Layer3LifecycleError("zero filled quantity cannot have an average fill price")
         if self.filled_quantity > 0 and (
-            self.average_fill_price is None
+            not isinstance(self.average_fill_price, Decimal)
             or not self.average_fill_price.is_finite()
             or self.average_fill_price <= 0
         ):
@@ -118,6 +117,21 @@ class OrderLifecycle:
             raise Layer3LifecycleError("updated_at_utc must be timezone-aware")
         if not isinstance(self.status, OrderLifecycleStatus):
             raise Layer3LifecycleError("status must be OrderLifecycleStatus")
+        if (
+            self.status is OrderLifecycleStatus.SUBMITTED
+            and self.filled_quantity != 0
+        ):
+            raise Layer3LifecycleError("SUBMITTED orders cannot contain fills")
+        if (
+            self.status is OrderLifecycleStatus.PARTIALLY_FILLED
+            and not Decimal(0) < self.filled_quantity < self.requested_quantity
+        ):
+            raise Layer3LifecycleError("PARTIALLY_FILLED orders require a partial quantity")
+        if (
+            self.status is OrderLifecycleStatus.FILLED
+            and self.filled_quantity != self.requested_quantity
+        ):
+            raise Layer3LifecycleError("FILLED orders must equal the authorized quantity")
         if not isinstance(self.execution_ids, frozenset):
             object.__setattr__(self, "execution_ids", frozenset(self.execution_ids))
         object.__setattr__(self, "updated_at_utc", self.updated_at_utc.astimezone(UTC))
@@ -207,6 +221,17 @@ class OrderLifecycle:
             updated_at_utc=confirmed_at_utc.astimezone(UTC),
         )
 
+    def mark_rejected(self, *, rejected_at_utc: datetime) -> OrderLifecycle:
+        if rejected_at_utc.tzinfo is None or rejected_at_utc.utcoffset() is None:
+            raise Layer3LifecycleError("rejection timestamp must be timezone-aware")
+        if self.status is not OrderLifecycleStatus.SUBMITTED or self.filled_quantity != 0:
+            raise Layer3LifecycleError("only an unfilled SUBMITTED order can be rejected")
+        return replace(
+            self,
+            status=OrderLifecycleStatus.REJECTED,
+            updated_at_utc=rejected_at_utc.astimezone(UTC),
+        )
+
     def mark_expired(self, *, expired_at_utc: datetime) -> OrderLifecycle:
         if expired_at_utc.tzinfo is None or expired_at_utc.utcoffset() is None:
             raise Layer3LifecycleError("expiry timestamp must be timezone-aware")
@@ -242,7 +267,7 @@ def evaluate_pending_order_cancellation(
     now = now_utc.astimezone(UTC)
     if now >= proposal.expires_at_utc:
         return OrderCancellationReason.EXPIRED
-    if now >= proposal.session_close_at_utc - __import__("datetime").timedelta(
+    if now >= proposal.session_close_at_utc - timedelta(
         seconds=policy.session_close_buffer_seconds
     ):
         return OrderCancellationReason.SESSION_CLOSE
@@ -255,9 +280,15 @@ def evaluate_pending_order_cancellation(
     )))
     if signal_strength < policy.minimum_remaining_signal_strength:
         return OrderCancellationReason.SIGNAL_DECAYED
-    if current_phase is not None and current_phase.reference_time_utc > proposal.reference_time_utc:
+    if (
+        current_phase is not None
+        and current_phase.available_at_utc <= now
+        and current_phase.reference_time_utc >= proposal.reference_time_utc
+    ):
         if (
-            current_phase.publication_status is not PhasePublicationStatus.PUBLISHED
+            current_phase.symbol != proposal.symbol
+            or current_phase.source != proposal.source
+            or current_phase.publication_status is not PhasePublicationStatus.PUBLISHED
             or current_phase.published_phase is not proposal.phase
             or current_phase.direction is not proposal.direction
         ):
