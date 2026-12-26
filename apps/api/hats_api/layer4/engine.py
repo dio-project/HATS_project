@@ -118,13 +118,24 @@ class Layer4ExitPlanner:
         self,
         exit_policy: Layer4ExitPolicy,
         risk_policy: Layer4RiskPolicy,
+        intraday_close_policy: IntradayClosePolicy = IntradayClosePolicy(),
     ) -> None:
         if not isinstance(exit_policy, Layer4ExitPolicy):
             raise TypeError("exit_policy must be Layer4ExitPolicy")
         if not isinstance(risk_policy, Layer4RiskPolicy):
             raise TypeError("risk_policy must be Layer4RiskPolicy")
+        if not isinstance(intraday_close_policy, IntradayClosePolicy):
+            raise TypeError("intraday_close_policy must be IntradayClosePolicy")
+        if (
+            exit_policy.emergency_market_exit_lead_seconds
+            >= intraday_close_policy.preclose_cutoff.total_seconds()
+        ):
+            raise ValueError(
+                "emergency market exit deadline must follow the normal pre-close cutoff"
+            )
         self.exit_policy = exit_policy
         self.risk_policy = risk_policy
+        self.intraday_close_policy = intraday_close_policy
 
     def plan(
         self,
