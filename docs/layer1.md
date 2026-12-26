@@ -36,36 +36,52 @@ the Layer 1 assessment envelope.
 
 Key invariants:
 
-- Missing feature values carry an explicit reason; NaN and infinity are
-  rejected rather than treated as missing values.
-- ELIGIBLE and DEGRADED feature values must be present. Ineligible values
-  cannot carry a numeric payload.
-- Class probabilities must be finite, normalized, and use labels belonging
-  to the selected dimension. Confidence equals the maximum class probability.
+- Missing feature values carry an explicit reason; NaN and infinity are rejected.
+- ELIGIBLE and DEGRADED feature values must be present.
+- Class probabilities must be finite, normalized, and dimension-specific.
+- Confidence equals the maximum class probability.
 - An abstained classification has an explicit reason.
-- A full assessment contains all 18 dimension/timeframe pairs. Unavailable
-  assessments publish no dimension classifications.
-- Cross-timeframe INSUFFICIENT_DATA has no fabricated disagreement severity.
+- A full assessment contains all 18 dimension/timeframe pairs.
+- An unavailable assessment publishes no dimension classifications.
+- Insufficient cross-timeframe data has no fabricated severity.
 - Timestamps are timezone-aware and normalized to UTC.
 - Assessment and model provenance records are immutable.
 
-These are data contracts, not classification thresholds or model behaviour.
-No class boundaries, confidence thresholds, hysteresis thresholds, or
-cross-timeframe severity thresholds are fixed by this increment.
+## Direction feature family
+
+The hats_api.layer1.direction_features module implements six pure Decimal
+calculations:
+
+| Feature ID | Definition |
+| --- | --- |
+| L1.DIR.NET_DISPLACEMENT | Sum of log returns over the configured lookback. |
+| L1.DIR.NORMALIZED_DISPLACEMENT | Net displacement / root sum of squared returns. |
+| L1.DIR.PATH_EFFICIENCY | Absolute net displacement / total absolute path length. |
+| L1.DIR.CONSISTENCY | Fraction of non-zero returns aligned with net displacement sign. |
+| L1.DIR.PERSISTENCE | Longest uninterrupted same-sign run / all returns. |
+| L1.DIR.REVERSAL_FREQUENCY | Sign changes among non-zero returns / adjacent non-zero pairs. |
+
+The default lookback is 20 bars. This is a research default, not a selected
+strategy parameter, and is configurable per call. A complete window requires
+21 closes. Short histories produce six explicit INSUFFICIENT_DATA values;
+there is no shortened-window fallback. Prices must be positive finite Decimal,
+string, or integer values. Binary floats are rejected.
+
+Zero returns are excluded from consistency and reversal denominators and
+break persistence runs. A fully flat window yields zero for all six numeric
+features. Feature definitions are versioned independently from existing
+core-v1 feature snapshots; those snapshots are not reinterpreted in place.
 
 ## Implementation sequence
 
 1. Domain contracts and invariant tests.
 2. Canonical market-data primitives and feature contracts.
-3. The 39 candidate feature calculations and dependency graph.
+3. The remaining 33 candidate feature calculations and dependency graph.
 4. Model adapters, calibration, ensemble health, disagreement, and abstention.
 5. Cross-timeframe assessment and transition propagation.
-6. Completed-candle orchestration, idempotency, persistence, replay, and
-   operational monitoring.
+6. Completed-candle orchestration, idempotency, persistence, replay, and monitoring.
 7. Chronological validation and shadow-mode acceptance.
 
 The existing shared hats_api.features pipeline remains the common
 model-agnostic feature foundation. Its current core-v1 feature set is a
-bootstrap set, not the complete approved Layer 1 feature inventory. New Layer
-1 feature definitions must be separately versioned; existing snapshots must
-not be reinterpreted in place.
+bootstrap set, not the complete Layer 1 feature inventory.
