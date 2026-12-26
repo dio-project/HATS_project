@@ -490,7 +490,7 @@ def test_forward_labeler_abstains_on_ambiguous_path():
 
 
 def test_forward_labeler_rejects_non_decimal_thresholds():
+    values = make_label_policy().model_dump()
+    values["impulse_min_move_atr"] = 1.5
     with pytest.raises(ValueError, match="must be Decimal"):
-        make_label_policy().model_copy(
-            update={"impulse_min_move_atr": 1.5}
-        )
+        Layer2ForwardLabelPolicy(**values)
