@@ -321,3 +321,66 @@ class Layer4RiskEngine:
             market_snapshot_at_utc=market.quote_available_at_utc,
         )
         return Layer4RiskDecision(authorization, ())
+
+
+
+@dataclass(frozen=True, slots=True)
+class Layer4PositionGuardDecision:
+    halt_new_entries: bool
+    force_flatten: bool
+    manual_intervention_required: bool
+    reasons: tuple[str, ...]
+
+
+def evaluate_open_position_guard(
+    account: RiskAccountSnapshot,
+    market: RiskMarketSnapshot,
+    policy: Layer4RiskPolicy,
+    *,
+    now_utc: datetime,
+) -> Layer4PositionGuardDecision:
+    """Raise deterministic flatten requests; broker execution remains OMS-owned."""
+    if not isinstance(account, RiskAccountSnapshot):
+        raise TypeError("account must be RiskAccountSnapshot")
+    if not isinstance(market, RiskMarketSnapshot):
+        raise TypeError("market must be RiskMarketSnapshot")
+    if not isinstance(policy, Layer4RiskPolicy):
+        raise TypeError("policy must be Layer4RiskPolicy")
+    now = _utc(now_utc, "now_utc")
+    reasons: list[str] = []
+    account_age = (now - account.as_of_utc).total_seconds()
+    quote_age = (now - market.quote_available_at_utc).total_seconds()
+    drawdown = max(Decimal(0), account.session_start_equity - account.equity)
+    daily_loss_limit = account.session_start_equity * policy.max_daily_drawdown_fraction
+    has_positions = account.open_position_count > 0
+    manual = False
+    force_flatten = False
+
+    if account_age < 0 or account_age > policy.max_account_state_age_seconds:
+        reasons.append("account_snapshot_stale")
+        manual = has_positions
+    if (
+        account.reconciliation_status != AccountReconciliationStatus.RECONCILED
+    ):
+        reasons.append("account_not_reconciled")
+        manual = has_positions
+    if not account.broker_connected:
+        reasons.append("broker_disconnected")
+        manual = has_positions
+    if quote_age < 0 or quote_age > policy.max_quote_age_seconds:
+        reasons.append("market_quote_stale")
+    if drawdown >= daily_loss_limit:
+        reasons.append("daily_drawdown_limit_reached")
+        force_flatten = has_positions
+    if now >= market.session_close_at_utc - timedelta(
+        seconds=policy.close_buffer_seconds
+    ):
+        reasons.append("intraday_session_close")
+        force_flatten = has_positions
+
+    return Layer4PositionGuardDecision(
+        halt_new_entries=bool(reasons),
+        force_flatten=force_flatten,
+        manual_intervention_required=manual,
+        reasons=tuple(dict.fromkeys(reasons)),
+    )
