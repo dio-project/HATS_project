@@ -213,6 +213,11 @@ class Layer4MarketSnapshot(ImmutableLayer4Model):
     def validate_market(self) -> Layer4MarketSnapshot:
         if self.instrument.symbol != self.quote.symbol:
             raise Layer4RiskError("instrument and quote symbols must match")
+        if (
+            self.quote.bid % self.instrument.tick_size != 0
+            or self.quote.ask % self.instrument.tick_size != 0
+        ):
+            raise Layer4RiskError("bid and ask must align to instrument tick size")
         if self.session is not None and self.session.symbol != self.quote.symbol:
             raise Layer4RiskError("session and quote symbols must match")
         return self
@@ -312,7 +317,7 @@ class Layer4Authorization(ImmutableLayer4Model):
     risk_amount_account: Decimal = Field(gt=0)
     notional_amount_account: Decimal = Field(gt=0)
     margin_required_account: Decimal = Field(gt=0)
-    max_slippage_ticks: int
+    max_slippage_ticks: int = Field(ge=1)
     created_at_utc: datetime
     expires_at_utc: datetime
     session_close_utc: datetime
@@ -357,6 +362,14 @@ class Layer4Authorization(ImmutableLayer4Model):
     @classmethod
     def normalize_authorization_symbol(cls, value: str) -> str:
         return _symbol(value)
+
+    @field_validator("account_currency")
+    @classmethod
+    def normalize_authorization_currency(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if not re.fullmatch(r"[A-Z]{3,10}", normalized):
+            raise Layer4RiskError("account_currency must be a currency code")
+        return normalized
 
     @model_validator(mode="after")
     def validate_authorization(self) -> Layer4Authorization:
