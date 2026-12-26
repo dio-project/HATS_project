@@ -36,6 +36,7 @@ class Layer4VetoReason(StrEnum):
     SESSION_NOT_ELIGIBLE = "session_not_eligible"
     SESSION_IDENTITY_MISMATCH = "session_identity_mismatch"
     PROPOSAL_EXPIRED = "proposal_expired"
+    PROPOSAL_FUTURE = "proposal_future"
     PROPOSAL_SESSION_MISMATCH = "proposal_session_mismatch"
     QUOTE_STALE = "quote_stale"
     QUOTE_FUTURE = "quote_future"
@@ -54,6 +55,7 @@ class Layer4VetoReason(StrEnum):
     TOTAL_LEVERAGE_LIMIT = "total_leverage_limit"
     FREE_MARGIN_LIMIT = "free_margin_limit"
     MINIMUM_QUANTITY_NOT_MET = "minimum_quantity_not_met"
+    INVALID_PROTECTIVE_PRICE = "invalid_protective_price"
 
 
 def _utc(value: datetime, field: str) -> datetime:
@@ -192,6 +194,8 @@ class Layer4AccountSnapshot(ImmutableLayer4Model):
             raise Layer4RiskError("positions must contain OpenPosition instances")
         if self.daily_peak_equity < self.daily_start_equity:
             raise Layer4RiskError("daily peak equity cannot be below start-of-day equity")
+        if self.daily_peak_equity < self.equity:
+            raise Layer4RiskError("daily peak equity cannot be below current equity")
         if any(not isinstance(item, PendingOrder) for item in self.pending_orders):
             raise Layer4RiskError("pending_orders must contain PendingOrder instances")
         if len({item.position_id for item in self.positions}) != len(self.positions):
@@ -647,7 +651,7 @@ def evaluate_layer4_risk(
         if proposal.expires_at_utc > session.session_close_utc:
             reasons.append(Layer4VetoReason.PROPOSAL_SESSION_MISMATCH)
     if proposal.created_at_utc > now:
-        reasons.append(Layer4VetoReason.PROPOSAL_EXPIRED)
+        reasons.append(Layer4VetoReason.PROPOSAL_FUTURE)
     if now >= proposal.expires_at_utc:
         reasons.append(Layer4VetoReason.PROPOSAL_EXPIRED)
     if quote.timestamp_utc > now or instrument.conversion_rate_as_of_utc > now:
@@ -731,7 +735,7 @@ def evaluate_layer4_risk(
             ROUND_FLOOR,
         )
     if stop_price <= 0 or target_price <= 0:
-        reasons.append(Layer4VetoReason.MINIMUM_QUANTITY_NOT_MET)
+        reasons.append(Layer4VetoReason.INVALID_PROTECTIVE_PRICE)
         return _decision(
             proposal=proposal,
             status=Layer4RiskStatus.VETOED,
