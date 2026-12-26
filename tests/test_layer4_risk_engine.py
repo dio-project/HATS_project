@@ -170,7 +170,6 @@ def test_layer4_authorizes_bounded_quantity_and_owns_protective_prices():
         session=SESSION,
         blackout_configuration=blackout_configuration(),
         now_utc=NOW,
-        blackout_configuration=blackout_configuration(),
     )
 
     assert decision.authorized is True
@@ -215,6 +214,7 @@ def test_layer4_account_state_has_absolute_veto(account_overrides, reason):
         instrument(),
         market(),
         session=SESSION,
+        blackout_configuration=blackout_configuration(),
         now_utc=NOW,
     )
     assert decision.authorized is False
@@ -229,6 +229,7 @@ def test_layer4_vetoes_stale_wide_or_mismatched_market_data():
         instrument(),
         market(quote_available_at_utc=NOW - timedelta(seconds=10)),
         session=SESSION,
+        blackout_configuration=blackout_configuration(),
         now_utc=NOW,
     )
     wide = engine.authorize(
@@ -237,6 +238,7 @@ def test_layer4_vetoes_stale_wide_or_mismatched_market_data():
         instrument(),
         market(ask=Decimal("1.10050")),
         session=SESSION,
+        blackout_configuration=blackout_configuration(),
         now_utc=NOW,
     )
     mismatched = engine.authorize(
@@ -245,6 +247,7 @@ def test_layer4_vetoes_stale_wide_or_mismatched_market_data():
         instrument(),
         market(source="other-feed"),
         session=SESSION,
+        blackout_configuration=blackout_configuration(),
         now_utc=NOW,
     )
     assert "market_quote_stale" in stale.veto_reasons
@@ -282,6 +285,7 @@ def test_layer4_requires_exact_broker_session_and_preclose_cutoff():
         instrument(),
         market(quote_available_at_utc=late - timedelta(seconds=1)),
         session=late_session,
+        blackout_configuration=blackout_configuration(),
         now_utc=late,
     )
     assert "intraday_close_buffer_reached" in close_decision.veto_reasons
@@ -295,6 +299,7 @@ def test_layer4_requires_minimum_executable_quantity_and_margin():
         instrument(),
         market(),
         session=SESSION,
+        blackout_configuration=blackout_configuration(),
         now_utc=NOW,
     )
     assert decision.authorized is False
@@ -363,6 +368,7 @@ def test_daily_loss_guard_flattens_positions_and_cancels_entry_orders():
         (entry,),
         policy(),
         now_utc=NOW,
+        blackout_configuration=blackout_configuration(),
     )
     assert decision.force_flatten is True
     assert decision.cancel_pending_entry_ids == ("entry-2",)
@@ -387,6 +393,7 @@ def test_position_guard_fails_closed_on_unreconciled_state():
         (),
         policy(),
         now_utc=NOW,
+        blackout_configuration=blackout_configuration(),
     )
     assert decision.halt_new_entries is True
     assert decision.force_flatten is False
@@ -450,6 +457,7 @@ def authorized_receipt():
         instrument(),
         market(),
         session=SESSION,
+        blackout_configuration=blackout_configuration(),
         now_utc=NOW,
     )
     assert decision.authorization is not None
@@ -528,6 +536,7 @@ def test_layer4_rejects_instrument_currency_and_account_session_mismatch():
         instrument(account_currency="EUR"),
         market(),
         session=SESSION,
+        blackout_configuration=blackout_configuration(),
         now_utc=NOW,
     )
     session_mismatch = engine.authorize(
@@ -536,6 +545,7 @@ def test_layer4_rejects_instrument_currency_and_account_session_mismatch():
         instrument(),
         market(),
         session=SESSION,
+        blackout_configuration=blackout_configuration(),
         now_utc=NOW,
     )
     assert "instrument_account_currency_mismatch" in currency_mismatch.veto_reasons
