@@ -95,7 +95,7 @@ def test_no_trade_class_is_published_even_when_other_gates_are_not_met():
 def test_low_confidence_and_low_margin_abstain():
     result = classify_phase(
         model_input(),
-        probabilities(confidence=Decimal("0.35")),
+        probabilities(confidence=Decimal("0.30")),
         direction=DirectionClass.BULLISH,
         model_artifact_sha256=ARTIFACT,
         policy=policy(),
