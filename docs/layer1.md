@@ -454,19 +454,20 @@ dimension. Transition events can be read chronologically with an exclusive
 reference-time cursor.
 
 Schema migration `0005_layer1_assessments` creates the append-only tables and
-query indexes. Completed-candle scheduling, automatic event propagation,
-replay orchestration, retention policy, and monitoring are not implemented
-by the persistence store.
+query indexes. Completed-candle scheduling and durable delivery are provided
+by separate scheduler/outbox components; event propagation remains an
+explicit caller operation. Replay orchestration, retention policy, and
+comprehensive feature/model monitoring remain outside the persistence store.
 
 ## Implementation sequence
 
 1. Domain contracts and invariant tests.
 2. Canonical market-data primitives and feature contracts.
 3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented.
-4. Approved calibration application, exact-subset probability ensembling, dimension classification, abstention, and publication hysteresis are implemented. Model adapters, training, calibration fitting/validation, and candidate approval remain pending.
+4. Approved calibration application, exact-subset probability ensembling, dimension classification, abstention, and publication hysteresis are implemented. Model inference adapters, training, calibration fitting/validation, and candidate approval remain pending until model objectives, labels, and chronological research data are available.
 5. Hierarchical cross-timeframe assessment and deterministic transition-event generation are implemented.
-6. Append-only Layer 1 assessment/event persistence and idempotency are implemented. Layer 4's no-overnight close decision policy, canonical bid/ask quote ingestion, and causal midpoint-bar/spread aggregation are implemented. OMS execution/reconciliation, completed-candle scheduling, replay orchestration, retention policy, and monitoring remain pending.
-7. Chronological validation and shadow-mode acceptance.
+6. Append-only Layer 1 assessment/event persistence, completed-candle scheduling, transactional outbox delivery, quote-backed feature batch generation, supervised worker execution, and outbox status monitoring are implemented. OMS execution/reconciliation, replay orchestration, retention policy, and comprehensive feature/model monitoring remain pending.
+7. Chronological feature-history validation is implemented with caller-supplied quality thresholds. Model shadow-mode acceptance, calibration validation, and candidate promotion remain pending.
 
 The existing shared hats_api.features pipeline remains the common
 model-agnostic feature foundation. Its current core-v1 feature set is a
