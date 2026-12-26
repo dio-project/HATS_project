@@ -3,7 +3,7 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from hats_api.layer1.contracts import FeatureEligibility, MissingReason
+from hats_api.layer1.contracts import MissingReason
 from hats_api.layer1.environmental_stability_features import (
     ENVIRONMENTAL_STABILITY_FEATURE_DEFINITIONS,
     EnvironmentalStabilityFeatureError,
@@ -17,7 +17,7 @@ FACTORS = ["1.001", "1.001", "1.001", "1.001", "1.05", "1.10", "1.15", "1.20"]
 
 
 def make_observations(factors=FACTORS):
-    prices = [Decimal("100")]
+    prices = [Decimal(100)]
     for factor in factors:
         prices.append(prices[-1] * Decimal(factor))
     return tuple(
