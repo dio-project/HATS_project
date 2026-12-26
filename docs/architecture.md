@@ -1,6 +1,6 @@
 # Architecture baseline
 
-Layer 1 predicts environment/regime. Layer 2 predicts market phase. Layer 3 produces a tactical entry proposal and never issues a broker command. Layer 4 is deterministic risk authorization with absolute veto authority.
+Layer 1 predicts environment/regime. Layer 2 classifies five mutually exclusive 1H tactical phases (trend continuation, trend pullback, range rotation, breakout, no-trade) using the aligned Layer 1 Micro direction. Layer 3 produces a tactical entry proposal and never issues a broker command. Layer 4 is deterministic risk authorization with absolute veto authority.
 
 ## Explicit scope exclusions
 
@@ -32,3 +32,6 @@ Planned boundaries: apps/web (control plane), apps/api (configuration/orchestrat
 The shared feature pipeline consumes source-specific, closed canonical candles and persists immutable, versioned snapshots. Layer 1, Layer 2, and Layer 3 receive separate projections over the same deterministic core calculations. Feature availability is not a strategy decision or risk authorization. A model adapter must validate feature-set version, warm-up, freshness, nullability, and training/serving compatibility before inference. Layer 4 remains isolated from feature calculations and retains absolute veto authority.
 
 Feature computation is currently an explicit development API operation, not an automatic ingestion side effect. Production should use a durable event/outbox or equivalent replayable work queue and an idempotent feature worker; ingestion must not depend on model/feature latency. Worker restart, duplicate delivery, poison messages, backpressure, and dead-letter recovery require explicit operational policies before live use.
+
+
+See [Layer 2 phase identification](layer2.md) for the taxonomy, forward-label methodology, cost treatment, dataset leakage controls, serving contract and persistence semantics.
