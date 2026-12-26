@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from hats_api.layer2.contracts import MarketPhase
 from hats_api.layer3.contracts import (
     Layer3Decision,
     Layer3DecisionPolicy,
