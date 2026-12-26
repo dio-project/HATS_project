@@ -590,6 +590,10 @@ class Layer4RiskAuthorization(BaseModel):
     blackout_config_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     policy_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     proposal_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    account_snapshot_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    market_snapshot_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    instrument_metadata_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    session_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     account_snapshot_at_utc: datetime
     market_snapshot_at_utc: datetime
 
