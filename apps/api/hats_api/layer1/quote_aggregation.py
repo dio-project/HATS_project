@@ -76,10 +76,13 @@ class Layer1QuoteInputs:
     spread_observations: tuple[SpreadObservation, ...]
 
     def __post_init__(self) -> None:
-        if not re.fullmatch(r"[A-Z0-9._-]{3,20}", self.symbol):
+        symbol = self.symbol.strip().upper() if isinstance(self.symbol, str) else ""
+        if not re.fullmatch(r"[A-Z0-9._-]{3,20}", symbol):
             raise QuoteAggregationError("symbol must be normalized")
-        if not self.source:
+        object.__setattr__(self, "symbol", symbol)
+        if not isinstance(self.source, str) or not self.source.strip():
             raise QuoteAggregationError("source must be non-empty")
+        object.__setattr__(self, "source", self.source.strip())
         evaluated = _utc(self.evaluated_at_utc, "evaluation time")
         for name in (
             "intervals",
@@ -93,9 +96,47 @@ class Layer1QuoteInputs:
             len(getattr(self, name)) != count
             for name in ("midpoint_bars", "price_observations", "spread_observations")
         ):
-            raise QuoteAggregationError("quote inputs must contain equally sized non-empty intervals")
-        if self.price_observations[-1].available_at_utc > evaluated:
-            raise QuoteAggregationError("quote inputs are not available at evaluation time")
+            raise QuoteAggregationError(
+                "quote inputs must contain equally sized non-empty intervals"
+            )
+        if any(not isinstance(item, BarInterval) for item in self.intervals):
+            raise QuoteAggregationError("intervals must contain BarInterval instances")
+        if any(not isinstance(item, MidpointOHLC) for item in self.midpoint_bars):
+            raise QuoteAggregationError("midpoint bars must contain MidpointOHLC instances")
+        if any(not isinstance(item, PriceObservation) for item in self.price_observations):
+            raise QuoteAggregationError(
+                "price observations must contain PriceObservation instances"
+            )
+        if any(not isinstance(item, SpreadObservation) for item in self.spread_observations):
+            raise QuoteAggregationError(
+                "spread observations must contain SpreadObservation instances"
+            )
+        for interval, bar, price, spread in zip(
+            self.intervals,
+            self.midpoint_bars,
+            self.price_observations,
+            self.spread_observations,
+            strict=True,
+        ):
+            if (
+                bar.open_time_utc != interval.open_time_utc
+                or bar.close_time_utc != interval.close_time_utc
+                or price.timestamp_utc != interval.close_time_utc
+                or spread.timestamp_utc != interval.close_time_utc
+                or price.close != bar.close
+            ):
+                raise QuoteAggregationError(
+                    "midpoint bars, price observations, and spreads must align to intervals"
+                )
+            if (
+                price.available_at_utc < interval.close_time_utc
+                or spread.available_at_utc < interval.close_time_utc
+                or price.available_at_utc > evaluated
+                or spread.available_at_utc > evaluated
+            ):
+                raise QuoteAggregationError(
+                    "quote inputs must be available between bar close and evaluation time"
+                )
         object.__setattr__(self, "evaluated_at_utc", evaluated)
 
     @property
