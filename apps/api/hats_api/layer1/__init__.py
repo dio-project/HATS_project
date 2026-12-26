@@ -5,13 +5,14 @@ from hats_api.layer1.calibration import (
     TemperatureCalibrationArtifact,
     apply_temperature_calibration,
 )
+"""Layer 1 environment assessment contracts and feature primitives."""
+
 from hats_api.layer1.classification import (
     ClassificationError,
     ClassificationPolicy,
     ClassificationThresholds,
     classify_dimension,
 )
-"""Layer 1 environment assessment contracts and feature primitives."""
 
 from hats_api.layer1.contracts import (
     AssessmentAvailability,
