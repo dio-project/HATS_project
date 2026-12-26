@@ -6,9 +6,9 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 from sqlalchemy.engine import make_url
 
+import hats_api.layer2.persistence  # noqa: F401
 from hats_api.layer1.persistence import Base
 from hats_api.market_data import MarketQuote
-import hats_api.layer2.persistence  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:
