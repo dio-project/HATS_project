@@ -83,6 +83,8 @@ class OrderLifecycle:
 
     client_order_id: str
     proposal_id: str
+    risk_authorization_id: str
+    risk_authorization_sha256: str
     requested_quantity: Decimal
     filled_quantity: Decimal
     average_fill_price: Decimal | None
@@ -91,8 +93,17 @@ class OrderLifecycle:
     updated_at_utc: datetime
 
     def __post_init__(self) -> None:
-        if not self.client_order_id.strip() or not self.proposal_id.strip():
-            raise Layer3LifecycleError("order and proposal identifiers must be non-empty")
+        if (
+            not self.client_order_id.strip()
+            or not self.proposal_id.strip()
+            or not self.risk_authorization_id.strip()
+        ):
+            raise Layer3LifecycleError("order, proposal and risk authorization identifiers must be non-empty")
+        if (
+            len(self.risk_authorization_sha256) != 64
+            or any(character not in "0123456789abcdef" for character in self.risk_authorization_sha256)
+        ):
+            raise Layer3LifecycleError("risk authorization digest must be lowercase SHA-256")
         if (
             not isinstance(self.requested_quantity, Decimal)
             or not self.requested_quantity.is_finite()
@@ -143,12 +154,16 @@ class OrderLifecycle:
         client_order_id: str,
         proposal: Layer3LimitOrderProposal,
         authorized_quantity: Decimal,
+        risk_authorization_id: str,
+        risk_authorization_sha256: str,
         submitted_at_utc: datetime,
     ) -> OrderLifecycle:
         """Create only after OMS receives Layer 4 authorization."""
         return cls(
             client_order_id=client_order_id,
             proposal_id=proposal.proposal_id,
+            risk_authorization_id=risk_authorization_id,
+            risk_authorization_sha256=risk_authorization_sha256,
             requested_quantity=authorized_quantity,
             filled_quantity=Decimal(0),
             average_fill_price=None,
