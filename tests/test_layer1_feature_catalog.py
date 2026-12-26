@@ -3,8 +3,8 @@ import pytest
 from hats_api.layer1.contracts import MarketDimension
 from hats_api.layer1.feature_catalog import (
     DEPENDENCY_GRAPH,
-    FEATURE_SPECS,
     FEATURE_SPEC_BY_ID,
+    FEATURE_SPECS,
     FeatureCatalogError,
     FeatureReadiness,
     features_for_dimension,
