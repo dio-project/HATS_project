@@ -108,7 +108,28 @@ The intended OMS sequence is:
 The OMS and broker adapter are not yet implemented. The stores do not submit
 orders, cancel orders or close positions.
 
-## No-overnight guard
+## Exit-order policy and no-overnight guard
+
+The exit-order policy is explicit:
+
+- Routine session-close and daily-loss exits use reduce-only marketable limit
+  orders with IOC time-in-force and a configured maximum price collar.
+  Partial fills are reconciled and the remaining position quantity is retried
+  against a fresh quote.
+- At the configured emergency deadline before session close, any remaining
+  position is closed with a reduce-only market IOC order. An emergency risk
+  trigger uses this path immediately.
+- Broker support for market IOC exits is mandatory for live activation. If
+  unsupported, the planner emits a manual-intervention requirement instead
+  of pretending the position was closed.
+- Protective stop and take-profit orders remain active until the position is
+  confirmed flat. The OMS must cancel them only after broker reconciliation.
+
+`Layer4ExitPolicy` requires
+`HATS_L4_EXIT_MAXIMUM_SLIPPAGE_PRICE`,
+`HATS_L4_EXIT_EMERGENCY_MARKET_EXIT_LEAD_SECONDS`, and
+`HATS_L4_EXIT_EMERGENCY_MARKET_EXIT_ENABLED=true`. These are explicit
+deployment settings; no slippage or emergency deadline is invented.
 
 The existing `evaluate_intraday_close` remains the authoritative session
 close guard. It uses broker-supplied UTC session windows, blocks entries at
@@ -127,6 +148,7 @@ requires the OMS close dispatcher, broker confirmations and reconciliation.
 ## Operational status
 
 The risk policy, deterministic authorization engine, one-time receipt store,
-account/session validation and position-close decision logic are implemented.
+versioned manual blackout configuration, account/session validation,
+reduce-only IOC exit planner and position-close decision logic are implemented.
 No production policy values are configured, no broker adapter is active, and
 live trading is not enabled.
