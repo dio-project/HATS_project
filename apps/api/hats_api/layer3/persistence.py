@@ -54,6 +54,11 @@ class Layer3DecisionRecord(Base):
         nullable=False,
     )
     proposal_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    feature_vector_id: Mapped[str | None] = mapped_column(
+        String(64),
+        ForeignKey("layer3_feature_vectors.vector_id"),
+        nullable=True,
+    )
     symbol: Mapped[str] = mapped_column(String(20), nullable=False)
     reference_time_utc: Mapped[str] = mapped_column(String(40), nullable=False)
     available_at_utc: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -156,6 +161,7 @@ class Layer3DecisionStore:
                     source_assessment_id=decision.source_assessment_id,
                     layer2_decision_id=decision.layer2_decision_id,
                     proposal_id=proposal_id,
+                    feature_vector_id=decision.feature_vector_id,
                     symbol=decision.symbol,
                     reference_time_utc=decision.reference_time_utc.isoformat(),
                     available_at_utc=decision.available_at_utc.isoformat(),
