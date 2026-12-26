@@ -517,14 +517,21 @@ and operational monitoring. No broker orders or Layer 4 risk decisions are
 performed by this component.
 
 
-Market-data ingestion supports an optional completed-candle callback. It
-invokes the callback only after the candle transaction commits, and invokes it
-for both newly accepted and identical duplicate closed candles. This allows
-a failed callback to be retried by replaying the same canonical candle; the
-scheduler deduplicates that delivery. Conflicting candles and open candles do
-not trigger Layer 1. Configure the callback with the feature processor's
-market-candle adapter. The callback is optional, so ingestion remains usable
-without enabling Layer 1 processing.
+Market-data ingestion writes an outbox event for every accepted or identical
+duplicate closed candle in the same transaction as candle persistence.
+Conflicting candles and open candles do not create Layer 1 work. The outbox
+uses a deterministic candle-identity key, atomic conditional claims, expiring
+leases, attempt counts, and retained failure diagnostics. A worker can call
+`MarketDataService.dispatch_completed_candles(handler, limit=...)` to drain
+pending events; expired claims are recoverable after a worker crash. Delivery
+is at-least-once, so the handler must be idempotent. The optional
+`completed_candle_handler` performs immediate post-commit dispatch through
+the same outbox path. If the handler fails, the event remains pending and a
+duplicate candle delivery or a later worker poll can retry it. This closes the
+process-crash gap between candle commit and callback invocation; deployment
+still needs a supervised worker that polls the outbox when immediate dispatch
+is not configured. The completed-candle scheduler remains the idempotent
+processing layer downstream of this outbox.
 
 
 ## Quote-backed feature-batch factory
