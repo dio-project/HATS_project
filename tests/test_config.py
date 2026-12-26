@@ -177,3 +177,15 @@ def test_durable_audit_is_not_deleted_when_configuration_history_is_cleared():
     assert len(after) == before + 1
     assert after[-1]["event"] == "config_history_cleared"
     assert client.get("/api/config").json()["active"]["version"] == 2
+
+
+
+def test_execution_timeframe_is_explicitly_one_hour():
+    active = client.get("/api/config").json()["active"]
+    assert active["execution_timeframe"] == "1h"
+    active["execution_timeframe"] = "4h"
+    response = client.post(
+        "/api/config/drafts",
+        json={"expected_version": active["version"], "proposed_config": active},
+    )
+    assert response.status_code == 422
