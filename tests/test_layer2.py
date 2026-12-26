@@ -33,6 +33,11 @@ from hats_api.layer2.dataset import (
     split_layer2_dataset,
 )
 from hats_api.layer2.decision import decide_market_phase
+from hats_api.layer2.evaluation import (
+    Layer2EvaluationError,
+    Layer2EvaluationSample,
+    evaluate_layer2_predictions,
+)
 from hats_api.layer2.features import (
     Layer2FeatureProjectionError,
     build_layer2_feature_vector,
@@ -494,3 +499,95 @@ def test_forward_labeler_rejects_non_decimal_thresholds():
     values["impulse_min_move_atr"] = 1.5
     with pytest.raises(ValueError, match="must be Decimal"):
         Layer2ForwardLabelPolicy(**values)
+
+
+
+def make_evaluation_sample(index, actual_phase, predicted_phase=None):
+    features = build_layer2_feature_vector(make_assessment(index))
+    predicted_phase = predicted_phase or actual_phase
+    probabilities = {
+        phase: (
+            Decimal("0.85") if phase is predicted_phase else Decimal("0.03")
+        )
+        for phase in MarketPhase
+    }
+    prediction = make_prediction(features, probabilities=probabilities)
+    reference = features.reference_time_utc
+    label = Layer2PhaseLabel(
+        label_id=f"evaluation-label-{index}",
+        symbol=features.symbol,
+        source_assessment_id=features.source_assessment_id,
+        reference_time_utc=reference,
+        target_end_time_utc=reference + timedelta(hours=8),
+        phase=actual_phase,
+        method="forward-outcome",
+        version="v1",
+    )
+    return Layer2EvaluationSample(prediction=prediction, label=label)
+
+
+def test_layer2_evaluation_reports_classification_and_calibration_metrics():
+    samples = (
+        make_evaluation_sample(0, MarketPhase.TREND_PULLBACK),
+        make_evaluation_sample(1, MarketPhase.RANGE_ROTATION),
+    )
+    report = evaluate_layer2_predictions(samples, calibration_bins=10)
+
+    assert report.sample_count == 2
+    assert report.accuracy == Decimal(1)
+    assert report.balanced_accuracy == Decimal(1)
+    assert report.macro_f1 == Decimal(1)
+    assert report.multiclass_brier_score > 0
+    assert report.log_loss > 0
+    assert report.expected_calibration_error == Decimal("0.15")
+    assert report.per_phase[MarketPhase.TREND_PULLBACK].support == 1
+    assert report.confusion_matrix[MarketPhase.RANGE_ROTATION][
+        MarketPhase.RANGE_ROTATION
+    ] == 1
+
+
+def test_layer2_evaluation_exposes_missed_phase_classes():
+    samples = (
+        make_evaluation_sample(
+            0,
+            MarketPhase.TREND_PULLBACK,
+            predicted_phase=MarketPhase.TREND_IMPULSE,
+        ),
+        make_evaluation_sample(
+            1,
+            MarketPhase.RANGE_ROTATION,
+            predicted_phase=MarketPhase.TREND_IMPULSE,
+        ),
+    )
+    report = evaluate_layer2_predictions(samples, calibration_bins=5)
+
+    assert report.accuracy == Decimal(0)
+    assert report.per_phase[MarketPhase.TREND_PULLBACK].recall == Decimal(0)
+    assert report.per_phase[MarketPhase.RANGE_ROTATION].recall == Decimal(0)
+    assert report.per_phase[MarketPhase.TREND_IMPULSE].predicted_count == 2
+
+
+def test_layer2_evaluation_rejects_non_chronological_samples():
+    samples = (
+        make_evaluation_sample(1, MarketPhase.TREND_PULLBACK),
+        make_evaluation_sample(0, MarketPhase.TREND_PULLBACK),
+    )
+    with pytest.raises(Layer2EvaluationError, match="strictly chronological"):
+        evaluate_layer2_predictions(samples, calibration_bins=10)
+
+
+def test_layer2_evaluation_rejects_mixed_model_artifacts():
+    first = make_evaluation_sample(0, MarketPhase.TREND_PULLBACK)
+    second = make_evaluation_sample(1, MarketPhase.TREND_PULLBACK)
+    changed_prediction = second.prediction.model_copy(
+        update={"artifact_sha256": "b" * 64}
+    )
+    samples = (
+        first,
+        Layer2EvaluationSample(
+            prediction=changed_prediction,
+            label=second.label,
+        ),
+    )
+    with pytest.raises(Layer2EvaluationError, match="one symbol, model artifact"):
+        evaluate_layer2_predictions(samples, calibration_bins=10)
