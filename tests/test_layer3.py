@@ -41,6 +41,7 @@ from hats_api.layer3.contracts import (
     Layer3Side,
 )
 from hats_api.layer3.decision import build_layer3_decision
+from hats_api.layer3.feature_persistence import Layer3FeatureVectorStore
 from hats_api.layer3.features import Layer3FeatureError, build_layer3_feature_vector
 from hats_api.layer3.inference import infer_layer3_proposal
 from hats_api.layer3.lifecycle import (
@@ -69,6 +70,7 @@ from hats_api.layer3.manifest import (
     Layer3ModelCompatibilityError,
     Layer3ModelManifest,
 )
+from hats_api.layer3.orchestration import Layer3InferenceService
 from hats_api.layer3.persistence import (
     Layer3DecisionRecord,
     Layer3DecisionStore,
@@ -771,6 +773,11 @@ def test_layer3_decision_store_persists_proposals_with_layer1_layer2_lineage():
     try:
         Layer1AssessmentStore(config).persist_assessment(context.assessment)
         Layer2PhaseStore(config).persist(context.phase_decision)
+        feature_store = Layer3FeatureVectorStore(config)
+        assert feature_store.persist(features) == "stored"
+        assert feature_store.persist(features) == "existing"
+        assert feature_store.get(features.vector_id) == features
+        assert feature_store.get_history(symbol="eurusd") == [features]
         store = Layer3DecisionStore(config)
 
         assert store.persist(decision) == "stored"
@@ -831,6 +838,7 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
     try:
         Layer1AssessmentStore(config).persist_assessment(context.assessment)
         Layer2PhaseStore(config).persist(context.phase_decision)
+        Layer3FeatureVectorStore(config).persist(features)
         Layer3DecisionStore(config).persist(decision)
         store = Layer3OrderExecutionStore(config)
         order = create_authorized_execution(
@@ -957,3 +965,32 @@ def test_layer3_cancels_trend_pullback_when_intermediate_direction_reverses():
 
     assert cancellation.status is Layer3CancellationStatus.CANCEL_REMAINDER
     assert Layer3CancelReason.TREND_DIRECTION_CHANGED in cancellation.reasons
+
+
+
+def test_layer3_inference_service_persists_features_and_decision_atomically_in_order():
+    context = make_context()
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        Layer1AssessmentStore(config).persist_assessment(context.assessment)
+        Layer2PhaseStore(config).persist(context.phase_decision)
+        service = Layer3InferenceService(
+            predictor=FakeLayer3Predictor(make_model_manifest()),
+            policy=make_policy(),
+            feature_store=Layer3FeatureVectorStore(config),
+            decision_store=Layer3DecisionStore(config),
+        )
+
+        first = service.process(context)
+        second = service.process(context)
+
+        assert first.decision.status is Layer3DecisionStatus.PROPOSED
+        assert first.feature_persistence_status == "stored"
+        assert first.decision_persistence_status == "stored"
+        assert second.feature_persistence_status == "existing"
+        assert second.decision_persistence_status == "existing"
+        assert first.features == second.features
+        assert first.decision == second.decision
+    finally:
+        config.engine.dispose()
