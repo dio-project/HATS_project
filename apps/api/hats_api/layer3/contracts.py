@@ -537,6 +537,41 @@ class Layer3OrderProposal(ImmutableLayer3Model):
             raise ValueError("proposal signal strength must be within (0, 1]")
         if self.limit_price % self.tick_size != 0:
             raise ValueError("limit price must align to instrument tick size")
+        identity = {
+            "symbol": self.symbol,
+            "source_assessment_id": self.source_assessment_id,
+            "layer1_feature_set_version": self.layer1_feature_set_version,
+            "layer1_model_bundle_version": self.layer1_model_bundle_version,
+            "intermediate_direction": self.intermediate_direction.value,
+            "layer2_decision_id": self.layer2_decision_id,
+            "layer2_model_id": self.layer2_model_id,
+            "layer2_model_version": self.layer2_model_version,
+            "layer2_artifact_sha256": self.layer2_artifact_sha256,
+            "feature_vector_id": self.feature_vector_id,
+            "model_id": self.model_id,
+            "model_version": self.model_version,
+            "artifact_sha256": self.artifact_sha256,
+            "side": self.side.value,
+            "phase": self.phase.value,
+            "limit_price": format(self.limit_price, "f"),
+            "tick_size": format(self.tick_size, "f"),
+            "limit_offset_ticks": self.limit_offset_ticks,
+            "quote_source": self.quote_source,
+            "quote_time_utc": self.quote_time_utc.isoformat(),
+            "session_close_utc": self.session_close_utc.isoformat(),
+            "calibration_version": self.calibration_version,
+            "cost_model_version": self.cost_model_version,
+            "expected_net_edge_atr": format(self.expected_net_edge_atr, "f"),
+            "estimated_fill_probability": format(self.estimated_fill_probability, "f"),
+            "signal_strength": format(self.signal_strength, "f"),
+            "created_at_utc": self.created_at_utc.isoformat(),
+            "expires_at_utc": self.expires_at_utc.isoformat(),
+        }
+        expected_id = hashlib.sha256(
+            json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        if expected_id != self.proposal_id:
+            raise ValueError("proposal ID does not match immutable proposal payload")
         return self
 
 
@@ -588,6 +623,24 @@ class Layer3Decision(ImmutableLayer3Model):
             raise ValueError("abstained decision must include a reason")
         if self.status is Layer3DecisionStatus.PROPOSED and self.reasons:
             raise ValueError("proposed decision must not include abstention reasons")
+        identity = {
+            "source_assessment_id": self.source_assessment_id,
+            "layer2_decision_id": self.layer2_decision_id,
+            "feature_vector_id": self.feature_vector_id,
+            "model_id": self.model_id,
+            "model_version": self.model_version,
+            "artifact_sha256": self.artifact_sha256,
+            "calibration_version": self.calibration_version,
+            "cost_model_version": self.cost_model_version,
+            "available_at_utc": self.available_at_utc.isoformat(),
+            "proposal_id": self.proposal.proposal_id if self.proposal is not None else None,
+            "reasons": self.reasons,
+        }
+        expected_id = hashlib.sha256(
+            json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        if expected_id != self.decision_id:
+            raise ValueError("decision ID does not match immutable decision payload")
         return self
 
 
