@@ -52,11 +52,12 @@ from hats_api.layer1.trend_features import (
 )
 
 __all__ = [
+    "DIRECTION_FEATURE_DEFINITIONS",
+    "TREND_BASE_FEATURE_DEFINITIONS",
     "AssessmentAvailability",
     "ConfirmedSwing",
     "CrossTimeframeAssessment",
     "CrossTimeframeRelationship",
-    "DIRECTION_FEATURE_DEFINITIONS",
     "DimensionAssessment",
     "DirectionFeatureDefinition",
     "DirectionFeatureError",
@@ -74,7 +75,6 @@ __all__ = [
     "RollingPrimitiveError",
     "SwingDetectionError",
     "SwingType",
-    "TREND_BASE_FEATURE_DEFINITIONS",
     "TrendFeatureDefinition",
     "TrendFeatureError",
     "build_midpoint_ohlc",
