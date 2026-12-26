@@ -54,7 +54,8 @@ duplicated as a second Layer 4 numeric setting.
 Authorization requires:
 
 - A current, reconciled broker account snapshot with the active session ID and
-  schedule version.
+  schedule version, including aggregate worst-case risk from all open positions
+  and pending entry orders.
 - Current bid/ask quote data for the proposal's exact symbol and source.
 - Broker/instrument metadata for tick size, quantity step, account-currency
   price value, notional value, margin requirement and round-trip costs.
@@ -74,7 +75,9 @@ guess pip values or currency conversion rates.
 ## Position sizing and protective levels
 
 The risk budget is the lesser of the configured per-trade equity budget and
-the remaining daily drawdown allowance. Per-unit risk includes Layer 4's
+the remaining daily drawdown allowance after subtracting both realized/current
+equity drawdown and aggregate worst-case risk on existing positions and pending
+entry orders. Per-unit risk includes Layer 4's
 stop distance and round-trip execution costs. Quantity is rounded down to the
 instrument step and capped independently by risk budget, notional limit,
 remaining leverage, available margin and maximum instrument quantity. If the
