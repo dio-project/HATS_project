@@ -56,6 +56,7 @@ def test_calculates_leg_trend_range_and_breakout_features_causally():
     result = feature_map(calculate())
 
     assert len(result) == 11
+    assert tuple(result) == tuple(item.feature_id for item in MARKET_STRUCTURE_FEATURE_DEFINITIONS)
     assert result["L1.STRUCT.LEG.MAGNITUDE"].value is not None
     assert result["L1.STRUCT.LEG.DURATION"].value == Decimal(3600)
     efficiency = result["L1.STRUCT.LEG.EFFICIENCY"].value
@@ -127,3 +128,13 @@ def test_no_swings_returns_explicit_missing_features():
     result = calculate_market_structure_features((), source)
     assert len(result) == 11
     assert all(item.value is None for item in result)
+
+
+
+def test_breakout_history_requires_the_complete_observation_window():
+    result = feature_map(calculate(breakout_lookback_bars=20))
+    assert result["L1.STRUCT.RANGE.BOUNDARY_INTERACTION"].value is None
+    assert result["L1.STRUCT.RANGE.BOUNDARY_INTERACTION"].missing_reason is MissingReason.INSUFFICIENT_HISTORY
+    assert result["L1.STRUCT.BREAKOUT.MAGNITUDE"].value is not None
+    assert result["L1.STRUCT.BREAKOUT.PERSISTENCE"].value is None
+    assert result["L1.STRUCT.BREAKOUT.PERSISTENCE"].missing_reason is MissingReason.INSUFFICIENT_HISTORY
