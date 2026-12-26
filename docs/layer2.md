@@ -41,8 +41,8 @@ Direction is not duplicated into phase labels. All directional phases,
 including range rotation, must align with the eligible Layer 1 Micro direction.
 The labeler infers the expected side from the breakout boundary or range edge
 and emits `no_trade` when that side conflicts with Layer 1 or the required
-environmental filters are not satisfied. The model never
-has a separate unconstrained direction head.
+environmental filters are not satisfied. The model never has a separate
+unconstrained direction head.
 
 ## Features and serving
 
@@ -65,7 +65,7 @@ context fails closed.
 Publication requires out-of-sample-selected minimum confidence, minimum
 top-two margin, and maximum normalized entropy. These thresholds have no
 unvalidated defaults. `NO_TRADE` is published whenever it is the most likely
-class; uncertain predictions abstain. The initial estimator decision is one CatBoost multiclass model: it is a
+class; uncertain predictions abstain. The initial estimator decision is one CatBoost multiclass model. It is a
 strong fit for the small, nonlinear tabular feature set and avoids the added
 complexity and correlated errors of an ensemble. No neural network or second
 estimator is added unless walk-forward evidence shows a material net-utility
@@ -91,9 +91,9 @@ is reached within the horizon, the label is `no_trade`.
 The entire label horizon must contain four contiguous 1H bars inside the same
 broker session as the reference candle. Label provenance includes symbol,
 source and broker session; dataset assembly rejects cross-symbol or cross-feed
-joins. Incomplete, missing-bar, misaligned,
-or cross-session horizons are excluded rather than converted into `no_trade`. This prevents overnight/weekend gaps from
-contaminating intraday targets. The broker session identifier must come from
+joins. Incomplete, missing-bar, misaligned, or cross-session horizons are
+excluded rather than converted into `no_trade`. This prevents overnight and
+weekend gaps from contaminating intraday targets. The broker session identifier must come from
 the canonical broker/instrument schedule, not from a guessed UTC date.
 
 These initial label parameters are research starting points, not claims of
@@ -125,8 +125,8 @@ fitted by minimizing calibration negative log-likelihood. The saved model and
 metadata are immutable and marked `candidate`; the serving adapter refuses
 to load candidate artifacts and accepts only checksum-verified artifacts
 explicitly marked `approved`. Hyperparameter selection, calibration, and decision-threshold selection must
-use walk-forward folds; the final test partition remains untouched until model
-selection is complete. Test accuracy, macro-F1 and log loss are diagnostics,
+use walk-forward folds; the final test partition remains untouched until
+model selection is complete. Test accuracy, macro-F1 and log loss are diagnostics,
 not the optimization objective. Live phase thresholds still require a
 separate Layer 3 execution replay with actual limit-order fill assumptions,
 spread, commission, slippage and drawdown constraints.
@@ -151,6 +151,6 @@ order.
 No trained artifact is bundled or promoted by this implementation. Until a
 trained, calibrated, independently validated artifact and cost-aware
 decision policy are approved, Layer 2 must not publish operational phases. The interfaces, labels, dataset
-builder, inference boundary and persistence are implemented; estimator
-training, model registry/approval, shadow deployment and live monitoring remain
-model-lifecycle tasks.
+builder, CatBoost trainer, inference boundary and persistence are implemented.
+A production training run, model registry/approval, shadow deployment and live
+monitoring remain model-lifecycle tasks.
