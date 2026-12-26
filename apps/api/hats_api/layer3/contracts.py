@@ -1,0 +1,527 @@
+"""Layer 3 tactical entry contracts; no risk authorization or broker commands."""
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from enum import StrEnum
+from types import MappingProxyType
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from hats_api.layer1.contracts import ModelFamily
+from hats_api.layer2.contracts import MarketPhase
+
+
+class Layer3Side(StrEnum):
+    BUY = "buy"
+    SELL = "sell"
+    ABSTAIN = "abstain"
+
+
+class Layer3DecisionStatus(StrEnum):
+    PROPOSED = "proposed"
+    ABSTAINED = "abstained"
+
+
+class Layer3CancellationStatus(StrEnum):
+    KEEP_WORKING = "keep_working"
+    CANCEL_REMAINDER = "cancel_remainder"
+
+
+class Layer3CancelReason(StrEnum):
+    EXPIRED = "expired"
+    SESSION_CLOSED = "session_closed"
+    PHASE_CHANGED = "phase_changed"
+    SIGNAL_DECAYED = "signal_decayed"
+    QUOTE_STALE = "quote_stale"
+    SPREAD_WIDENED = "spread_widened"
+    PRICE_MOVED = "price_moved"
+    QUOTE_SOURCE_CHANGED = "quote_source_changed"
+    QUOTE_ORDER_VIOLATION = "quote_order_violation"
+
+
+class Layer3ModelState(StrEnum):
+    CANDIDATE = "candidate"
+    SHADOW = "shadow"
+    APPROVED = "approved"
+    RETIRED = "retired"
+
+
+class Layer3ModelError(ValueError):
+    """Layer 3 model or artifact contract is invalid."""
+
+
+def _utc(value: datetime, field: str) -> datetime:
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError(f"{field} must be timezone-aware")
+    return value.astimezone(UTC)
+
+
+def _decimal(value: Decimal, field: str) -> Decimal:
+    if isinstance(value, str):
+        try:
+            value = Decimal(value)
+        except InvalidOperation as exc:
+            raise ValueError(f"{field} must be Decimal") from exc
+    if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
+        raise ValueError(f"{field} must be Decimal")  # noqa: TRY004
+    if not value.is_finite():
+        raise ValueError(f"{field} must be finite")
+    return value
+
+
+class ImmutableLayer3Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Layer3InstrumentSpec(ImmutableLayer3Model):
+    symbol: str = Field(min_length=3, max_length=20)
+    tick_size: Decimal = Field(gt=0)
+
+    @field_validator("tick_size", mode="before")
+    @classmethod
+    def validate_tick_size(cls, value: Decimal) -> Decimal:
+        return _decimal(value, "tick_size")
+
+    @field_validator("symbol")
+    @classmethod
+    def normalize_symbol(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if not normalized:
+            raise ValueError("symbol must not be empty")
+        return normalized
+
+
+class Layer3QuoteSnapshot(ImmutableLayer3Model):
+    symbol: str = Field(min_length=3, max_length=20)
+    source: str = Field(min_length=1, max_length=100)
+    timestamp_utc: datetime
+    bid: Decimal = Field(gt=0)
+    ask: Decimal = Field(gt=0)
+
+    @field_validator("symbol")
+    @classmethod
+    def normalize_symbol(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if not normalized:
+            raise ValueError("symbol must not be empty")
+        return normalized
+
+    @field_validator("source")
+    @classmethod
+    def normalize_source(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("source must not be empty")
+        return normalized
+
+    @field_validator("timestamp_utc")
+    @classmethod
+    def normalize_timestamp(cls, value: datetime) -> datetime:
+        return _utc(value, "quote timestamp")
+
+    @field_validator("bid", "ask", mode="before")
+    @classmethod
+    def validate_price(cls, value: Decimal) -> Decimal:
+        return _decimal(value, "quote price")
+
+    @model_validator(mode="after")
+    def validate_quote(self) -> Layer3QuoteSnapshot:
+        if self.ask < self.bid:
+            raise ValueError("ask must be greater than or equal to bid")
+        return self
+
+    @property
+    def midpoint(self) -> Decimal:
+        return (self.bid + self.ask) / Decimal(2)
+
+    @property
+    def spread(self) -> Decimal:
+        return self.ask - self.bid
+
+
+class Layer3EntryContext(ImmutableLayer3Model):
+    """All causal context needed for one 1H tactical proposal."""
+
+    assessment: object
+    phase_decision: object
+    quote: Layer3QuoteSnapshot
+    candle: object
+    instrument: Layer3InstrumentSpec
+    atr_at_reference: Decimal = Field(gt=0)
+    now_utc: datetime
+    session_close_utc: datetime
+
+    @field_validator("atr_at_reference", mode="before")
+    @classmethod
+    def validate_atr(cls, value: Decimal) -> Decimal:
+        return _decimal(value, "atr_at_reference")
+
+    @field_validator("now_utc", "session_close_utc")
+    @classmethod
+    def normalize_times(cls, value: datetime) -> datetime:
+        return _utc(value, "context timestamp")
+
+    @model_validator(mode="after")
+    def validate_context(self) -> Layer3EntryContext:
+        from hats_api.layer1.contracts import Layer1Assessment
+        from hats_api.layer1.market_primitives import MidpointOHLC
+        from hats_api.layer2.contracts import (
+            Layer2PhaseDecision,
+            PhaseDecisionStatus,
+        )
+
+        if not isinstance(self.assessment, Layer1Assessment):
+            raise TypeError("assessment must be a Layer1Assessment")
+        if not isinstance(self.phase_decision, Layer2PhaseDecision):
+            raise TypeError("phase_decision must be a Layer2PhaseDecision")
+        if not isinstance(self.candle, MidpointOHLC):
+            raise TypeError("candle must be a MidpointOHLC")
+        if self.phase_decision.status is not PhaseDecisionStatus.PUBLISHED:
+            raise ValueError("Layer 3 requires a published Layer 2 phase")
+        if self.phase_decision.published_phase is None:
+            raise ValueError("Layer 3 requires a resolved Layer 2 phase")
+        if (
+            self.assessment.symbol != self.phase_decision.symbol
+            or self.assessment.assessment_id != self.phase_decision.source_assessment_id
+            or self.assessment.reference_time_utc != self.phase_decision.reference_time_utc
+        ):
+            raise ValueError("Layer 1 and Layer 2 provenance must match")
+        if self.instrument.symbol != self.assessment.symbol:
+            raise ValueError("instrument specification symbol does not match context")
+        if self.quote.symbol != self.assessment.symbol:
+            raise ValueError("quote symbol does not match context")
+        if self.candle.close_time_utc != self.assessment.reference_time_utc:
+            raise ValueError("1H execution candle must close at the Layer 1 reference time")
+        if self.candle.close_time_utc - self.candle.open_time_utc != __import__(
+            "datetime"
+        ).timedelta(hours=1):
+            raise ValueError("Layer 3 execution candle must be exactly 1H")
+        if self.quote.timestamp_utc < self.phase_decision.available_at_utc:
+            raise ValueError("quote must be at or after Layer 2 decision availability")
+        if self.quote.timestamp_utc > self.now_utc:
+            raise ValueError("quote timestamp cannot be in the future")
+        if self.now_utc >= self.session_close_utc:
+            raise ValueError("new entry context cannot start at or after session close")
+        if self.phase_decision.available_at_utc > self.now_utc:
+            raise ValueError("Layer 2 decision cannot be available in the future")
+        for price in (self.quote.bid, self.quote.ask):
+            if price % self.instrument.tick_size != 0:
+                raise ValueError("quote prices must align to the instrument tick size")
+        return self
+
+
+class Layer3FeatureVector(ImmutableLayer3Model):
+    vector_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    schema_version: str = "layer3-entry-v1"
+    symbol: str
+    source_assessment_id: str
+    layer2_decision_id: str
+    reference_time_utc: datetime
+    available_at_utc: datetime
+    quote_source: str
+    quote_time_utc: datetime
+    session_close_utc: datetime
+    values: Mapping[str, Decimal]
+
+    @field_validator(
+        "reference_time_utc",
+        "available_at_utc",
+        "quote_time_utc",
+        "session_close_utc",
+    )
+    @classmethod
+    def normalize_timestamps(cls, value: datetime) -> datetime:
+        return _utc(value, "feature timestamp")
+
+    @field_validator("values", mode="before")
+    @classmethod
+    def validate_values(cls, values: Mapping[str, Decimal]) -> Mapping[str, Decimal]:
+        if not isinstance(values, Mapping):
+            raise ValueError("feature values must be a mapping")  # noqa: TRY004
+        copied = {}
+        for key, raw_value in values.items():
+            if not isinstance(key, str) or not key:
+                raise ValueError("feature identifiers must be non-empty strings")
+            value = _decimal(raw_value, key)
+            copied[key] = value
+        return MappingProxyType(copied)
+
+    @model_validator(mode="after")
+    def validate_identity(self) -> Layer3FeatureVector:
+        if len(self.values) != 84:
+            raise ValueError("Layer 3 v1 requires exactly 84 input features")
+        if self.available_at_utc < self.reference_time_utc:
+            raise ValueError("feature vector cannot be available before reference time")
+        canonical = json.dumps(
+            {
+                "schema_version": self.schema_version,
+                "symbol": self.symbol,
+                "source_assessment_id": self.source_assessment_id,
+                "layer2_decision_id": self.layer2_decision_id,
+                "reference_time_utc": self.reference_time_utc.isoformat(),
+                "available_at_utc": self.available_at_utc.isoformat(),
+                "quote_source": self.quote_source,
+                "quote_time_utc": self.quote_time_utc.isoformat(),
+                "session_close_utc": self.session_close_utc.isoformat(),
+                "values": {key: format(value, "f") for key, value in sorted(self.values.items())},
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        expected_id = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        if expected_id != self.vector_id:
+            raise ValueError("Layer 3 feature vector ID does not match its payload")
+        return self
+
+
+class Layer3Prediction(ImmutableLayer3Model):
+    symbol: str
+    source_assessment_id: str
+    layer2_decision_id: str
+    feature_vector_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reference_time_utc: datetime
+    available_at_utc: datetime
+    model_family: ModelFamily
+    model_id: str
+    model_version: str
+    artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    calibration_version: str
+    cost_model_version: str
+    side_probabilities: Mapping[Layer3Side, Decimal]
+    limit_offset_ticks: int
+    expected_net_edge_atr: Decimal
+    estimated_fill_probability: Decimal = Field(ge=0, le=1)
+    signal_strength: Decimal = Field(ge=0, le=1)
+    model_disagreement: Decimal = Field(ge=0, le=1)
+    model_healthy: bool = True
+    distribution_shift_detected: bool = False
+
+    @field_validator("reference_time_utc", "available_at_utc")
+    @classmethod
+    def normalize_timestamps(cls, value: datetime) -> datetime:
+        return _utc(value, "prediction timestamp")
+
+    @field_validator(
+        "expected_net_edge_atr",
+        "estimated_fill_probability",
+        "signal_strength",
+        "model_disagreement",
+        mode="before",
+    )
+    @classmethod
+    def validate_decimal_metrics(cls, value: Decimal) -> Decimal:
+        return _decimal(value, "prediction metric")
+
+    @field_validator("limit_offset_ticks", mode="before")
+    @classmethod
+    def validate_offset(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError("limit_offset_ticks must be a non-negative integer")
+        return value
+
+    @field_validator("side_probabilities", mode="before")
+    @classmethod
+    def validate_side_probabilities(
+        cls,
+        values: Mapping[Layer3Side, Decimal],
+    ) -> Mapping[Layer3Side, Decimal]:
+        if not isinstance(values, Mapping):
+            raise ValueError("side probabilities must be a mapping")  # noqa: TRY004
+        copied: dict[Layer3Side, Decimal] = {}
+        for raw_side, raw_probability in values.items():
+            side = raw_side if isinstance(raw_side, Layer3Side) else Layer3Side(raw_side)
+            probability = _decimal(raw_probability, "side probability")
+            if not Decimal(0) <= probability <= Decimal(1):
+                raise ValueError("side probabilities must be within [0, 1]")
+            copied[side] = probability
+        if set(copied) != set(Layer3Side):
+            raise ValueError("side probabilities must include BUY, SELL, and ABSTAIN")
+        if abs(sum(copied.values(), Decimal(0)) - Decimal(1)) > Decimal("0.000001"):
+            raise ValueError("side probabilities must sum to one")
+        return MappingProxyType(copied)
+
+    @field_validator("model_healthy", "distribution_shift_detected", mode="before")
+    @classmethod
+    def validate_model_flags(cls, value: bool) -> bool:
+        if not isinstance(value, bool):
+            raise ValueError("model flags must be boolean")  # noqa: TRY004
+        return value
+
+    @model_validator(mode="after")
+    def validate_prediction(self) -> Layer3Prediction:
+        if self.available_at_utc < self.reference_time_utc:
+            raise ValueError("prediction cannot be available before its reference time")
+        if not self.calibration_version or not self.cost_model_version:
+            raise ValueError("calibration and transaction-cost model versions are required")
+        return self
+
+
+class Layer3DecisionPolicy(ImmutableLayer3Model):
+    minimum_side_probability: Decimal = Field(gt=Decimal("0.5"), le=1)
+    minimum_side_margin: Decimal = Field(gt=0, le=1)
+    minimum_expected_net_edge_atr: Decimal = Field(gt=0)
+    minimum_fill_probability: Decimal = Field(ge=0, le=1)
+    minimum_signal_strength: Decimal = Field(ge=0, le=1)
+    maximum_model_disagreement: Decimal = Field(ge=0, le=1)
+    maximum_spread_ticks: Decimal = Field(gt=0)
+    maximum_quote_age_seconds: int
+    maximum_limit_offset_ticks: int
+    maximum_order_lifetime_seconds: int
+
+    @field_validator(
+        "minimum_side_probability",
+        "minimum_side_margin",
+        "minimum_expected_net_edge_atr",
+        "minimum_fill_probability",
+        "minimum_signal_strength",
+        "maximum_model_disagreement",
+        "maximum_spread_ticks",
+        mode="before",
+    )
+    @classmethod
+    def validate_decimal_policy(cls, value: Decimal) -> Decimal:
+        return _decimal(value, "Layer 3 policy threshold")
+
+    @field_validator(
+        "maximum_quote_age_seconds",
+        "maximum_limit_offset_ticks",
+        "maximum_order_lifetime_seconds",
+        mode="before",
+    )
+    @classmethod
+    def validate_integer_policy(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError("Layer 3 integer policy values must be non-negative integers")
+        return value
+
+    @model_validator(mode="after")
+    def validate_policy(self) -> Layer3DecisionPolicy:
+        if self.maximum_quote_age_seconds < 1:
+            raise ValueError("maximum_quote_age_seconds must be positive")
+        if self.maximum_order_lifetime_seconds < 1:
+            raise ValueError("maximum_order_lifetime_seconds must be positive")
+        if self.maximum_order_lifetime_seconds > 3600:
+            raise ValueError("1H limit proposals cannot live longer than one execution candle")
+        return self
+
+
+class Layer3OrderProposal(ImmutableLayer3Model):
+    proposal_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    symbol: str
+    side: Layer3Side
+    phase: MarketPhase
+    limit_price: Decimal = Field(gt=0)
+    tick_size: Decimal = Field(gt=0)
+    limit_offset_ticks: int
+    created_at_utc: datetime
+    expires_at_utc: datetime
+    session_close_utc: datetime
+    reference_time_utc: datetime
+    quote_time_utc: datetime
+    quote_source: str
+    source_assessment_id: str
+    layer2_decision_id: str
+    feature_vector_id: str
+    model_id: str
+    model_version: str
+    artifact_sha256: str
+    calibration_version: str
+    cost_model_version: str
+    expected_net_edge_atr: Decimal
+    estimated_fill_probability: Decimal
+    signal_strength: Decimal
+
+    @field_validator(
+        "created_at_utc",
+        "expires_at_utc",
+        "session_close_utc",
+        "reference_time_utc",
+        "quote_time_utc",
+    )
+    @classmethod
+    def normalize_times(cls, value: datetime) -> datetime:
+        return _utc(value, "proposal timestamp")
+
+    @model_validator(mode="after")
+    def validate_proposal(self) -> Layer3OrderProposal:
+        if self.side is Layer3Side.ABSTAIN:
+            raise ValueError("order proposal side must be BUY or SELL")
+        if self.expires_at_utc <= self.created_at_utc:
+            raise ValueError("proposal expiry must follow creation")
+        if self.expires_at_utc > self.session_close_utc:
+            raise ValueError("proposal must expire no later than the broker session close")
+        if self.limit_price % self.tick_size != 0:
+            raise ValueError("limit price must align to instrument tick size")
+        return self
+
+
+class Layer3Decision(ImmutableLayer3Model):
+    decision_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    symbol: str
+    source_assessment_id: str
+    layer2_decision_id: str
+    feature_vector_id: str
+    reference_time_utc: datetime
+    available_at_utc: datetime
+    status: Layer3DecisionStatus
+    proposal: Layer3OrderProposal | None
+    reasons: tuple[str, ...]
+
+    @field_validator("reference_time_utc", "available_at_utc")
+    @classmethod
+    def normalize_times(cls, value: datetime) -> datetime:
+        return _utc(value, "decision timestamp")
+
+    @model_validator(mode="after")
+    def validate_decision(self) -> Layer3Decision:
+        if self.status is Layer3DecisionStatus.PROPOSED and self.proposal is None:
+            raise ValueError("proposed decision must include an order proposal")
+        if self.status is Layer3DecisionStatus.ABSTAINED and self.proposal is not None:
+            raise ValueError("abstained decision must not include an order proposal")
+        return self
+
+
+class Layer3CancellationPolicy(ImmutableLayer3Model):
+    maximum_quote_age_seconds: int
+    maximum_spread_ticks: Decimal
+    minimum_signal_strength: Decimal
+    maximum_distance_from_limit_ticks: Decimal
+    cancel_if_phase_changes: bool = True
+    cancel_at_session_close: bool = True
+
+    @field_validator(
+        "maximum_quote_age_seconds",
+        mode="before",
+    )
+    @classmethod
+    def validate_age(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError("maximum_quote_age_seconds must be positive")
+        return value
+
+    @field_validator(
+        "maximum_spread_ticks",
+        "minimum_signal_strength",
+        "maximum_distance_from_limit_ticks",
+        mode="before",
+    )
+    @classmethod
+    def validate_cancel_thresholds(cls, value: Decimal) -> Decimal:
+        return _decimal(value, "cancellation threshold")
+
+
+class Layer3CancellationDecision(ImmutableLayer3Model):
+    status: Layer3CancellationStatus
+    reasons: tuple[Layer3CancelReason, ...]
+    evaluated_at_utc: datetime
+
+    @field_validator("evaluated_at_utc")
+    @classmethod
+    def normalize_evaluation_time(cls, value: datetime) -> datetime:
+        return _utc(value, "cancellation evaluation time")
