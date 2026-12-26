@@ -1,0 +1,193 @@
+"""Versioned, forward-outcome phase labeling for offline training only."""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from hats_api.layer1.contracts import DirectionClass
+from hats_api.layer2.contracts import Layer2PhaseLabel, MarketPhase
+
+
+class Layer2LabelingError(ValueError):
+    """Invalid forward outcome or label policy."""
+
+
+class Layer2ForwardOutcome(BaseModel):
+    """Summary metrics calculated only from candles after the feature timestamp."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    symbol: str = Field(min_length=3, max_length=20)
+    source_assessment_id: str = Field(min_length=1, max_length=160)
+    reference_time_utc: datetime
+    target_end_time_utc: datetime
+    trend_direction: DirectionClass
+    net_return_atr: Decimal
+    max_favorable_excursion_atr: Decimal = Field(ge=0)
+    max_adverse_excursion_atr: Decimal = Field(ge=0)
+    path_efficiency: Decimal = Field(ge=0, le=1)
+    range_expansion_ratio: Decimal = Field(ge=0)
+    pullback_depth_atr: Decimal = Field(ge=0)
+    continuation_after_pullback_atr: Decimal = Field(ge=0)
+    breakout_confirmed: bool
+    reversal_confirmed: bool
+
+    @field_validator("reference_time_utc", "target_end_time_utc")
+    @classmethod
+    def validate_timestamps(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("timestamps must be timezone-aware")
+        return value.astimezone(UTC)
+
+    @field_validator(
+        "net_return_atr",
+        "max_favorable_excursion_atr",
+        "max_adverse_excursion_atr",
+        "path_efficiency",
+        "range_expansion_ratio",
+        "pullback_depth_atr",
+        "continuation_after_pullback_atr",
+    )
+    @classmethod
+    def validate_finite_metrics(cls, value: Decimal) -> Decimal:
+        if not value.is_finite():
+            raise ValueError("forward outcome metrics must be finite")
+        return value
+
+    @model_validator(mode="after")
+    def validate_outcome(self) -> Layer2ForwardOutcome:
+        if self.target_end_time_utc <= self.reference_time_utc:
+            raise ValueError("forward outcome must end after its reference time")
+        if not isinstance(self.breakout_confirmed, bool) or not isinstance(
+            self.reversal_confirmed, bool
+        ):
+            raise ValueError("confirmation flags must be boolean")
+        return self
+
+
+class Layer2ForwardLabelPolicy(BaseModel):
+    """All outcome boundaries are explicit and must be selected empirically."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: str = Field(min_length=1, max_length=40)
+    reversal_min_move_atr: Decimal = Field(gt=0)
+    reversal_min_efficiency: Decimal = Field(ge=0, le=1)
+    breakout_min_move_atr: Decimal = Field(gt=0)
+    breakout_min_expansion_ratio: Decimal = Field(gt=0)
+    pullback_min_depth_atr: Decimal = Field(gt=0)
+    pullback_max_depth_atr: Decimal = Field(gt=0)
+    pullback_min_continuation_atr: Decimal = Field(gt=0)
+    pullback_max_adverse_atr: Decimal = Field(gt=0)
+    impulse_min_move_atr: Decimal = Field(gt=0)
+    impulse_min_efficiency: Decimal = Field(ge=0, le=1)
+    impulse_max_adverse_atr: Decimal = Field(gt=0)
+    impulse_max_pullback_depth_atr: Decimal = Field(gt=0)
+    range_max_net_move_atr: Decimal = Field(gt=0)
+    range_min_excursion_atr: Decimal = Field(gt=0)
+    range_max_expansion_ratio: Decimal = Field(gt=0)
+
+    @field_validator("*")
+    @classmethod
+    def validate_finite_thresholds(cls, value):
+        if isinstance(value, Decimal) and not value.is_finite():
+            raise ValueError("label thresholds must be finite")
+        return value
+
+    @model_validator(mode="after")
+    def validate_threshold_relationships(self) -> Layer2ForwardLabelPolicy:
+        if self.pullback_min_depth_atr >= self.pullback_max_depth_atr:
+            raise ValueError("pullback minimum depth must be below maximum depth")
+        if self.impulse_max_pullback_depth_atr >= self.pullback_min_depth_atr:
+            raise ValueError("impulse maximum pullback depth must be below pullback minimum")
+        if self.range_max_net_move_atr >= self.impulse_min_move_atr:
+            raise ValueError("range net-move limit must be below impulse minimum move")
+        if self.range_max_expansion_ratio >= self.breakout_min_expansion_ratio:
+            raise ValueError("range expansion limit must be below breakout expansion minimum")
+        return self
+
+
+def label_forward_outcome(
+    outcome: Layer2ForwardOutcome,
+    *,
+    policy: Layer2ForwardLabelPolicy,
+) -> Layer2PhaseLabel:
+    """Map a strictly future, normalized path summary to one versioned phase label.
+
+    Priority is reversal, breakout, trend pullback, trend impulse, range
+    rotation, then unresolved. This is an offline target-labeling function;
+    its output is never a live prediction or a trade instruction.
+    """
+    if not isinstance(outcome, Layer2ForwardOutcome):
+        raise TypeError("outcome must be a Layer2ForwardOutcome")
+    if not isinstance(policy, Layer2ForwardLabelPolicy):
+        raise TypeError("policy must be a Layer2ForwardLabelPolicy")
+
+    direction_is_known = outcome.trend_direction is not DirectionClass.NEUTRAL
+    phase = MarketPhase.UNRESOLVED
+
+    if (
+        direction_is_known
+        and outcome.reversal_confirmed
+        and outcome.net_return_atr <= -policy.reversal_min_move_atr
+        and outcome.path_efficiency >= policy.reversal_min_efficiency
+    ):
+        phase = MarketPhase.REVERSAL_TRANSITION
+    elif (
+        outcome.breakout_confirmed
+        and abs(outcome.net_return_atr) >= policy.breakout_min_move_atr
+        and outcome.range_expansion_ratio >= policy.breakout_min_expansion_ratio
+    ):
+        phase = MarketPhase.BREAKOUT_TRANSITION
+    elif (
+        direction_is_known
+        and policy.pullback_min_depth_atr
+        <= outcome.pullback_depth_atr
+        <= policy.pullback_max_depth_atr
+        and outcome.continuation_after_pullback_atr
+        >= policy.pullback_min_continuation_atr
+        and outcome.max_adverse_excursion_atr <= policy.pullback_max_adverse_atr
+        and outcome.net_return_atr > 0
+    ):
+        phase = MarketPhase.TREND_PULLBACK
+    elif (
+        direction_is_known
+        and outcome.net_return_atr >= policy.impulse_min_move_atr
+        and outcome.path_efficiency >= policy.impulse_min_efficiency
+        and outcome.max_adverse_excursion_atr <= policy.impulse_max_adverse_atr
+        and outcome.pullback_depth_atr <= policy.impulse_max_pullback_depth_atr
+    ):
+        phase = MarketPhase.TREND_IMPULSE
+    elif (
+        abs(outcome.net_return_atr) <= policy.range_max_net_move_atr
+        and outcome.max_favorable_excursion_atr >= policy.range_min_excursion_atr
+        and outcome.max_adverse_excursion_atr >= policy.range_min_excursion_atr
+        and outcome.range_expansion_ratio <= policy.range_max_expansion_ratio
+    ):
+        phase = MarketPhase.RANGE_ROTATION
+
+    identity = {
+        "source_assessment_id": outcome.source_assessment_id,
+        "reference_time_utc": outcome.reference_time_utc.isoformat(),
+        "target_end_time_utc": outcome.target_end_time_utc.isoformat(),
+        "method": "forward-outcome",
+        "version": policy.version,
+        "phase": phase.value,
+    }
+    label_id = hashlib.sha256(
+        json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return Layer2PhaseLabel(
+        label_id=label_id,
+        symbol=outcome.symbol,
+        source_assessment_id=outcome.source_assessment_id,
+        reference_time_utc=outcome.reference_time_utc,
+        target_end_time_utc=outcome.target_end_time_utc,
+        phase=phase,
+        method="forward-outcome",
+        version=policy.version,
+    )
