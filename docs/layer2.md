@@ -111,12 +111,14 @@ Implemented:
 - causal 63-feature Layer 1 projection;
 - calibrated decision publication, abstention, and hysteresis;
 - model adapter protocol and inference orchestration;
+- forward-outcome phase labeling with explicit, versioned thresholds;
 - outcome-label and training-sample contracts;
 - chronological train/validation/test splitting with forward-window purging;
 - append-only decision persistence and migration.
 
 Not implemented yet:
-- forward-candle outcome label generation and label-policy calibration;
+- construction of forward-path metrics from canonical future candles and
+  empirical label-policy calibration;
 - LightGBM training, calibration fitting, artifact packaging/loading;
 - offline experiment tracking and model registry;
 - a supervised production inference worker and operational monitoring;
