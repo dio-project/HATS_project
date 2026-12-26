@@ -245,9 +245,20 @@ class Layer1AssessmentStore:
     ) -> tuple[int, int]:
         stored = 0
         existing_count = 0
+        seen_events: dict[str, str] = {}
         for event in events:
             if not isinstance(event, Layer1TransitionEvent):
                 raise TypeError("events must contain Layer1TransitionEvent instances")
+            payload_json, payload_digest = _event_payload(event)
+            seen_digest = seen_events.get(event.event_id)
+            if seen_digest is not None:
+                if seen_digest != payload_digest:
+                    raise Layer1PersistenceConflict(
+                        f"Transition event ID {event.event_id} is duplicated with a different payload"
+                    )
+                existing_count += 1
+                continue
+            seen_events[event.event_id] = payload_digest
             previous_record = session.get(
                 Layer1AssessmentRecord,
                 event.previous_assessment_id,
@@ -283,7 +294,6 @@ class Layer1AssessmentStore:
                 raise Layer1PersistenceError(
                     "transition event timestamps must match the current assessment"
                 )
-            payload_json, payload_digest = _event_payload(event)
             existing = session.get(Layer1TransitionRecord, event.event_id)
             if existing is not None:
                 if existing.payload_digest != payload_digest:
@@ -324,6 +334,8 @@ class Layer1AssessmentStore:
         if not isinstance(assessment, Layer1Assessment):
             raise TypeError("assessment must be a Layer1Assessment")
         event_tuple = tuple(events)
+        if any(not isinstance(event, Layer1TransitionEvent) for event in event_tuple):
+            raise TypeError("events must contain Layer1TransitionEvent instances")
         for event in event_tuple:
             if event.current_assessment_id != assessment.assessment_id:
                 raise Layer1PersistenceError(
