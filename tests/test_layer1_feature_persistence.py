@@ -136,6 +136,7 @@ def test_feature_batch_history_is_chronological_and_scoped(stores):
         symbol="eurusd",
         source="dukascopy",
         timeframe=Layer1Timeframe.MICRO,
+        source="dukascopy",
     )
     assert history == [first, later]
 
