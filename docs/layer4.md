@@ -158,7 +158,13 @@ receipt store and Layer 3 order-lifecycle store.
 
 - It loads proposals from the Layer 3 store; callers cannot substitute a
   different proposal payload at authorization time.
-- It persists only successful Layer 4 authorizations.
+- It persists only successful Layer 4 authorizations. Receipt identity is
+  deterministic for the same immutable proposal, account/quote/instrument/
+  session snapshots, policy, blackout version and evaluation timestamp, so
+  retrying the same authorization request returns the existing receipt.
+- Each receipt hashes the exact proposal, account, market, instrument and
+  broker-session inputs used for the decision, in addition to policy and
+  blackout configuration digests.
 - Before lifecycle creation it reloads and verifies the immutable proposal
   digest and the receipt identity, then atomically consumes the receipt.
 - Receipt consumption and lifecycle creation are individually idempotent for
@@ -178,7 +184,8 @@ operational components.
 
 The risk policy, deterministic authorization engine, one-time receipt store,
 versioned manual blackout configuration, account/session validation,
-reduce-only IOC exit planner, cost-aware net reward/risk checks, and the
-idempotent OMS authorization handoff are implemented.
+reduce-only IOC exit planner, cost-aware net reward/risk checks, snapshot-auditable deterministic
+authorization receipts, and the idempotent OMS authorization handoff are
+implemented.
 No production policy values are configured, no broker adapter is active, and
 live trading is not enabled.
