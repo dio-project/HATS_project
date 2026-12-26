@@ -671,3 +671,39 @@ def test_missing_manual_blackout_configuration_fails_closed():
     )
     assert decision.authorized is False
     assert decision.veto_reasons == ("manual_blackout_configuration_unavailable",)
+
+
+
+def test_manual_blackout_configuration_is_versioned_and_persisted(tmp_path):
+    store = Layer4RiskStore(ConfigStore(f"sqlite:///{tmp_path / 'blackouts.db'}"))
+    assert store.get_blackout_configuration() is None
+
+    initial = blackout_configuration()
+    assert store.persist_blackout_configuration(initial) == "stored"
+    assert store.persist_blackout_configuration(initial) == "existing"
+    assert store.get_blackout_configuration() == initial
+
+    updated = ManualBlackoutConfiguration(
+        version=2,
+        windows=(
+            ManualBlackoutWindow(
+                window_id="manual-event-2",
+                starts_at_utc=NOW + timedelta(hours=1),
+                ends_at_utc=NOW + timedelta(hours=2),
+                reason="Operator-maintained event window",
+                symbols=(SYMBOL,),
+            ),
+        ),
+        updated_at_utc=NOW,
+    )
+    assert store.persist_blackout_configuration(updated) == "stored"
+    assert store.get_blackout_configuration() == updated
+    assert store.get_blackout_configuration(version=1) == initial
+
+    conflicting = ManualBlackoutConfiguration(
+        version=1,
+        windows=(),
+        updated_at_utc=NOW,
+    )
+    with pytest.raises(Layer4RiskPersistenceConflict, match="different content"):
+        store.persist_blackout_configuration(conflicting)
