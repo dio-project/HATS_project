@@ -314,6 +314,8 @@ class Layer4Authorization(ImmutableLayer4Model):
     authorized_ask: Decimal = Field(gt=0)
     quote_to_account_rate: Decimal = Field(gt=0)
     conversion_rate_as_of_utc: datetime
+    contract_size: Decimal = Field(gt=0)
+    margin_rate: Decimal = Field(gt=0, le=1)
     limit_price: Decimal = Field(gt=0)
     tick_size: Decimal = Field(gt=0)
     quantity: Decimal = Field(gt=0)
@@ -331,6 +333,8 @@ class Layer4Authorization(ImmutableLayer4Model):
         "authorized_bid",
         "authorized_ask",
         "quote_to_account_rate",
+        "contract_size",
+        "margin_rate",
         "limit_price",
         "tick_size",
         "quantity",
@@ -403,6 +407,27 @@ class Layer4Authorization(ImmutableLayer4Model):
             )
         ):
             raise Layer4RiskError("entry, stop, and target prices must align to tick size")
+        expected_notional = (
+            self.quantity
+            * self.limit_price
+            * self.contract_size
+            * self.quote_to_account_rate
+        )
+        expected_risk = (
+            self.quantity
+            * abs(self.limit_price - self.stop_loss_price)
+            * self.contract_size
+            * self.quote_to_account_rate
+        )
+        expected_margin = expected_notional * self.margin_rate
+        if (
+            self.notional_amount_account != expected_notional
+            or self.risk_amount_account != expected_risk
+            or self.margin_required_account != expected_margin
+        ):
+            raise Layer4RiskError(
+                "authorization risk, notional, and margin must match instrument sizing inputs"
+            )
         if self.side is Layer3Side.BUY and not (
             self.stop_loss_price < self.limit_price < self.take_profit_price
         ):
@@ -433,6 +458,8 @@ class Layer4Authorization(ImmutableLayer4Model):
             "authorized_ask": format(self.authorized_ask, "f"),
             "quote_to_account_rate": format(self.quote_to_account_rate, "f"),
             "conversion_rate_as_of_utc": self.conversion_rate_as_of_utc.isoformat(),
+            "contract_size": format(self.contract_size, "f"),
+            "margin_rate": format(self.margin_rate, "f"),
             "limit_price": format(self.limit_price, "f"),
             "tick_size": format(self.tick_size, "f"),
             "quantity": format(self.quantity, "f"),
@@ -793,6 +820,8 @@ def evaluate_layer4_risk(
         authorized_ask=quote.ask,
         quote_to_account_rate=instrument.quote_to_account_rate,
         conversion_rate_as_of_utc=instrument.conversion_rate_as_of_utc,
+        contract_size=instrument.contract_size,
+        margin_rate=instrument.margin_rate,
         limit_price=proposal.limit_price,
         tick_size=instrument.tick_size,
         quantity=quantity,
