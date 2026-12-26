@@ -556,8 +556,10 @@ open/close interval.
 
 The factory has explicit history and quote-count bounds. It fails closed when
 the quote query is truncated, a required interval has no quotes, the source
-timeframe is unmapped, or evaluation time precedes the candle close. A clock
-can be injected for deterministic replay. Feature outputs remain candidate
+timeframe is unmapped, or evaluation time precedes the candle close. The evaluation timestamp is anchored to the latest input-availability time,
+bounded by the injected clock cutoff, so an unchanged quote snapshot produces
+an identical batch across worker retries. A clock can be injected for
+deterministic replay. Feature outputs remain candidate
 features and are not model predictions or trade authorization.
 
 
