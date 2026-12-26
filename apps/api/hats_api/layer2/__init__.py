@@ -46,6 +46,10 @@ from hats_api.layer2.manifest_store import (
     Layer2ModelRegistryError,
 )
 from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
+from hats_api.layer2.training_data import (
+    Layer2TrainingDataError,
+    build_layer2_training_sample,
+)
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
@@ -83,10 +87,12 @@ __all__ = [
     "Layer2PhaseStore",
     "Layer2Predictor",
     "Layer2SplitPolicy",
+    "Layer2TrainingDataError",
     "Layer2TrainingSample",
     "MarketPhase",
     "PhaseDecisionStatus",
     "build_layer2_feature_vector",
+    "build_layer2_training_sample",
     "decide_market_phase",
     "evaluate_layer2_predictions",
     "infer_market_phase",
