@@ -146,12 +146,20 @@ class RiskAccountSnapshot(BaseModel):
     def validate_account_decimals(cls, value: Decimal, info) -> Decimal:
         return _finite_decimal(value, info.field_name)
 
-    @field_validator("account_id", "account_currency")
+    @field_validator("account_id")
     @classmethod
-    def normalize_account_identifiers(cls, value: str) -> str:
+    def normalize_account_id(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("account_id must not be empty")
+        return normalized
+
+    @field_validator("account_currency")
+    @classmethod
+    def normalize_account_currency(cls, value: str) -> str:
         normalized = value.strip().upper()
         if not normalized:
-            raise ValueError("account identifier must not be empty")
+            raise ValueError("account_currency must not be empty")
         return normalized
 
     @field_validator("as_of_utc")
@@ -166,6 +174,7 @@ class RiskInstrumentMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     symbol: str = Field(min_length=3, max_length=20)
+    account_currency: str = Field(min_length=3, max_length=8)
     tick_size: Decimal = Field(gt=0)
     quantity_step: Decimal = Field(gt=0)
     minimum_quantity: Decimal = Field(gt=0)
@@ -188,6 +197,14 @@ class RiskInstrumentMetadata(BaseModel):
     @classmethod
     def finite_instrument_decimals(cls, value: Decimal, info) -> Decimal:
         return _finite_decimal(value, info.field_name)
+
+    @field_validator("account_currency")
+    @classmethod
+    def normalize_instrument_currency(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if not normalized:
+            raise ValueError("account_currency must not be empty")
+        return normalized
 
     @field_validator("symbol")
     @classmethod
