@@ -77,6 +77,8 @@ def build_layer3_decision(
         reasons.append("model_disagreement_exceeded")
     if prediction.available_at_utc >= context.session_close_utc:
         reasons.append("prediction_after_session_close")
+    if prediction.available_at_utc - prediction.reference_time_utc >= timedelta(hours=1):
+        reasons.append("layer1_layer2_context_stale")
 
     side = max(Layer3Side, key=lambda item: prediction.side_probabilities[item])
     if side is Layer3Side.ABSTAIN:
