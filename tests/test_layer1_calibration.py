@@ -22,6 +22,8 @@ def artifact(
     input_kind=CalibrationInputKind.LOGITS,
     status=CalibrationArtifactStatus.APPROVED,
     validation_dataset_version="validation-v1",
+    validation_reference_start_utc=START + timedelta(days=30),
+    validation_reference_end_utc=START + timedelta(days=45),
     model_family=ModelFamily.CATBOOST,
     model_id="catboost-model",
 ):
@@ -271,3 +273,26 @@ def test_calibration_artifact_requires_nonempty_versions_and_identity():
             fit_reference_start_utc=START,
             fit_reference_end_utc=START + timedelta(days=1),
         )
+
+
+
+def test_approved_calibration_requires_a_separate_non_overlapping_validation_range():
+    with pytest.raises(CalibrationError, match="chronological validation range"):
+        TemperatureCalibrationArtifact(
+            calibration_version="temperature-v1",
+            model_family=ModelFamily.CATBOOST,
+            model_id="catboost-model",
+            dimension=MarketDimension.DIRECTION,
+            timeframe=Layer1Timeframe.MICRO,
+            temperature=Decimal(1),
+            input_kind=CalibrationInputKind.LOGITS,
+            fit_dataset_version="fit-v1",
+            fit_reference_start_utc=START,
+            fit_reference_end_utc=START + timedelta(days=30),
+            status=CalibrationArtifactStatus.APPROVED,
+            validation_dataset_version="validation-v1",
+        )
+    with pytest.raises(CalibrationError, match="must begin after"):
+        artifact(validation_reference_start_utc=START + timedelta(days=29))
+    with pytest.raises(CalibrationError, match="must be distinct"):
+        artifact(validation_dataset_version="fit-v1")
