@@ -40,7 +40,6 @@ from hats_api.layer2.labels import (
 )
 
 
-
 class CandleRangeSource(Protocol):
     """Minimal source-scoped candle-range retrieval required by label assembly."""
 
