@@ -949,6 +949,18 @@ def test_layer4_service_gates_oms_lifecycle_with_single_use_receipt(tmp_path):
     authorization = result.decision.authorization
     assert authorization is not None
 
+    retried_authorization = service.authorize_proposal(
+        candidate.proposal_id,
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        blackout_configuration=blackout_configuration(),
+        now_utc=NOW,
+    )
+    assert retried_authorization.persistence_status == "existing"
+    assert retried_authorization.decision.authorization == authorization
+
     order = service.create_submitted_order(
         authorization.authorization_id,
         authorization.authorization_sha256,
