@@ -210,16 +210,19 @@ def calculate_volatility_features(
 
             if (
                 current_realized is not None
-                and len(returns) >= long_lookback + reference_lookback
+                and len(returns) >= (2 * long_lookback) + reference_lookback - 1
             ):
                 current_start = len(returns) - long_lookback
+                historical_start = (
+                    current_start - long_lookback - reference_lookback + 1
+                )
                 prior_volatilities = tuple(
                     _realized_volatility(
                         returns[start : start + long_lookback]
                     )
                     for start in range(
-                        current_start - reference_lookback,
-                        current_start,
+                        historical_start,
+                        current_start - long_lookback + 1,
                     )
                 )
                 historical_median = median(prior_volatilities)
