@@ -45,7 +45,6 @@ from hats_api.layer2.features import (
 from hats_api.layer2.labeling import (
     Layer2ForwardLabelPolicy,
     Layer2ForwardOutcome,
-    Layer2LabelingError,
     label_forward_outcome,
 )
 from hats_api.layer2.persistence import (
