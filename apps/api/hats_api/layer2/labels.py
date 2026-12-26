@@ -315,6 +315,20 @@ def label_market_phase(
             "no_confirmed_phase_setup", bars, target, stop,
         )
 
+    expected_layer1_direction = (
+        PhaseDirection.BULLISH
+        if context.direction is DirectionClass.BULLISH
+        else PhaseDirection.BEARISH
+        if context.direction is DirectionClass.BEARISH
+        else PhaseDirection.NEUTRAL
+    )
+    if direction is not expected_layer1_direction:
+        return _result(
+            context, MarketPhase.NO_TRADE, direction,
+            "phase_direction_conflicts_with_layer1_context",
+            bars, target_distance, stop_distance,
+        )
+
     if target_distance <= costs.round_trip + required_net_edge:
         return _result(
             context, MarketPhase.NO_TRADE, direction,
