@@ -8,9 +8,9 @@ import re
 from sqlalchemy import ForeignKey, Index, String, Text, select
 from sqlalchemy.orm import Mapped, mapped_column
 
+from hats_api.layer1.persistence import Layer1AssessmentRecord
 from hats_api.layer2.persistence import Layer2PhaseDecisionRecord
 from hats_api.layer3.contracts import Layer3Decision, Layer3DecisionStatus
-from hats_api.layer1.persistence import Layer1AssessmentRecord
 from hats_api.storage import Base, ConfigStore, utc_now
 
 
@@ -110,6 +110,13 @@ class Layer3DecisionStore:
                 or phase_decision.symbol != decision.symbol
                 or phase_decision.reference_time_utc != decision.reference_time_utc.isoformat()
                 or phase_decision.available_at_utc > decision.available_at_utc.isoformat()
+                or (
+                    proposal_id is not None
+                    and (
+                        phase_decision.status != "published"
+                        or phase_decision.published_phase != decision.proposal.phase.value
+                    )
+                )
             ):
                 raise Layer3PersistenceError(
                     "Layer 3 decision provenance does not match persisted Layer 1/2 sources"
