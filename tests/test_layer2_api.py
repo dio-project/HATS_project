@@ -18,7 +18,7 @@ from hats_api.layer1.contracts import (
     TrendStrengthClass,
     VolatilityConditionClass,
 )
-from hats_api.layer2.classification import PhaseDecisionPolicy, classify_phase
+from hats_api.layer2.classification import classify_phase, PhaseDecisionPolicy
 from hats_api.layer2.contracts import MarketPhase
 from hats_api.layer2.model_contract import PHASE_FEATURES
 from hats_api.layer2.persistence import Layer2PhaseStore
