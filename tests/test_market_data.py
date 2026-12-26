@@ -260,6 +260,7 @@ def test_quote_ingestion_is_idempotent_and_conflicting_identity_is_not_overwritt
     assert conflict.status == "conflict"
     rows = service.get_quotes(
         "EURUSD",
+        "test-provider",
         original.timestamp_utc - timedelta(seconds=1),
         original.timestamp_utc + timedelta(seconds=1),
     )
@@ -288,6 +289,7 @@ def test_multiple_updates_at_same_timestamp_are_ordered_by_sequence():
     )
     rows = service.get_quotes(
         "EURUSD",
+        "test-provider",
         timestamp - timedelta(seconds=1),
         timestamp + timedelta(seconds=1),
     )
@@ -330,6 +332,7 @@ def test_quote_range_query_is_half_open_and_returns_chronological_order():
 
     rows = service.get_quotes(
         "eurusd",
+        "test-provider",
         start,
         start + timedelta(seconds=5),
     )
@@ -363,6 +366,7 @@ def test_quote_api_ingests_and_retrieves_bid_ask_ticks():
         "/api/market-data/quotes",
         params={
             "symbol": "EURUSD",
+            "source": "test-provider",
             "start_time_utc": (timestamp - timedelta(seconds=1)).isoformat(),
             "end_time_utc": (timestamp + timedelta(seconds=1)).isoformat(),
         },
@@ -373,7 +377,7 @@ def test_quote_api_ingests_and_retrieves_bid_ask_ticks():
 
     health = client.get(
         "/api/market-data/quotes/health",
-        params={"symbol": "EURUSD"},
+        params={"symbol": "EURUSD", "source": "test-provider"},
     )
     assert health.status_code == 200
     assert health.json()["trading_input_eligible"] is True
