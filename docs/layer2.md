@@ -1,0 +1,128 @@
+# Layer 2 — Market Phase Identification
+
+## Responsibility and boundaries
+
+Layer 2 identifies the tactical market phase from a complete, validated Layer 1
+assessment. It does not select limit prices, size positions, create orders, or
+authorize execution. Layer 3 consumes the published phase together with Layer 1
+context; Layer 4 independently authorizes or vetoes every order.
+
+The phase taxonomy is deliberately compact and mutually exclusive:
+
+| Phase | Operational meaning | Entry-context interpretation |
+| --- | --- | --- |
+| `trend_impulse` | Directional expansion inside an established directional structure. | Do not chase an impulse with a resting limit order. Wait for a later phase update. |
+| `trend_pullback` | Countertrend retracement while the higher-level trend structure remains intact. | Primary context for trend-aligned limit-entry research. |
+| `range_rotation` | Price rotates inside a stable balance area. | Range-edge mean-reversion research only; Layer 3 must still establish location and reward/risk. |
+| `breakout_transition` | Price is attempting to leave a balance area. | Treat as transitional; avoid assuming the breakout will hold. |
+| `reversal_transition` | Evidence indicates the prevailing directional structure is failing. | Do not fade or follow automatically; require a new stable context. |
+| `unresolved` | Evidence is insufficient, conflicting, stale, or uncertain. | Abstain; no usable Layer 2 phase is published. |
+
+These are market-state labels, not order instructions. In particular, a
+published `trend_pullback` does not mean a limit order should be placed. Layer 3
+must evaluate the actual setup, price location, expected value, spread, fill
+probability, and signal decay. Layer 4 remains the final authority.
+
+## Input feature contract
+
+`build_layer2_feature_vector` accepts only a fully available Layer 1
+`Layer1Assessment`. It requires all six Layer 1 dimensions on Macro,
+Intermediate, and Micro timeframes, with a published class and eligible input
+quality for every dimension.
+
+The v1 projection consists of 63 values: the complete class-probability vector
+for each of the 18 timeframe/dimension combinations. The projection retains
+the Layer 1 assessment ID, symbol, reference/availability timestamps, and
+feature-set version. It never uses future data or fills missing classifications.
+The feature-vector digest binds inference to the exact input snapshot.
+
+A degraded or incomplete Layer 1 assessment is rejected. This is intentional:
+silent imputation could create a plausible-looking phase from unreliable
+environment context.
+
+## Inference and publication
+
+The `Layer2Predictor` protocol isolates model runtime from domain logic. A
+model adapter must return probabilities for all six phases, the exact feature
+vector ID, model family/ID/version, artifact SHA-256, calibration version,
+health state, and disagreement/shift diagnostics.
+
+`decide_market_phase` applies a separate publication policy:
+- model health and calibration must be valid;
+- detected distribution shift blocks publication;
+- model disagreement must remain within the configured limit;
+- confidence, top-two margin, and normalized entropy must satisfy explicit
+  entry thresholds;
+- hysteresis uses separately configured exit thresholds;
+- `unresolved` is never published as a resolved phase.
+
+There are no guessed numeric thresholds. The caller must supply policy values
+derived from chronological validation and shadow-mode observations. Abstention
+is a first-class result and is persisted for diagnosis. A phase decision is
+descriptive context, not trade permission.
+
+## Training target and leakage controls
+
+`Layer2PhaseLabel` binds each label to the exact Layer 1 source assessment,
+reference timestamp, future target-window end, labeling method, and label
+version. A valid `Layer2TrainingSample` requires matching symbol, assessment
+identity, and reference time, with the target window strictly after the input.
+
+`split_layer2_dataset` sorts by reference time and never shuffles. It creates
+train/validation/test partitions and purges earlier samples whose future label
+windows overlap the next partition or its embargo. One dataset must use one
+symbol, feature schema, Layer 1 feature-set version, and label method/version.
+The split reports purged sample counts so the loss of observations is visible.
+
+Labels must represent forward market outcomes, not simply copy contemporaneous
+Layer 1 classes. That avoids training a second model to imitate Layer 1 while
+calling the result market-phase prediction. Label definitions and thresholds
+must be versioned, and selected against downstream net expectancy after spread,
+commission, slippage, and limit-order fill effects. Do not optimize raw
+classification accuracy in isolation.
+
+## Model selection
+
+Start with one calibrated gradient-boosted tree model (LightGBM is the initial
+adapter target) rather than an ensemble. This keeps inference, calibration,
+diagnostics, and failure analysis simpler. Add model families only if a
+chronological out-of-sample comparison demonstrates a repeatable improvement
+in net expectancy or drawdown-adjusted performance after trading costs.
+
+Training, hyperparameter search, calibration fitting, artifact registration,
+and promotion are intentionally separate from the inference contracts. A
+model is not eligible for production use until it passes purged chronological
+validation, per-phase precision/recall and calibration checks, regime-conditional
+net expectancy, and paper/shadow-mode monitoring. No model artifact or
+profitability claim is implied by the current domain implementation.
+
+## Persistence
+
+`Layer2PhaseStore` is append-only and links each decision to an already
+persisted Layer 1 assessment. Identical writes are idempotent; a reused decision
+ID with a different payload is a conflict. Both published and abstained
+decisions are retained. History is chronological and indexed by symbol and
+source assessment.
+
+## Current implementation boundary
+
+Implemented:
+- phase taxonomy and immutable prediction/decision/label contracts;
+- causal 63-feature Layer 1 projection;
+- calibrated decision publication, abstention, and hysteresis;
+- model adapter protocol and inference orchestration;
+- outcome-label and training-sample contracts;
+- chronological train/validation/test splitting with forward-window purging;
+- append-only decision persistence and migration.
+
+Not implemented yet:
+- forward-candle outcome label generation and label-policy calibration;
+- LightGBM training, calibration fitting, artifact packaging/loading;
+- offline experiment tracking and model registry;
+- a supervised production inference worker and operational monitoring;
+- paper/shadow evaluation against net trading outcomes.
+
+The missing items require historical forward outcomes and empirical evaluation.
+They must not be replaced with arbitrary defaults or unvalidated model
+predictions. Until a validated model is available, Layer 2 must abstain and
+Layer 3 must not treat a missing phase as permission to enter.
