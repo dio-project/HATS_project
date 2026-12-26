@@ -1,11 +1,11 @@
 """Deterministic intraday session-close guardrail for Layer 4."""
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-import re
 from enum import StrEnum
 
 
