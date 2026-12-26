@@ -113,7 +113,7 @@ def _utc(value: datetime, field: str) -> datetime:
 
 def _symbol(value: str) -> str:
     if not isinstance(value, str):
-        raise ValueError("symbol must be a string")
+        raise TypeError("symbol must be a string")
     normalized = value.strip().upper()
     if not re.fullmatch(r"[A-Z0-9._-]{3,20}", normalized):
         raise ValueError("symbol must be a normalized instrument identifier")
