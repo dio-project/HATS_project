@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from sqlalchemy import Integer, String, Text, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
 from hats_api.layer4.contracts import Layer4RiskAuthorization
-from hats_api.storage import Base, ConfigStore, utc_now
+from hats_api.storage import Base, ConfigStore
 
 
 class Layer4RiskPersistenceError(RuntimeError):
@@ -63,7 +63,7 @@ class Layer4RiskStore:
     ) -> str:
         if not isinstance(authorization, Layer4RiskAuthorization):
             raise TypeError("authorization must be Layer4RiskAuthorization")
-        payload, payload_digest = _serialize(authorization)
+        payload, _ = _serialize(authorization)
         try:
             with self.store.session() as session:
                 existing = session.get(
@@ -134,7 +134,9 @@ class Layer4RiskStore:
     ) -> Layer4RiskAuthorization:
         if consumed_at_utc.tzinfo is None or consumed_at_utc.utcoffset() is None:
             raise ValueError("consumed_at_utc must be timezone-aware")
-        now = consumed_at_utc.astimezone(utc_now().tzinfo)
+        if not isinstance(client_order_id, str) or not client_order_id.strip():
+            raise ValueError("client_order_id must be non-empty")
+        now = consumed_at_utc.astimezone(UTC)
         with self.store.session() as session:
             record = session.scalar(
                 select(Layer4RiskAuthorizationRecord)
