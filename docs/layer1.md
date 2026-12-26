@@ -369,6 +369,28 @@ dimension, and timeframe, allowing a downstream event store to enforce
 idempotency during replay. This module validates chronological and availability
 ordering but does not persist events or mutate prior assessments.
 
+## Layer 4 no-overnight close guard
+
+The deterministic `layer4.intraday_close` guard consumes an explicit
+broker/instrument session window in UTC; the schedule adapter is responsible
+for local timezone, DST, weekend, holiday, and maintenance-break correctness.
+It blocks new entries and cancels pending entry orders 90 minutes before the
+session close, while preserving pending exits, protective stops, and take
+profits. Every open position receives a semantic close intent with the
+session close as its deadline.
+
+A position that predates the current session is treated as carried and must
+be closed immediately. Missing schedules block entries and trigger immediate
+closure of known positions. Unreconciled account state blocks entries and
+requires reconciliation before acting on the snapshot. Positions still open
+at session close produce an explicit critical escalation.
+
+The guard does not select a broker exit order type or silently introduce a
+market-order fallback. It emits deterministic close intents; the OMS must
+execute them and verify flatness through broker reconciliation. A broker
+outage or rejected/unfilled exit can still prevent physical closure, so
+emergency exit-order semantics remain an explicit policy decision.
+
 ## Intraday execution timeframe constraint
 
 The system configuration now pins `execution_timeframe` to `1h`; attempts
@@ -409,7 +431,7 @@ by the persistence store.
 3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented.
 4. Approved calibration application, exact-subset probability ensembling, dimension classification, abstention, and publication hysteresis are implemented. Model adapters, training, calibration fitting/validation, and candidate approval remain pending.
 5. Hierarchical cross-timeframe assessment and deterministic transition-event generation are implemented.
-6. Append-only assessment/event persistence and idempotency are implemented. Completed-candle scheduling, replay orchestration, retention policy, and monitoring remain pending.
+6. Append-only Layer 1 assessment/event persistence and idempotency are implemented. Layer 4's no-overnight close decision policy is implemented; OMS execution/reconciliation, completed-candle scheduling, replay orchestration, retention policy, and monitoring remain pending.
 7. Chronological validation and shadow-mode acceptance.
 
 The existing shared hats_api.features pipeline remains the common
