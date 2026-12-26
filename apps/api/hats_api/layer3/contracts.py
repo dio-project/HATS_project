@@ -11,7 +11,7 @@ from types import MappingProxyType
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from hats_api.layer1.contracts import Layer1Assessment, ModelFamily
+from hats_api.layer1.contracts import DirectionClass, Layer1Assessment, ModelFamily
 from hats_api.layer1.market_primitives import MidpointOHLC
 from hats_api.layer2.contracts import Layer2PhaseDecision, MarketPhase
 
@@ -43,6 +43,9 @@ class Layer3CancelReason(StrEnum):
     QUOTE_SOURCE_CHANGED = "quote_source_changed"
     QUOTE_ORDER_VIOLATION = "quote_order_violation"
     CONTEXT_CHANGED = "context_changed"
+    FEATURE_SET_CHANGED = "feature_set_changed"
+    MODEL_VERSION_CHANGED = "model_version_changed"
+    TREND_DIRECTION_CHANGED = "trend_direction_changed"
     INSTRUMENT_SPEC_CHANGED = "instrument_spec_changed"
     SESSION_CLOSE_CHANGED = "session_close_changed"
 
@@ -455,7 +458,13 @@ class Layer3OrderProposal(ImmutableLayer3Model):
     quote_time_utc: datetime
     quote_source: str
     source_assessment_id: str
+    layer1_feature_set_version: str
+    layer1_model_bundle_version: str
+    intermediate_direction: DirectionClass
     layer2_decision_id: str
+    layer2_model_id: str
+    layer2_model_version: str
+    layer2_artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     feature_vector_id: str
     model_id: str
     model_version: str
@@ -500,6 +509,16 @@ class Layer3OrderProposal(ImmutableLayer3Model):
     def validate_proposal(self) -> Layer3OrderProposal:
         if self.side is Layer3Side.ABSTAIN:
             raise ValueError("order proposal side must be BUY or SELL")
+        if self.phase is MarketPhase.TREND_PULLBACK:
+            expected_side = (
+                Layer3Side.BUY
+                if self.intermediate_direction is DirectionClass.BULLISH
+                else Layer3Side.SELL
+                if self.intermediate_direction is DirectionClass.BEARISH
+                else Layer3Side.ABSTAIN
+            )
+            if self.side is not expected_side:
+                raise ValueError("trend pullback proposal must align with Intermediate direction")
         if self.expires_at_utc <= self.created_at_utc:
             raise ValueError("proposal expiry must follow creation")
         if self.expires_at_utc > self.session_close_utc:
