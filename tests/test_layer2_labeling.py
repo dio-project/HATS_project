@@ -23,12 +23,10 @@ from hats_api.layer2.labeling import PhaseLabelingError, PhaseLabelingService
 from hats_api.layer2.labels import PhaseLabelCosts
 from hats_api.layer2.model_contract import PHASE_FEATURES, build_phase_model_contract
 
-
 REFERENCE = datetime(2026, 1, 5, 9, tzinfo=UTC)
 SOURCE = "label-feed"
 SYMBOL = "EURUSD"
 SESSION = "broker-session-2026-01-05"
-
 
 class FakeCandleRangeSource:
     def __init__(self, rows):
@@ -53,7 +51,6 @@ class FakeCandleRangeSource:
             if start_time_utc <= datetime.fromisoformat(row["open_time_utc"]) < end_time_utc
         ]
         return selected[:limit]
-
 
 class FakeSessionResolver:
     def __init__(self, cross_session=False):
