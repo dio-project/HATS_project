@@ -4,6 +4,7 @@ from hats_api.layer1.contracts import (
     AssessmentAvailability,
     CrossTimeframeAssessment,
     CrossTimeframeRelationship,
+    DisagreementSeverity,
     DimensionAssessment,
     FeatureEligibility,
     FeatureValue,
@@ -12,6 +13,12 @@ from hats_api.layer1.contracts import (
     MarketDimension,
     MissingReason,
     ModelArtifactReference,
+)
+from hats_api.layer1.cross_timeframe import (
+    CrossTimeframeEngineError,
+    CrossTimeframeHistoryEntry,
+    CrossTimeframePolicy,
+    calculate_cross_timeframe_assessment,
 )
 from hats_api.layer1.direction_features import (
     DIRECTION_FEATURE_DEFINITIONS,
@@ -108,8 +115,12 @@ __all__ = [
     "AssessmentAvailability",
     "ConfirmedSwing",
     "CrossTimeframeAssessment",
+    "CrossTimeframeEngineError",
+    "CrossTimeframeHistoryEntry",
+    "CrossTimeframePolicy",
     "CrossTimeframeRelationship",
     "DimensionAssessment",
+    "DisagreementSeverity",
     "DirectionFeatureDefinition",
     "DirectionFeatureError",
     "EnvironmentalStabilityFeatureDefinition",
@@ -146,6 +157,7 @@ __all__ = [
     "VolatilityFeatureError",
     "build_midpoint_ohlc",
     "build_retracement_episodes",
+    "calculate_cross_timeframe_assessment",
     "calculate_direction_features",
     "calculate_environmental_stability_features",
     "calculate_layer1_feature_batch",
