@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Protocol
 
 from hats_api.inference import ValidatedModelInput
-from hats_api.layer1.contracts import DirectionClass
+from hats_api.layer1.contracts import Layer1Assessment
 from hats_api.layer2.classification import PhaseDecisionPolicy, classify_phase
 from hats_api.layer2.contracts import Layer2PhasePrediction
 
@@ -56,7 +56,7 @@ class Layer2InferenceService:
         self,
         model_input: ValidatedModelInput,
         *,
-        direction: DirectionClass,
+        layer1_assessment: Layer1Assessment,
         available_at_utc: datetime | None = None,
     ) -> Layer2PhasePrediction:
         if model_input.model_id != self.adapter.model_id:
@@ -71,7 +71,7 @@ class Layer2InferenceService:
             return classify_phase(
                 model_input,
                 probabilities=probabilities,
-                direction=direction,
+                layer1_assessment=layer1_assessment,
                 model_artifact_sha256=self.adapter.artifact_sha256,
                 policy=self.policy,
                 available_at_utc=available_at_utc,
