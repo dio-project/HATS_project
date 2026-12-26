@@ -63,6 +63,13 @@ class Layer3Quote:
             or self.available_at_utc.utcoffset() is None
         ):
             raise ValueError("quote timestamp must be timezone-aware")
+        object.__setattr__(self, "symbol", self.symbol.strip().upper())
+        object.__setattr__(self, "source", self.source.strip())
+        object.__setattr__(
+            self,
+            "available_at_utc",
+            self.available_at_utc.astimezone(UTC),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +105,8 @@ class Layer3ProposalPolicy:
                 raise ValueError(f"{name} must be a finite Decimal")
         if not Decimal(0) <= self.minimum_expected_fill_probability <= Decimal(1):
             raise ValueError("minimum_expected_fill_probability must be within [0, 1]")
+        if self.minimum_expected_fill_probability <= 0:
+            raise ValueError("minimum_expected_fill_probability must be positive")
         if self.minimum_expected_net_r <= 0:
             raise ValueError("minimum_expected_net_r must be positive")
         if self.minimum_reward_risk_ratio <= 0:
@@ -143,6 +152,12 @@ class Layer3ModelAdapter(Protocol):
 class Layer3ProposalOutcome:
     proposal: Layer3LimitOrderProposal | None
     rejection_reason: str | None
+
+    def __post_init__(self) -> None:
+        if (self.proposal is None) == (self.rejection_reason is None):
+            raise ValueError("proposal outcome must contain exactly one of proposal or rejection")
+        if self.rejection_reason is not None and not self.rejection_reason.strip():
+            raise ValueError("rejection_reason must not be empty")
 
 
 def _utc(value: datetime, name: str) -> datetime:
@@ -193,6 +208,15 @@ class Layer3InferenceService:
                 raise TypeError(f"adapter must implement {attribute}")
         if adapter.approved is not True:
             raise Layer3InferenceError("Layer 3 model artifact is not approved")
+        if (
+            not isinstance(adapter.model_id, str)
+            or not adapter.model_id.strip()
+            or not isinstance(adapter.model_version, str)
+            or not adapter.model_version.strip()
+            or not isinstance(adapter.artifact_sha256, str)
+            or len(adapter.artifact_sha256) != 64
+        ):
+            raise Layer3InferenceError("Layer 3 adapter identity is invalid")
         self.adapter = adapter
         self.policy = policy
 
@@ -334,10 +358,13 @@ class Layer3InferenceService:
             return Layer3ProposalOutcome(None, "sell_limit_would_be_marketable")
 
         evaluation_time = max(
+            reference,
             quote_time,
             layer1_assessment.available_at_utc,
             phase_prediction.available_at_utc,
         )
+        if evaluation_time > now:
+            raise Layer3InferenceError("proposal evaluation time is in the future")
         expiry = min(
             evaluation_time + timedelta(seconds=output.order_ttl_seconds),
             session_close - timedelta(
