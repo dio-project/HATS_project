@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from hats_api.layer1.contracts import Layer1Timeframe
+from hats_api.market_data import CandleEvent
 from hats_api.layer1.feature_persistence import Layer1FeatureBatchStore
 from hats_api.layer1.feature_pipeline import (
     Layer1FeatureConfig,
@@ -180,3 +181,34 @@ def test_completed_candle_processor_rejects_mismatched_reference(stores):
         symbol="EURUSD",
         timeframe=Layer1Timeframe.MICRO,
     ) == []
+
+
+def test_market_candle_adapter_runs_from_post_commit_ingestion_callback(stores):
+    _, feature_store, scheduler = stores
+    batch = make_batch()
+    processor = CompletedCandleFeatureProcessor(
+        scheduler,
+        feature_store,
+        lambda _: batch,
+    )
+    event = CandleEvent(
+        symbol="EURUSD",
+        timeframe="1h",
+        open_time_utc=START + timedelta(hours=11),
+        close_time_utc=START + timedelta(hours=12),
+        open=Decimal("110"),
+        high=Decimal("112"),
+        low=Decimal("109"),
+        close=Decimal("111"),
+        is_closed=True,
+        source="dukascopy",
+    )
+
+    result = processor.handle_market_candle(event)
+
+    assert result.job.status is CandleJobStatus.PROCESSED
+    assert result.persistence.status == "stored"
+    assert feature_store.get_history(
+        symbol="EURUSD",
+        timeframe=Layer1Timeframe.MICRO,
+    ) == [batch]
