@@ -312,18 +312,22 @@ class MarketDataService:
                     Decimal(existing.bid) == quote.bid
                     and Decimal(existing.ask) == quote.ask
                 )
-                event_type = "duplicate_quote" if same else "duplicate_quote_conflict"
+                if same:
+                    return QuoteIngestResult(
+                        status="duplicate",
+                        quote_key=existing.quote_key,
+                    )
                 self._quote_quality(
                     session,
                     quote,
-                    event_type,
-                    "info" if same else "error",
+                    "duplicate_quote_conflict",
+                    "error",
                     {"existing_quote_key": existing.quote_key},
                 )
                 return QuoteIngestResult(
-                    status="duplicate" if same else "conflict",
+                    status="conflict",
                     quote_key=existing.quote_key,
-                    quality_events=[event_type],
+                    quality_events=["duplicate_quote_conflict"],
                 )
 
             same_timestamp = session.scalars(
@@ -625,20 +629,28 @@ class MarketDataService:
                 for row in rows
             ]
 
-    def quote_health(self) -> dict:
+    def quote_health(self, symbol: str | None = None) -> dict:
+        statement = select(MarketQuote)
+        normalized_symbol = None
+        if symbol is not None:
+            if not isinstance(symbol, str):
+                raise TypeError("symbol must be a string")
+            normalized_symbol = symbol.strip().upper()
+            if not normalized_symbol:
+                raise ValueError("symbol must not be empty")
+            statement = statement.where(MarketQuote.symbol == normalized_symbol)
         with self.store.session() as session:
             latest = session.scalar(
-                select(MarketQuote)
-                .order_by(
+                statement.order_by(
                     MarketQuote.timestamp_utc.desc(),
                     MarketQuote.sequence.desc(),
                     MarketQuote.quote_key.desc(),
-                )
-                .limit(1)
+                ).limit(1)
             )
             if latest is None:
                 return {
                     "status": "unavailable",
+                    "symbol": normalized_symbol,
                     "latest_quote_at_utc": None,
                     "age_seconds": None,
                     "trading_input_eligible": False,
@@ -653,6 +665,7 @@ class MarketDataService:
             stale = age > self.max_staleness_seconds
             return {
                 "status": "degraded" if stale else "ok",
+                "symbol": latest.symbol,
                 "latest_quote_at_utc": latest.timestamp_utc,
                 "age_seconds": round(age, 3),
                 "max_staleness_seconds": self.max_staleness_seconds,
