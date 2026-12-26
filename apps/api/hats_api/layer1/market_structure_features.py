@@ -268,8 +268,6 @@ def calculate_market_structure_features(
                 breakout = (swing_range.low / latest_close).ln()
             else:
                 breakout = Decimal(0)
-            result.append(_present(9, breakout))
-
             if len(observations) >= breakout_lookback_bars:
                 selected_observations = observations[-breakout_lookback_bars:]
                 tolerance_distance = width * tolerance
@@ -283,6 +281,7 @@ def calculate_market_structure_features(
                 result.append(
                     _present(8, Decimal(interactions) / Decimal(breakout_lookback_bars))
                 )
+                result.append(_present(9, breakout))
                 outside_count = sum(
                     item.close > swing_range.high or item.close < swing_range.low
                     for item in selected_observations
@@ -292,6 +291,7 @@ def calculate_market_structure_features(
                 )
             else:
                 result.append(_missing(8))
+                result.append(_present(9, breakout))
                 result.append(_missing(10))
     except DecimalException as exc:
         raise MarketStructureFeatureError("Market Structure calculation failed") from exc
