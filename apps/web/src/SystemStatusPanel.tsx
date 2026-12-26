@@ -4,7 +4,6 @@ import { Activity, Clock3, ShieldCheck } from "lucide-react";
 type SystemStatus = {
   execution_mode: string;
   pipeline: string[];
-  layer3b_enabled: boolean;
   broker_connected: boolean;
   trading_enabled: boolean;
   note: string;
@@ -22,8 +21,9 @@ type Props = { apiBaseUrl: string };
 const TIMEZONES = ["UTC", "Africa/Lagos", "Europe/London", "America/New_York", "Asia/Tokyo"];
 const STAGE_LABELS: Record<string, string> = {
   market_data: "Market data",
+  features: "Shared feature pipeline",
   layer1: "Layer 1 · Environment",
-  layer2: "Layer 2 · Phase filter",
+  layer2: "Layer 2 · Phase identification",
   layer3: "Layer 3 · Entry proposal",
   layer4_risk: "Layer 4 · Deterministic risk",
 };
@@ -96,13 +96,12 @@ export default function SystemStatusPanel({ apiBaseUrl }: Props) {
             <div><small>Execution mode</small><b>{status.execution_mode.toUpperCase()}</b></div>
             <div><small>Broker connection</small><b className={status.broker_connected ? "good" : "warning"}>{status.broker_connected ? "Connected" : "Not connected"}</b></div>
             <div><small>Trading authorization</small><b className={status.trading_enabled ? "good" : "warning"}>{status.trading_enabled ? "Enabled" : "Disabled"}</b></div>
-            <div><small>Layer 3B / Sentinel</small><b>{status.layer3b_enabled ? "Enabled" : "Excluded"}</b></div>
           </div>
           <h3>Backend-reported pipeline</h3>
           <div className="pipeline-list">{status.pipeline.map((stage, index) => (
             <div className="pipeline-row" key={stage}>
               <b>{String(index + 1).padStart(2, "0")} · {STAGE_LABELS[stage] ?? stage}</b>
-              <span>{stage === "layer4_risk" ? "Deterministic veto authority · implementation pending" : stage === "market_data" ? "Canonical ingestion available · provider adapter pending" : "Contract/inference integration pending"}</span>
+              <span>{stage === "layer4_risk" ? "Deterministic veto authority · implementation pending" : stage === "market_data" ? "Canonical ingestion available · provider adapter pending" : stage === "features" ? "Deterministic snapshots available · model integration pending" : "Model contract/inference integration pending"}</span>
             </div>
           ))}</div>
           <p className="note">{status.note}</p>

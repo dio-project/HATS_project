@@ -14,11 +14,19 @@ def clean_store():
     store.reset_for_tests()
 
 
-def test_health_and_pipeline_excludes_layer3b():
+def test_health_and_pipeline_has_only_four_trading_layers():
     assert client.get("/health").status_code == 200
     status = client.get("/api/system/status").json()
-    assert status["layer3b_enabled"] is False
-    assert "layer3b" not in status["pipeline"]
+    assert status["pipeline"] == [
+        "market_data",
+        "features",
+        "layer1",
+        "layer2",
+        "layer3",
+        "layer4_risk",
+    ]
+    assert "layer3b_enabled" not in status
+    assert all("news" not in stage and "event" not in stage for stage in status["pipeline"])
 
 
 def test_config_requires_confirmation_and_versions():

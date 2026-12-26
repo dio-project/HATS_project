@@ -4,13 +4,13 @@ HATS is a modular, paper-first intraday FX system under development. The foundat
 
 ## Current decisions
 
-- Predictive Layer 1 (environment), Layer 2 (phase), Layer 3 (entry proposal).
+- Predictive Layer 1 (environment), Layer 2 (phase), and Layer 3 (entry proposal).
 - Layer 4 is deterministic risk authorization with absolute veto authority.
-- Layer 3B/Sentinel is removed from the current pipeline.
+- News feeds, economic-event calendars, news sentiment, and news-driven trading controls are excluded from HATS.
 - Paper mode by default. Canonical candle ingestion and persistence are implemented, but no live OHLCV provider or broker adapter is active.
 - Entry orders are limit-only; an unfilled entry expires. No market-order fallback. Protective stop/exit mechanisms are distinct from entry type.
 - Layer settings are editable in the frontend, validated by the backend, and activated only after review and explicit confirmation.
-- Active configuration, version snapshots, pending drafts, audit events, market candles and market-data quality events are stored in a database. SQLite is the local default; PostgreSQL is supported.
+- Active configuration, version snapshots, pending drafts, audit records, market candles and market-data quality records are stored in a database. SQLite is the local default; PostgreSQL is supported.
 
 ## Run in Codespaces or locally
 

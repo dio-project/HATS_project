@@ -1,10 +1,19 @@
 # Architecture baseline
 
-Layer 1 predicts environment/regime. Layer 2 predicts phase eligibility. Layer 3 produces an entry proposal, never a broker command. Layer 4 is deterministic risk authorization and has absolute veto authority. Layer 3B/Sentinel is intentionally absent from the current pipeline and can be added later as an asynchronous component.
+Layer 1 predicts environment/regime. Layer 2 predicts market phase. Layer 3 produces a tactical entry proposal and never issues a broker command. Layer 4 is deterministic risk authorization with absolute veto authority.
+
+## Explicit scope exclusions
+
+HATS has no news/events subsystem. Do not add news-feed ingestion, economic-event calendars, event-impact scoring, news sentiment, news-derived model features, event-window trade restrictions, or news-driven position liquidation to the architecture. Predictive and risk decisions use validated market, account, and execution data only. Market-derived volatility and environmental instability remain in scope.
+
+This exclusion applies to external news and scheduled economic events. It does not prohibit internal software events, market-data quality records, configuration audit records, or replayable processing messages; those are operational infrastructure, not a trading news/events layer.
+
+## Execution boundary
 
 The broker adapter must accept only an authorized command produced after Layer 4 checks. This scaffold has no broker execution implementation. Paper mode is the default. Unfilled limit entries expire; market-order fallback is prohibited. Protective exits are separate from entry-order type and should use supported broker protection mechanisms where possible.
 
 ## Frontend configuration lifecycle
+
 1. Load active config/version.
 2. Edit typed settings in the frontend.
 3. Backend validates a draft against the expected active version.
@@ -18,8 +27,8 @@ Fail closed for new entries if market data, account/risk state or required model
 
 Planned boundaries: apps/web (control plane), apps/api (configuration/orchestration), packages/contracts, packages/market-data, packages/model-adapters, packages/broker-adapters, crates/hats-risk (Rust deterministic risk), tests (unit/contract/integration/property/end-to-end). Start as a modular monolith. PostgreSQL is durable source of truth; cache/event infrastructure is not authoritative.
 
-
 ## Feature pipeline
+
 The shared feature pipeline consumes source-specific, closed canonical candles and persists immutable, versioned snapshots. Layer 1, Layer 2, and Layer 3 receive separate projections over the same deterministic core calculations. Feature availability is not a strategy decision or risk authorization. A model adapter must validate feature-set version, warm-up, freshness, nullability, and training/serving compatibility before inference. Layer 4 remains isolated from feature calculations and retains absolute veto authority.
 
 Feature computation is currently an explicit development API operation, not an automatic ingestion side effect. Production should use a durable event/outbox or equivalent replayable work queue and an idempotent feature worker; ingestion must not depend on model/feature latency. Worker restart, duplicate delivery, poison messages, backpressure, and dead-letter recovery require explicit operational policies before live use.

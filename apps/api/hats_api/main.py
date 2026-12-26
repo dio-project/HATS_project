@@ -215,7 +215,6 @@ def system_status():
     return {
         "execution_mode": active.layer4.execution_mode,
         "pipeline": ["market_data", "features", "layer1", "layer2", "layer3", "layer4_risk"],
-        "layer3b_enabled": False,
         "broker_connected": False,
         "trading_enabled": False,
         "note": "Market-data and feature snapshots are available; features are not wired to model inference, and no provider or broker execution is active.",
