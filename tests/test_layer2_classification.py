@@ -96,7 +96,7 @@ def test_low_confidence_and_low_margin_abstain():
     result = classify_phase(
         model_input(),
         probabilities(confidence=Decimal("0.30")),
-        direction=DirectionClass.BULLISH,
+        layer1_assessment=layer1_context(model_input()),
         model_artifact_sha256=ARTIFACT,
         policy=policy(),
         available_at_utc=NOW,
@@ -112,7 +112,7 @@ def test_directional_phase_abstains_without_directional_layer1_context():
     result = classify_phase(
         model_input(),
         probabilities(),
-        direction=DirectionClass.NEUTRAL,
+        layer1_assessment=layer1_context(model_input(), DirectionClass.NEUTRAL),
         model_artifact_sha256=ARTIFACT,
         policy=policy(),
         available_at_utc=NOW,
