@@ -8,6 +8,8 @@ from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
 from hats_api.layer4.contracts import (
     AccountReconciliationStatus,
     Layer4RiskPolicy,
+    ManualBlackoutConfiguration,
+    ManualBlackoutWindow,
     RiskAccountSnapshot,
     RiskInstrumentMetadata,
     RiskMarketSnapshot,
@@ -43,6 +45,15 @@ SESSION = TradingSessionWindow(
     session_open_utc=NOW - timedelta(hours=4),
     session_close_utc=NOW + timedelta(hours=6),
 )
+
+
+
+def blackout_configuration(windows=()):
+    return ManualBlackoutConfiguration(
+        version=1,
+        windows=tuple(windows),
+        updated_at_utc=NOW - timedelta(seconds=1),
+    )
 
 
 def policy():
@@ -157,7 +168,9 @@ def test_layer4_authorizes_bounded_quantity_and_owns_protective_prices():
         instrument(),
         market(),
         session=SESSION,
+        blackout_configuration=blackout_configuration(),
         now_utc=NOW,
+        blackout_configuration=blackout_configuration(),
     )
 
     assert decision.authorized is True
@@ -247,6 +260,7 @@ def test_layer4_requires_exact_broker_session_and_preclose_cutoff():
         instrument(),
         market(),
         session=None,
+        blackout_configuration=blackout_configuration(),
         now_utc=NOW,
     )
     assert no_schedule.veto_reasons == ("broker_session_schedule_unavailable",)
@@ -315,6 +329,7 @@ def test_layer4_position_guard_uses_same_session_close_policy():
         (entry, stop),
         policy(),
         now_utc=cutoff,
+        blackout_configuration=blackout_configuration(),
     )
     assert decision.halt_new_entries is True
     assert decision.force_flatten is True
@@ -549,6 +564,7 @@ def test_position_guard_requests_immediate_flatten_when_session_schedule_missing
         (entry,),
         policy(),
         now_utc=NOW,
+        blackout_configuration=blackout_configuration(),
     )
     assert decision.intraday_status is IntradayCloseStatus.SCHEDULE_UNAVAILABLE
     assert decision.force_flatten is True
