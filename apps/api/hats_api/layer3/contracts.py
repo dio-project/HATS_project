@@ -527,11 +527,11 @@ class Layer3Decision(ImmutableLayer3Model):
     source_assessment_id: str
     layer2_decision_id: str
     feature_vector_id: str
-    model_id: str
-    model_version: str
+    model_id: str = Field(min_length=1, max_length=100)
+    model_version: str = Field(min_length=1, max_length=100)
     artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    calibration_version: str
-    cost_model_version: str
+    calibration_version: str = Field(min_length=1, max_length=100)
+    cost_model_version: str = Field(min_length=1, max_length=100)
     reference_time_utc: datetime
     available_at_utc: datetime
     status: Layer3DecisionStatus
