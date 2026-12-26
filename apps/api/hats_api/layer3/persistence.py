@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -22,7 +23,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 from hats_api.layer3.contracts import Layer3LimitOrderProposal
 from hats_api.layer3.lifecycle import (
     ExecutionFill,
-    Layer3LifecycleError,
     OrderLifecycle,
     OrderLifecycleStatus,
 )
@@ -134,9 +134,7 @@ def _lifecycle_from_record(record: Layer3OrderLifecycleRecord) -> OrderLifecycle
         ),
         status=OrderLifecycleStatus(record.status),
         execution_ids=frozenset(json.loads(record.execution_ids_json)),
-        updated_at_utc=__import__("datetime").datetime.fromisoformat(
-            record.updated_at_utc
-        ),
+        updated_at_utc=datetime.fromisoformat(record.updated_at_utc),
     )
 
 
@@ -236,6 +234,16 @@ class Layer3Store:
                     Layer3OrderLifecycleRecord.client_order_id == client_order_id
                 )
             )
+            if existing is None:
+                existing_proposal_order = session.scalar(
+                    select(Layer3OrderLifecycleRecord).where(
+                        Layer3OrderLifecycleRecord.proposal_id == proposal_id
+                    )
+                )
+                if existing_proposal_order is not None:
+                    raise Layer3PersistenceConflict(
+                        "a lifecycle already exists for this proposal"
+                    )
             if existing is not None:
                 lifecycle = _lifecycle_from_record(existing)
                 if (
@@ -251,6 +259,15 @@ class Layer3Store:
             proposal = Layer3LimitOrderProposal.model_validate(
                 json.loads(proposal_record.payload_json)
             )
+            if (
+                submitted_at_utc.tzinfo is None
+                or submitted_at_utc.utcoffset() is None
+                or submitted_at_utc.astimezone(UTC) >= proposal.expires_at_utc
+                or submitted_at_utc.astimezone(UTC) >= proposal.session_close_at_utc
+            ):
+                raise Layer3PersistenceError(
+                    "proposal is expired or outside its intraday session"
+                )
             lifecycle = OrderLifecycle.submitted(
                 client_order_id=client_order_id,
                 proposal=proposal,
