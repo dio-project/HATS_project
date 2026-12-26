@@ -7,6 +7,7 @@ import os
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -421,7 +422,8 @@ class Layer4ExitOrderPlan(BaseModel):
     time_in_force: str = Field(default="IOC", pattern=r"^IOC$")
     trigger: ExitTrigger
     emergency: bool
-    retain_protective_orders_until_flat: bool = True
+    retain_protective_orders_until_flat: Literal[True] = True
+    reduce_only: Literal[True] = True
     issued_at_utc: datetime
     session_close_at_utc: datetime
 
