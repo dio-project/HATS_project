@@ -353,14 +353,30 @@ hard-coded values. Their production values remain subject to chronological
 validation. The engine consumes immutable assessment envelopes and does not
 persist history itself.
 
+## Transition propagation
+
+The `transitions` module compares consecutive immutable Layer 1 assessment
+envelopes and emits deterministic events for published-class entry, change,
+and explicit abstention, plus cross-timeframe relationship, severity,
+availability, and disagreement-persistence transitions. Candidate-only
+changes do not emit events because hysteresis may intentionally retain the
+previous published class. A missing current dimension result is not treated
+as an abstention; the current assessment must contain an explicit abstaining
+dimension result.
+
+Event IDs are deterministic from the current assessment ID, event type,
+dimension, and timeframe, allowing a downstream event store to enforce
+idempotency during replay. This module validates chronological and availability
+ordering but does not persist events or mutate prior assessments.
+
 ## Implementation sequence
 
 1. Domain contracts and invariant tests.
 2. Canonical market-data primitives and feature contracts.
-3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented. Model training, temperature fitting/validation, candidate approval, transition propagation, persistence/replay, and monitoring remain pending.
-4. Model adapters, calibration, ensemble health, disagreement, and abstention.
-5. Transition propagation and cross-timeframe event integration.
-6. Completed-candle orchestration, idempotency, persistence, replay, and monitoring.
+3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented.
+4. Approved calibration application, exact-subset probability ensembling, dimension classification, abstention, and publication hysteresis are implemented. Model adapters, training, calibration fitting/validation, and candidate approval remain pending.
+5. Hierarchical cross-timeframe assessment and deterministic transition-event generation are implemented.
+6. Completed-candle orchestration, event persistence, idempotency, replay, and monitoring remain pending.
 7. Chronological validation and shadow-mode acceptance.
 
 The existing shared hats_api.features pipeline remains the common
