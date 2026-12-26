@@ -75,8 +75,8 @@ def build_layer3_decision(
         reasons.append("distribution_shift_detected")
     if prediction.model_disagreement > policy.maximum_model_disagreement:
         reasons.append("model_disagreement_exceeded")
-    if context.now_utc >= context.session_close_utc:
-        reasons.append("session_closed")
+    if prediction.available_at_utc >= context.session_close_utc:
+        reasons.append("prediction_after_session_close")
 
     side = max(Layer3Side, key=lambda item: prediction.side_probabilities[item])
     if side is Layer3Side.ABSTAIN:
@@ -118,7 +118,7 @@ def build_layer3_decision(
     spread_ticks = context.quote.spread / context.instrument.tick_size
     if spread_ticks > policy.maximum_spread_ticks:
         reasons.append("spread_exceeds_maximum")
-    quote_age = context.now_utc - context.quote.timestamp_utc
+    quote_age = prediction.available_at_utc - context.quote.timestamp_utc
     quote_age_seconds = (
         Decimal(quote_age.days * 86400)
         + Decimal(quote_age.seconds)
@@ -140,7 +140,9 @@ def build_layer3_decision(
             reasons.append("invalid_limit_price")
         else:
             expiry = min(
-                context.now_utc + timedelta(seconds=policy.maximum_order_lifetime_seconds),
+                prediction.available_at_utc + timedelta(
+                    seconds=policy.maximum_order_lifetime_seconds
+                ),
                 context.session_close_utc,
             )
             proposal_identity = {
