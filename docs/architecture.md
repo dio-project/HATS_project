@@ -1,6 +1,6 @@
 # Architecture baseline
 
-Layer 1 predicts environment/regime. Layer 2 classifies five mutually exclusive 1H tactical phases (trend continuation, trend pullback, range rotation, breakout, no-trade) using the aligned Layer 1 Micro direction. Layer 3 produces a tactical entry proposal and never issues a broker command. Layer 4 is deterministic risk authorization with absolute veto authority.
+Layer 1 predicts environment/regime. Layer 2 classifies five mutually exclusive 1H tactical phases (trend continuation, trend pullback, range rotation, breakout, no-trade) using the aligned Layer 1 Micro direction. Layer 3 produces a passive, expiring limit-order proposal, tracks OMS-fed partial fills and signal-decay cancellations, and never issues a broker command. Layer 4 is deterministic risk authorization with absolute veto authority.
 
 ## Explicit scope exclusions
 
