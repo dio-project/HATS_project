@@ -178,7 +178,7 @@ def test_position_carried_into_current_session_is_closed_immediately():
     assert result.status is IntradayCloseStatus.CARRIED_POSITION
     assert result.block_new_entries is True
     assert result.close_position_ids == ("position-1",)
-    assert result.cancel_pending_entry_ids == ("entry-1",)
+    assert result.cancel_pending_entry_ids == ("entry-carried",)
     assert result.close_deadline_utc == OPEN + timedelta(minutes=5)
     assert result.escalation is IntradayEscalation.POSITION_CARRIED_IN
 
@@ -230,7 +230,7 @@ def test_outside_session_blocks_entries_and_cancels_pending_entries():
     )
     assert result.status is IntradayCloseStatus.OUTSIDE_SESSION
     assert result.block_new_entries is True
-    assert result.cancel_pending_entry_ids == ("entry-1",)
+    assert result.cancel_pending_entry_ids == ("entry-before-open",)
     assert result.close_position_ids == ()
 
 
