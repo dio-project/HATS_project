@@ -10,7 +10,6 @@ from hats_api.layer1.swing_detection import (
     detect_confirmed_swings,
 )
 
-
 START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
@@ -28,7 +27,7 @@ def test_initial_up_move_confirms_low_only_after_threshold():
     assert len(result) == 1
     swing = result[0]
     assert swing.swing_type is SwingType.LOW
-    assert swing.price == Decimal("100")
+    assert swing.price == Decimal(100)
     assert swing.occurrence_index == 0
     assert swing.confirmation_index == 2
     assert swing.occurrence_time_utc < swing.confirmed_at_utc
@@ -42,7 +41,7 @@ def test_uptrend_pivot_high_is_not_available_until_reversal():
     )
     assert [item.swing_type for item in result] == [SwingType.LOW, SwingType.HIGH]
     high = result[1]
-    assert high.price == Decimal("104")
+    assert high.price == Decimal(104)
     assert high.occurrence_index == 2
     assert high.confirmation_index == 4
 
@@ -58,7 +57,7 @@ def test_swings_alternate_and_unconfirmed_final_extreme_is_omitted():
         SwingType.LOW,
         SwingType.HIGH,
     ]
-    assert result[-1].price == Decimal("104")
+    assert result[-1].price == Decimal(104)
     assert result[-1].confirmation_index == 4
 
 
@@ -69,7 +68,7 @@ def test_initialization_tracks_the_actual_extreme_before_direction_is_known():
     )
     assert len(result) == 1
     assert result[0].swing_type is SwingType.LOW
-    assert result[0].price == Decimal("99")
+    assert result[0].price == Decimal(99)
     assert result[0].occurrence_index == 1
     assert result[0].confirmation_index == 3
 
@@ -103,7 +102,7 @@ def test_invalid_reversal_threshold_is_rejected(threshold):
 
 def test_price_observation_rejects_invalid_close():
     with pytest.raises(SwingDetectionError):
-        PriceObservation(START, Decimal("0"))
+        PriceObservation(START, Decimal(0))
 
 
 def test_insufficient_observations_produce_no_synthetic_swings():
