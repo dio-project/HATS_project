@@ -65,6 +65,7 @@ class ModelPrediction:
             raise EnsembleError("timeframe must be a Layer1Timeframe")
         if not isinstance(self.model_id, str) or not self.model_id.strip():
             raise EnsembleError("model_id must be a non-empty string")
+        object.__setattr__(self, "model_id", self.model_id.strip())
         if not isinstance(self.calibration_status, CalibrationStatus):
             raise EnsembleError("calibration_status must be a CalibrationStatus")
         if not isinstance(self.model_healthy, bool):
@@ -74,6 +75,7 @@ class ModelPrediction:
         if self.calibration_status is CalibrationStatus.CALIBRATED:
             if not isinstance(self.calibration_version, str) or not self.calibration_version.strip():
                 raise EnsembleError("calibrated outputs require a calibration version")
+            object.__setattr__(self, "calibration_version", self.calibration_version.strip())
 
         if self.probabilities is None:
             if (
@@ -153,13 +155,25 @@ class EnsemblePrediction:
             raise EnsembleError("timeframe must be a Layer1Timeframe")
         if not isinstance(self.availability, AssessmentAvailability):
             raise EnsembleError("availability must be an AssessmentAvailability")
-        if len(self.source_model_ids) != len(self.source_model_families):
-            raise EnsembleError("model IDs and model families must have equal lengths")
-        if len(self.source_model_ids) != len(set(self.source_model_ids)):
-            raise EnsembleError("source model IDs must be unique")
-        if len(self.source_model_families) != len(set(self.source_model_families)):
+
+        model_ids = tuple(self.source_model_ids)
+        model_families = tuple(self.source_model_families)
+        calibration_versions = tuple(self.calibration_versions)
+        reasons = tuple(self.abstention_reasons)
+        object.__setattr__(self, "source_model_ids", model_ids)
+        object.__setattr__(self, "source_model_families", model_families)
+        object.__setattr__(self, "calibration_versions", calibration_versions)
+        object.__setattr__(self, "abstention_reasons", reasons)
+
+        if len(model_ids) != len(model_families) or len(model_ids) != len(calibration_versions):
+            raise EnsembleError("model provenance sequences must have equal lengths")
+        if len(model_ids) != len(set(model_ids)) or any(not item for item in model_ids):
+            raise EnsembleError("source model IDs must be unique and non-empty")
+        if len(model_families) != len(set(model_families)):
             raise EnsembleError("source model families must be unique")
-        if len(self.abstention_reasons) != len(set(self.abstention_reasons)):
+        if any(not isinstance(item, ModelFamily) for item in model_families):
+            raise EnsembleError("source model families must be ModelFamily values")
+        if len(reasons) != len(set(reasons)):
             raise EnsembleError("abstention reasons must be unique")
 
         values = dict(self.probabilities)
@@ -169,14 +183,26 @@ class EnsemblePrediction:
         else:
             if set(values) != set(_DIMENSION_LABELS[self.dimension]):
                 raise EnsembleError("available ensemble must publish every target class")
-            if self.model_disagreement is None or not self.model_disagreement.is_finite():
+            for label, probability in values.items():
+                if not isinstance(probability, Decimal) or not probability.is_finite():
+                    raise EnsembleError(f"ensemble probability for {label} must be finite Decimal")
+                if not Decimal(0) <= probability <= Decimal(1):
+                    raise EnsembleError("ensemble probabilities must be within [0, 1]")
+            if abs(sum(values.values(), Decimal(0)) - Decimal(1)) > _PROBABILITY_TOLERANCE:
+                raise EnsembleError("ensemble probabilities must sum to one")
+            if (
+                not isinstance(self.model_disagreement, Decimal)
+                or not self.model_disagreement.is_finite()
+            ):
                 raise EnsembleError("available ensemble requires finite model disagreement")
             if not Decimal(0) <= self.model_disagreement <= Decimal(1):
                 raise EnsembleError("model disagreement must be within [0, 1]")
-            if len(self.source_model_ids) != (
+            if len(model_ids) != (
                 3 if self.availability is AssessmentAvailability.FULL else 2
             ):
                 raise EnsembleError("ensemble availability does not match model count")
+            if any(not version for version in calibration_versions):
+                raise EnsembleError("available ensemble requires calibration provenance")
         object.__setattr__(self, "probabilities", MappingProxyType(values))
 
 
