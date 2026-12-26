@@ -95,7 +95,6 @@ def calculate(
         midpoint_bars=default_bars if bars is None else bars,
         spread_observations=default_spreads if spreads is None else spreads,
         config=small_config(),
-        **kwargs,
     )
 
 
