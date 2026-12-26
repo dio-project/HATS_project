@@ -54,15 +54,19 @@ Stop and target prices are tick-aligned and placed on the correct side of the
 entry. BUY stops round down and targets round up; SELL stops round up and
 targets round down. The reward/risk multiple cannot be below 1.0.
 
-The authorization is content-addressed and records the exact account snapshot,
-policy version, market quote, conversion rate, position quantity, stop, target,
-risk, notional, margin, slippage cap, and session expiry.
+Every risk decision (veto or authorization) persists the complete immutable
+account snapshot, market snapshot, policy, and intraday-close decision as
+content-addressed evidence. The authorization additionally records the
+evidence digest, exact market quote, conversion rate, position quantity, stop,
+target, risk, notional, margin, slippage cap, and session expiry.
 
 ## Execution boundary
 
 The risk engine returns either a veto with explicit reasons or a
 Layer4Authorization. It does not call a broker. The OMS accepts quantity and
-authorization identity only from this output. Broker submission, acknowledgments,
+authorization identity only from this output and verifies the persisted
+authorization, evidence digest, protective prices, policy version, account
+snapshot, and expiry before creating execution state. Broker submission, acknowledgments,
 fill reconciliation, protective-order placement, and emergency close execution
 remain separate supervised adapters.
 
