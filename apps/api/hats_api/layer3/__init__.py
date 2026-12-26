@@ -1,10 +1,10 @@
 """Layer 3 tactical limit-entry proposal domain."""
 from hats_api.layer3.cancellation import evaluate_proposal_cancellation
 from hats_api.layer3.contracts import (
-    Layer3CancelReason,
     Layer3CancellationDecision,
     Layer3CancellationPolicy,
     Layer3CancellationStatus,
+    Layer3CancelReason,
     Layer3Decision,
     Layer3DecisionPolicy,
     Layer3DecisionStatus,
