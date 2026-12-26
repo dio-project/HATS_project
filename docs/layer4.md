@@ -33,6 +33,12 @@ requires every deployment threshold:
 - `HATS_L4_MINIMUM_REWARD_RISK_RATIO`
 - `HATS_L4_MAX_ENTRY_DRIFT_ATR`
 
+A versioned manual blackout configuration is also mandatory. An explicit
+empty configuration means no operator-declared blackout windows; a missing
+configuration vetoes new entries. Active windows block new entries and cancel
+pending entry orders, but do not independently close existing positions.
+There is no external news/calendar dependency.
+
 Missing, malformed, non-finite or internally inconsistent thresholds prevent
 policy construction. Stop/target geometry must meet the configured minimum
 reward/risk ratio. No risk percentage, daily loss, leverage or trade-count
@@ -85,6 +91,9 @@ digest and broker session identity.
 their SHA-256 digest. A receipt can be consumed once for one OMS client order
 ID. Retrying the same client order ID is idempotent; reusing the receipt for a
 different order is rejected.
+
+The blackout configuration is persisted with a monotonic version and digest.
+The selected version and digest are embedded in every authorization receipt.
 
 The intended OMS sequence is:
 
