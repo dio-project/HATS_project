@@ -36,8 +36,8 @@ from hats_api.layer4.persistence import (
     Layer4RiskPersistenceConflict,
     Layer4RiskPersistenceError,
     Layer4RiskStore,
-    Layer4OrderAuthorizationService,
 )
+from hats_api.layer4.service import Layer4OrderAuthorizationService
 from hats_api.storage import ConfigStore
 
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
