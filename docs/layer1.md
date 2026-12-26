@@ -594,3 +594,11 @@ lags reject the history; feature/input coverage shortfalls mark it degraded.
 All acceptance thresholds are caller-supplied. This is a data-quality and
 causality gate for offline evaluation/training preparation, not model
 validation, strategy approval, or permission to trade.
+
+
+### Assessment source provenance
+
+Persisted Layer 1 assessments retain their originating market-data source.
+Legacy assessments that predate this field deserialize as
+`legacy-unknown`; they are not eligible for source-bound Layer 2 joins and
+must be recomputed from source-specific inputs.
