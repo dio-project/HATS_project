@@ -6,6 +6,7 @@ creates orders, applies risk limits, or authorizes execution.
 from __future__ import annotations
 
 import re
+from decimal import InvalidOperation
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -84,7 +85,7 @@ class Layer2FeatureVector(ImmutableLayer2Model):
             if isinstance(value, str):
                 try:
                     value = Decimal(value)
-                except Exception as exc:
+                except InvalidOperation as exc:
                     raise ValueError(f"feature {key} must be Decimal") from exc
             if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
                 raise ValueError(f"feature {key} must be Decimal")
@@ -136,7 +137,19 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
         cls,
         values: Mapping[MarketPhase, Decimal],
     ) -> Mapping[MarketPhase, Decimal]:
-        copied = dict(values)
+        copied = {}
+        for raw_phase, raw_probability in values.items():
+            try:
+                phase = (
+                    raw_phase
+                    if isinstance(raw_phase, MarketPhase)
+                    else MarketPhase(raw_phase)
+                )
+            except ValueError as exc:
+                raise ValueError("probability keys must be MarketPhase values") from exc
+            if phase in copied:
+                raise ValueError("phase probabilities must not contain duplicate classes")
+            copied[phase] = raw_probability
         if set(copied) != set(MarketPhase):
             raise ValueError("probabilities must contain every market phase exactly once")
         for phase, probability in tuple(copied.items()):
@@ -163,6 +176,13 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
             value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
             raise ValueError("model_disagreement must be Decimal")
+        return value
+
+    @field_validator("model_healthy", "distribution_shift_detected", mode="before")
+    @classmethod
+    def validate_health_flags(cls, value: bool) -> bool:
+        if not isinstance(value, bool):
+            raise ValueError("model health and shift indicators must be boolean")
         return value
 
     @model_validator(mode="after")
