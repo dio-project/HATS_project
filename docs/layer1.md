@@ -403,7 +403,10 @@ quotes are retained with explicit quality events; future timestamps beyond
 the allowed clock-skew window are rejected.
 
 The quote API exposes source-specific bounded half-open time-range retrieval
-and per-instrument/per-source freshness health. Quote freshness has a separate
+and per-instrument/per-source freshness health. Retrieval probes one row beyond
+the requested limit and raises an explicit error instead of returning a
+silently truncated quote sequence; callers must split oversized ranges until
+a paginated reader is implemented. Quote freshness has a separate
 threshold from candle staleness; until that threshold is explicitly configured,
 quote health reports UNCONFIGURED and is not trading-input eligible. Volume is
 intentionally not inferred or stored as traded Forex volume.
