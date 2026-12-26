@@ -622,6 +622,8 @@ def make_layer4_authorized_decision(authorization, *, evaluated_at):
     )
     identity = {
         "proposal_id": authorization.proposal_id,
+        "account_snapshot_id": authorization.account_snapshot_id,
+        "policy_version": authorization.policy_version,
         "status": Layer4RiskStatus.AUTHORIZED.value,
         "authorization_id": authorization.authorization_id,
         "reasons": (),
@@ -643,6 +645,8 @@ def make_layer4_authorized_decision(authorization, *, evaluated_at):
     return Layer4RiskDecision(
         decision_id=decision_id,
         proposal_id=authorization.proposal_id,
+        account_snapshot_id=authorization.account_snapshot_id,
+        policy_version=authorization.policy_version,
         status=Layer4RiskStatus.AUTHORIZED,
         authorization=authorization,
         reasons=(),
