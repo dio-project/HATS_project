@@ -1,12 +1,12 @@
 """Pure Layer 1 feature orchestration for one instrument and analytical timeframe."""
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import pairwise
-import re
 
 from hats_api.layer1.contracts import FeatureValue, Layer1Timeframe
 from hats_api.layer1.direction_features import (
