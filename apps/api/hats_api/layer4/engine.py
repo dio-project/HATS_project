@@ -555,36 +555,9 @@ class Layer4RiskEngine:
             }
         )
         proposal_digest = _digest(proposal.model_dump(mode="json"))
-        payload = {
-            "authorization_id": authorization_id,
-            "proposal_id": proposal.proposal_id,
-            "account_id": account.account_id,
-            "symbol": proposal.symbol,
-            "source": proposal.source,
-            "side": proposal.side.value,
-            "authorized_quantity": str(quantity),
-            "entry_price": str(proposal.limit_price),
-            "stop_loss_price": str(stop_price),
-            "take_profit_price": str(target_price),
-            "risk_budget": str(risk_budget),
-            "expected_max_loss": str(expected_max_loss),
-            "notional_account_currency": str(notional),
-            "projected_leverage": str(projected_leverage),
-            "issued_at_utc": now.isoformat(),
-            "expires_at_utc": expires_at.isoformat(),
-            "session_close_at_utc": session.session_close_utc.isoformat(),
-            "session_id": session.session_id,
-            "session_schedule_version": session.schedule_version,
-            "blackout_config_version": blackout_configuration.version,
-            "blackout_config_sha256": blackout_configuration.sha256,
-            "policy_sha256": policy_digest,
-            "proposal_sha256": proposal_digest,
-            "account_snapshot_at_utc": account.as_of_utc.isoformat(),
-            "market_snapshot_at_utc": market.quote_available_at_utc.isoformat(),
-        }
         authorization = Layer4RiskAuthorization(
             authorization_id=authorization_id,
-            authorization_sha256=_digest(payload),
+            authorization_sha256="0" * 64,
             proposal_id=proposal.proposal_id,
             account_id=account.account_id,
             symbol=proposal.symbol,
@@ -609,6 +582,11 @@ class Layer4RiskEngine:
             proposal_sha256=proposal_digest,
             account_snapshot_at_utc=account.as_of_utc,
             market_snapshot_at_utc=market.quote_available_at_utc,
+        )
+        authorization_payload = authorization.model_dump(mode="json")
+        authorization_payload.pop("authorization_sha256")
+        authorization = authorization.model_copy(
+            update={"authorization_sha256": _digest(authorization_payload)}
         )
         return Layer4RiskDecision(authorization, ())
 
