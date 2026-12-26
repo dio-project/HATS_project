@@ -106,9 +106,9 @@ class Layer2FeatureVector(ImmutableLayer2Model):
                 try:
                     value = Decimal(value)
                 except InvalidOperation as exc:
-                    raise ValueError(f"feature {key} must be Decimal")  # noqa: TRY004 from exc
+                    raise ValueError(f"feature {key} must be Decimal") from exc  # noqa: TRY004
             if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
-                raise ValueError(f"feature {key} must be Decimal")
+                raise ValueError(f"feature {key} must be Decimal")  # noqa: TRY004
             if not value.is_finite() or not Decimal(0) <= value <= Decimal(1):
                 raise ValueError(f"feature {key} must be finite and within [0, 1]")
             copied[key] = value
@@ -189,22 +189,20 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
                     else MarketPhase(raw_phase)
                 )
             except ValueError as exc:
-                raise ValueError("probability keys must be MarketPhase values")  # noqa: TRY004 from exc
+                raise ValueError("probability keys must be MarketPhase values") from exc  # noqa: TRY004
             if phase in copied:
                 raise ValueError("phase probabilities must not contain duplicate classes")
             copied[phase] = raw_probability
         if set(copied) != set(MarketPhase):
             raise ValueError("probabilities must contain every market phase exactly once")
         for phase, probability in tuple(copied.items()):
-            if not isinstance(phase, MarketPhase):
-                raise ValueError("probability keys must be MarketPhase values")
             if isinstance(probability, str):
                 try:
                     probability = Decimal(probability)
                 except Exception as exc:
-                    raise ValueError(f"probability for {phase.value} must be Decimal")  # noqa: TRY004 from exc
+                    raise ValueError(f"probability for {phase.value} must be Decimal") from exc  # noqa: TRY004
             if isinstance(probability, (bool, float)) or not isinstance(probability, Decimal):
-                raise ValueError(f"probability for {phase.value} must be Decimal")
+                raise ValueError(f"probability for {phase.value} must be Decimal")  # noqa: TRY004
             if not probability.is_finite() or not Decimal(0) <= probability <= Decimal(1):
                 raise ValueError("probabilities must be finite and within [0, 1]")
             copied[phase] = probability
