@@ -3,7 +3,6 @@ from decimal import Decimal
 
 import pytest
 
-from hats_api.layer1.contracts import Layer1Timeframe, MarketDimension, ModelFamily
 from hats_api.layer1.calibration import (
     CalibrationArtifactStatus,
     CalibrationError,
@@ -11,6 +10,7 @@ from hats_api.layer1.calibration import (
     TemperatureCalibrationArtifact,
     apply_temperature_calibration,
 )
+from hats_api.layer1.contracts import Layer1Timeframe, MarketDimension, ModelFamily
 from hats_api.layer1.ensemble import CalibrationStatus
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
