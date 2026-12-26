@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from hats_api.layer1.contracts import FeatureEligibility, MissingReason
-from hats_api.layer1.swing_detection import detect_confirmed_swings, PriceObservation
+from hats_api.layer1.swing_detection import PriceObservation, detect_confirmed_swings
 from hats_api.layer1.trend_structure_features import (
     TREND_STRUCTURE_FEATURE_DEFINITIONS,
     TrendStructureFeatureError,
