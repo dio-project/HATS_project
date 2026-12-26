@@ -66,6 +66,7 @@ def _payload(batch: Layer1FeatureBatch) -> tuple[str, str, str]:
             "feature_values": [
                 value.model_dump(mode="json") for value in batch.feature_values
             ],
+            "feature_config_digest": batch.feature_config_digest,
             "swing_count": batch.swing_count,
             "input_bar_count": batch.input_bar_count,
             "input_spread_count": batch.input_spread_count,
@@ -98,6 +99,7 @@ def _restore(payload_json: str) -> Layer1FeatureBatch:
         feature_values=tuple(
             FeatureValue.model_validate(item) for item in payload["feature_values"]
         ),
+        feature_config_digest=payload["feature_config_digest"],
         swing_count=payload["swing_count"],
         input_bar_count=payload["input_bar_count"],
         input_spread_count=payload["input_spread_count"],
