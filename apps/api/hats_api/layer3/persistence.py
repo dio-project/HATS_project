@@ -113,7 +113,17 @@ class Layer3DecisionStore:
                 or phase_decision.status != "published"
                 or (
                     proposal_id is not None
-                    and phase_decision.published_phase != decision.proposal.phase.value
+                    and (
+                        phase_decision.published_phase != decision.proposal.phase.value
+                        or assessment.feature_set_version
+                        != decision.proposal.layer1_feature_set_version
+                        or assessment.model_bundle_version
+                        != decision.proposal.layer1_model_bundle_version
+                        or phase_decision.model_id != decision.proposal.layer2_model_id
+                        or phase_decision.model_version != decision.proposal.layer2_model_version
+                        or phase_decision.artifact_sha256
+                        != decision.proposal.layer2_artifact_sha256
+                    )
                 )
             ):
                 raise Layer3PersistenceError(
