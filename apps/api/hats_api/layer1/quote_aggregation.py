@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, DecimalException
+from itertools import pairwise
 
 from hats_api.layer1.environmental_stability_features import SpreadObservation
 from hats_api.layer1.market_primitives import (
@@ -223,13 +224,13 @@ def build_layer1_quote_inputs(
         validate_quote_order(raw_quotes)
     except MarketPrimitiveError as exc:
         raise QuoteAggregationError(str(exc)) from exc
-    for previous, current in zip(quote_tuple, quote_tuple[1:], strict=False):
+    for previous, current in pairwise(quote_tuple):
         if current.available_at_utc < previous.available_at_utc:
             raise QuoteAggregationError("quote availability must be non-decreasing")
     if any(item.available_at_utc > evaluated for item in quote_tuple):
         raise QuoteAggregationError("quote history contains data unavailable at evaluation time")
 
-    for previous, current in zip(interval_tuple, interval_tuple[1:], strict=False):
+    for previous, current in pairwise(interval_tuple):
         if current.open_time_utc < previous.close_time_utc:
             raise QuoteAggregationError("bar intervals must be ordered and non-overlapping")
     if any(item.close_time_utc > evaluated for item in interval_tuple):
