@@ -21,6 +21,12 @@ from hats_api.layer2.features import (
     build_layer2_feature_vector,
 )
 from hats_api.layer2.inference import Layer2Predictor, infer_market_phase
+from hats_api.layer2.labeling import (
+    Layer2ForwardLabelPolicy,
+    Layer2ForwardOutcome,
+    Layer2LabelingError,
+    label_forward_outcome,
+)
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
@@ -36,6 +42,9 @@ __all__ = [
     "Layer2DecisionPolicy",
     "Layer2FeatureProjectionError",
     "Layer2FeatureVector",
+    "Layer2ForwardLabelPolicy",
+    "Layer2ForwardOutcome",
+    "Layer2LabelingError",
     "Layer2PersistenceConflict",
     "Layer2PersistenceError",
     "Layer2PhaseDecision",
@@ -50,5 +59,6 @@ __all__ = [
     "build_layer2_feature_vector",
     "decide_market_phase",
     "infer_market_phase",
+    "label_forward_outcome",
     "split_layer2_dataset",
 ]
