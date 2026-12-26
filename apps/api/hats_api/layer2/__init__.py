@@ -34,16 +34,16 @@ from hats_api.layer2.labeling import (
     Layer2LabelingError,
     label_forward_outcome,
 )
-from hats_api.layer2.manifest_store import (
-    Layer2ModelManifestStore,
-    Layer2ModelRegistryConflict,
-    Layer2ModelRegistryError,
-)
 from hats_api.layer2.manifest import (
     Layer2ModelCompatibilityError,
     Layer2ModelManifest,
     Layer2ModelState,
     validate_layer2_model_compatibility,
+)
+from hats_api.layer2.manifest_store import (
+    Layer2ModelManifestStore,
+    Layer2ModelRegistryConflict,
+    Layer2ModelRegistryError,
 )
 from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
 from hats_api.layer2.persistence import (
