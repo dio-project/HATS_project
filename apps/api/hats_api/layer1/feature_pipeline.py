@@ -1,9 +1,11 @@
 """Pure Layer 1 feature orchestration for one instrument and analytical timeframe."""
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import pairwise
@@ -76,6 +78,44 @@ class Layer1FeatureConfig:
     )
     stability_shock_multiplier: Decimal = DEFAULT_STABILITY_SHOCK_MULTIPLIER
 
+    def __post_init__(self) -> None:
+        for field in fields(self):
+            value = getattr(self, field.name)
+            if field.name.endswith("_lookback_bars") or field.name.endswith("_lookback"):
+                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                    raise Layer1FeaturePipelineError(
+                        f"{field.name} must be a positive integer"
+                    )
+        for name, allow_zero in (
+            ("swing_reversal_threshold", False),
+            ("structure_boundary_tolerance", True),
+            ("stability_shock_multiplier", False),
+        ):
+            value = getattr(self, name)
+            if (
+                isinstance(value, (bool, float))
+                or not isinstance(value, Decimal)
+                or not value.is_finite()
+                or value < 0
+                or (not allow_zero and value == 0)
+            ):
+                qualifier = "non-negative" if allow_zero else "positive"
+                raise Layer1FeaturePipelineError(
+                    f"{name} must be a finite {qualifier} Decimal"
+                )
+
+
+def _feature_config_digest(config: Layer1FeatureConfig) -> str:
+    payload = {
+        field.name: (
+            format(value, "f") if isinstance(value, Decimal) else value
+        )
+        for field in fields(config)
+        for value in (getattr(config, field.name),)
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
 
 @dataclass(frozen=True, slots=True)
 class Layer1FeatureBatch:
@@ -87,6 +127,7 @@ class Layer1FeatureBatch:
     reference_time_utc: datetime | None
     available_at_utc: datetime | None
     feature_values: tuple[FeatureValue, ...]
+    feature_config_digest: str
     swing_count: int
     input_bar_count: int
     input_spread_count: int
@@ -104,6 +145,10 @@ class Layer1FeatureBatch:
                 "feature_values must contain only FeatureValue instances"
             )
         object.__setattr__(self, "feature_values", values)
+        if not re.fullmatch(r"[0-9a-f]{64}", self.feature_config_digest):
+            raise Layer1FeaturePipelineError(
+                "feature_config_digest must be a SHA-256 hex digest"
+            )
         evaluated = _utc(self.evaluated_at_utc, "evaluated_at_utc")
         object.__setattr__(self, "evaluated_at_utc", evaluated)
         if self.reference_time_utc is not None:
@@ -302,6 +347,7 @@ def calculate_layer1_feature_batch(
         reference_time_utc=observations[-1].timestamp_utc if observations else None,
         available_at_utc=max(available_times) if available_times else None,
         feature_values=values,
+        feature_config_digest=_feature_config_digest(config),
         swing_count=len(swings),
         input_bar_count=len(bars),
         input_spread_count=len(spreads),
