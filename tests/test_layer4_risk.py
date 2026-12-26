@@ -84,6 +84,7 @@ def make_account(**overrides):
         "equity": Decimal("100000"),
         "free_margin": Decimal("90000"),
         "daily_start_equity": Decimal("100000"),
+        "daily_peak_equity": Decimal("100000"),
         "daily_realized_pnl": Decimal(0),
         "daily_unrealized_pnl": Decimal(0),
         "daily_trade_count": 2,
@@ -200,6 +201,10 @@ def test_layer4_authorizes_sell_with_stop_and_target_on_correct_sides():
         (
             {"daily_realized_pnl": Decimal("-6000")},
             Layer4VetoReason.DAILY_LOSS_LIMIT,
+        ),
+        (
+            {"daily_peak_equity": Decimal("110000")},
+            Layer4VetoReason.DAILY_DRAWDOWN_LIMIT,
         ),
         (
             {"daily_trade_count": 10},
