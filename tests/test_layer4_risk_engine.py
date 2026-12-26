@@ -986,3 +986,20 @@ def test_layer4_service_rejects_stores_with_different_database_handles(tmp_path)
             layer4_store,
             layer3_store,
         )
+
+
+
+def test_layer4_vetoes_when_execution_costs_destroy_net_reward_risk():
+    decision = Layer4RiskEngine(policy()).authorize(
+        proposal(),
+        account(),
+        instrument(round_trip_cost_per_unit=Decimal("0.0006")),
+        market(),
+        session=SESSION,
+        blackout_configuration=blackout_configuration(),
+        now_utc=NOW,
+    )
+    assert decision.authorized is False
+    assert decision.veto_reasons == (
+        "protective_net_reward_risk_below_policy_after_costs",
+    )
