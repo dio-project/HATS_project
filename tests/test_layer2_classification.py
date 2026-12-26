@@ -63,7 +63,7 @@ def test_phase_classifier_publishes_confident_directional_phase():
     result = classify_phase(
         model_input(),
         probabilities=probabilities(),
-        direction=DirectionClass.BULLISH,
+        layer1_assessment=layer1_context(model_input()),
         model_artifact_sha256=ARTIFACT,
         policy=policy(),
         available_at_utc=NOW,
@@ -82,7 +82,7 @@ def test_no_trade_class_is_published_even_when_other_gates_are_not_met():
     result = classify_phase(
         model_input(),
         probabilities(MarketPhase.NO_TRADE, Decimal("0.30")),
-        direction=DirectionClass.NEUTRAL,
+        layer1_assessment=layer1_context(model_input(), DirectionClass.NEUTRAL),
         model_artifact_sha256=ARTIFACT,
         policy=policy(),
         available_at_utc=NOW,
@@ -135,7 +135,7 @@ def test_classifier_rejects_incomplete_nonfinite_or_unnormalized_probabilities(v
         classify_phase(
             model_input(),
             values,
-            direction=DirectionClass.BULLISH,
+            layer1_assessment=layer1_context(model_input()),
             model_artifact_sha256=ARTIFACT,
             policy=policy(),
             available_at_utc=NOW,
@@ -166,3 +166,41 @@ def test_classifier_rejects_non_1h_or_wrong_layer_inputs():
 def test_phase_policy_rejects_float_thresholds():
     with pytest.raises(PhaseClassificationError, match="Decimal"):
         PhaseDecisionPolicy(0.6, Decimal("0.1"), Decimal("0.8"))
+
+
+
+def layer1_context(model_snapshot, direction=DirectionClass.BULLISH):
+    from hats_api.layer1.contracts import (
+        AssessmentAvailability,
+        DimensionAssessment,
+        FeatureEligibility,
+        Layer1Assessment,
+        Layer1Timeframe,
+        MarketDimension,
+    )
+
+    confidence = Decimal("0.80")
+    remainder = Decimal("0.10")
+    values = {item.value: remainder for item in DirectionClass}
+    values[direction.value] = confidence
+    return Layer1Assessment(
+        assessment_id=f"layer1-{model_snapshot.symbol}-{model_snapshot.candle_close_time_utc.isoformat()}",
+        symbol=model_snapshot.symbol,
+        reference_time_utc=model_snapshot.candle_close_time_utc,
+        available_at_utc=NOW,
+        feature_set_version="layer1-candidate-v1",
+        model_bundle_version="layer1-bundle-1",
+        availability=AssessmentAvailability.DEGRADED,
+        dimensions=(
+            DimensionAssessment(
+                dimension=MarketDimension.DIRECTION,
+                timeframe=Layer1Timeframe.MICRO,
+                candidate_class=direction,
+                published_class=direction,
+                class_probabilities=values,
+                confidence=confidence,
+                candidate_margin=Decimal("0.70"),
+                input_quality=FeatureEligibility.ELIGIBLE,
+            ),
+        ),
+    )
