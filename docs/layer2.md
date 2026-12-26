@@ -124,7 +124,9 @@ calibration slice, and an untouched test partition. One scalar temperature is
 fitted by minimizing calibration negative log-likelihood. The saved model and
 metadata are immutable and marked `candidate`; the serving adapter refuses
 to load candidate artifacts and accepts only checksum-verified artifacts
-explicitly marked `approved`. Hyperparameter selection, calibration, and decision-threshold selection must
+explicitly marked `approved` and whose SHA-256 digest is explicitly
+allowlisted through `HATS_LAYER2_APPROVED_ARTIFACT_SHA256` in the deployment
+environment. Hyperparameter selection, calibration, and decision-threshold selection must
 use walk-forward folds; the final test partition remains untouched until
 model selection is complete. Test accuracy, macro-F1 and log loss are diagnostics,
 not the optimization objective. Live phase thresholds still require a
