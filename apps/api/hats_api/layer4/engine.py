@@ -178,6 +178,11 @@ class Layer4RiskEngine:
 
         if session.symbol != proposal.symbol or session.symbol != market.symbol:
             reasons.append("broker_session_symbol_mismatch")
+        if (
+            account.session_id != session.session_id
+            or account.session_schedule_version != session.schedule_version
+        ):
+            reasons.append("account_session_mismatch")
         if proposal.session_close_at_utc != session.session_close_utc:
             reasons.append("broker_session_mismatch")
         if now < session.session_open_utc:
