@@ -412,3 +412,38 @@ def test_quote_sequence_rejects_boolean_and_float_values():
     payload["sequence"] = 1.5
     with pytest.raises(ValidationError, match="must be an integer"):
         QuoteTickEvent.model_validate(payload)
+
+
+
+def test_quote_range_query_rejects_silent_truncation():
+    service = MarketDataService(store)
+    start = datetime.now(UTC) - timedelta(seconds=10)
+    for index in range(3):
+        service.ingest_quote(
+            quote(
+                timestamp=start + timedelta(seconds=index + 1),
+                sequence=1,
+            )
+        )
+    with pytest.raises(ValueError, match="exceeds the requested limit"):
+        service.get_quotes(
+            "EURUSD",
+            "test-provider",
+            start,
+            start + timedelta(seconds=5),
+            limit=2,
+        )
+
+
+def test_quote_range_limit_requires_a_positive_integer():
+    service = MarketDataService(store)
+    start = datetime.now(UTC) - timedelta(seconds=10)
+    for invalid_limit in (0, True, 1.5):
+        with pytest.raises(ValueError, match="integer between"):
+            service.get_quotes(
+                "EURUSD",
+                "test-provider",
+                start,
+                start + timedelta(seconds=5),
+                limit=invalid_limit,
+            )
