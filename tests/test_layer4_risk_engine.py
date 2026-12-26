@@ -332,7 +332,11 @@ def test_layer4_position_guard_uses_same_session_close_policy():
     )
     cutoff = SESSION.session_close_utc - timedelta(minutes=90)
     decision = evaluate_open_position_guard(
-        account(open_position_count=1, open_order_count=2),
+        account(
+            open_position_count=1,
+            open_order_count=2,
+            as_of_utc=cutoff - timedelta(seconds=1),
+        ),
         SYMBOL,
         SESSION,
         (position,),
@@ -451,6 +455,7 @@ def test_risk_policy_rejects_invalid_stop_target_ratio():
             take_profit_atr=Decimal("2"),
             minimum_reward_risk_ratio=Decimal("1.5"),
             max_entry_drift_atr=Decimal("0.5"),
+            max_limit_offset_atr=Decimal("0.75"),
         )
 
 
