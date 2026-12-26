@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from types import MappingProxyType
@@ -12,7 +12,9 @@ from types import MappingProxyType
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from hats_api.layer1.contracts import ModelFamily
-from hats_api.layer2.contracts import MarketPhase
+from hats_api.layer1.contracts import Layer1Assessment
+from hats_api.layer1.market_primitives import MidpointOHLC
+from hats_api.layer2.contracts import Layer2PhaseDecision, MarketPhase, PhaseDecisionStatus
 
 
 class Layer3Side(StrEnum):
@@ -41,6 +43,9 @@ class Layer3CancelReason(StrEnum):
     PRICE_MOVED = "price_moved"
     QUOTE_SOURCE_CHANGED = "quote_source_changed"
     QUOTE_ORDER_VIOLATION = "quote_order_violation"
+    CONTEXT_CHANGED = "context_changed"
+    INSTRUMENT_SPEC_CHANGED = "instrument_spec_changed"
+    SESSION_CLOSE_CHANGED = "session_close_changed"
 
 
 class Layer3ModelState(StrEnum):
@@ -146,10 +151,12 @@ class Layer3QuoteSnapshot(ImmutableLayer3Model):
 class Layer3EntryContext(ImmutableLayer3Model):
     """All causal context needed for one 1H tactical proposal."""
 
-    assessment: object
-    phase_decision: object
+    model_config = ConfigDict(extra="forbid", frozen=True, arbitrary_types_allowed=True)
+
+    assessment: Layer1Assessment
+    phase_decision: Layer2PhaseDecision
     quote: Layer3QuoteSnapshot
-    candle: object
+    candle: MidpointOHLC
     instrument: Layer3InstrumentSpec
     atr_at_reference: Decimal = Field(gt=0)
     now_utc: datetime
@@ -167,19 +174,6 @@ class Layer3EntryContext(ImmutableLayer3Model):
 
     @model_validator(mode="after")
     def validate_context(self) -> Layer3EntryContext:
-        from hats_api.layer1.contracts import Layer1Assessment
-        from hats_api.layer1.market_primitives import MidpointOHLC
-        from hats_api.layer2.contracts import (
-            Layer2PhaseDecision,
-            PhaseDecisionStatus,
-        )
-
-        if not isinstance(self.assessment, Layer1Assessment):
-            raise TypeError("assessment must be a Layer1Assessment")
-        if not isinstance(self.phase_decision, Layer2PhaseDecision):
-            raise TypeError("phase_decision must be a Layer2PhaseDecision")
-        if not isinstance(self.candle, MidpointOHLC):
-            raise TypeError("candle must be a MidpointOHLC")
         if self.phase_decision.status is not PhaseDecisionStatus.PUBLISHED:
             raise ValueError("Layer 3 requires a published Layer 2 phase")
         if self.phase_decision.published_phase is None:
@@ -206,6 +200,8 @@ class Layer3EntryContext(ImmutableLayer3Model):
             raise ValueError("quote timestamp cannot be in the future")
         if self.now_utc >= self.session_close_utc:
             raise ValueError("new entry context cannot start at or after session close")
+        if self.now_utc - self.assessment.reference_time_utc >= timedelta(hours=1):
+            raise ValueError("Layer 1/2 context is stale after the next 1H execution boundary")
         if self.phase_decision.available_at_utc > self.now_utc:
             raise ValueError("Layer 2 decision cannot be available in the future")
         for price in (self.quote.bid, self.quote.ask):
@@ -519,6 +515,15 @@ class Layer3CancellationPolicy(ImmutableLayer3Model):
 class Layer3CancellationDecision(ImmutableLayer3Model):
     status: Layer3CancellationStatus
     reasons: tuple[Layer3CancelReason, ...]
+
+    @model_validator(mode="after")
+    def validate_reasons(self) -> Layer3CancellationDecision:
+        if self.status is Layer3CancellationStatus.KEEP_WORKING and self.reasons:
+            raise ValueError("KEEP_WORKING must not contain cancellation reasons")
+        if self.status is Layer3CancellationStatus.CANCEL_REMAINDER and not self.reasons:
+            raise ValueError("CANCEL_REMAINDER requires at least one reason")
+        return self
+
     evaluated_at_utc: datetime
 
     @field_validator("evaluated_at_utc")
