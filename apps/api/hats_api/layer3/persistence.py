@@ -9,6 +9,7 @@ from sqlalchemy import ForeignKey, Index, String, Text, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from hats_api.layer1.persistence import Layer1AssessmentRecord
+from hats_api.layer2.contracts import Layer2PhaseDecision
 from hats_api.layer2.persistence import Layer2PhaseDecisionRecord
 from hats_api.layer3.contracts import Layer3Decision, Layer3DecisionStatus
 from hats_api.storage import Base, ConfigStore, utc_now
@@ -103,6 +104,9 @@ class Layer3DecisionStore:
                 raise Layer3SourceNotFound(
                     "Layer 3 requires persisted Layer 1 assessment and Layer 2 decision"
                 )
+            phase_decision_payload = Layer2PhaseDecision.model_validate_json(
+                phase_decision.payload_json
+            )
             if (
                 assessment.symbol != decision.symbol
                 or assessment.reference_time_utc != decision.reference_time_utc.isoformat()
@@ -121,7 +125,7 @@ class Layer3DecisionStore:
                         != decision.proposal.layer1_model_bundle_version
                         or phase_decision.model_id != decision.proposal.layer2_model_id
                         or phase_decision.model_version != decision.proposal.layer2_model_version
-                        or phase_decision.artifact_sha256
+                        or phase_decision_payload.artifact_sha256
                         != decision.proposal.layer2_artifact_sha256
                     )
                 )
