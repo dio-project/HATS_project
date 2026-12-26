@@ -308,3 +308,10 @@ def test_feature_config_rejects_invalid_lookbacks_and_thresholds():
         Layer1FeatureConfig(swing_reversal_threshold=Decimal(0))
     with pytest.raises(Layer1FeaturePipelineError, match="structure_boundary_tolerance"):
         Layer1FeatureConfig(structure_boundary_tolerance=Decimal("-0.01"))
+    with pytest.raises(Layer1FeaturePipelineError, match="structure_boundary_tolerance"):
+        Layer1FeatureConfig(structure_boundary_tolerance=Decimal(1))
+    with pytest.raises(Layer1FeaturePipelineError, match="must not exceed"):
+        Layer1FeatureConfig(
+            volatility_short_lookback=4,
+            volatility_long_lookback=3,
+        )
