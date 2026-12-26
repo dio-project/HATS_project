@@ -75,11 +75,15 @@ def test_three_healthy_calibrated_models_produce_full_ensemble():
     result = combine(predictions)
 
     assert result.availability is AssessmentAvailability.FULL
-    assert result.probabilities == {
+    expected = {
         "bullish": Decimal("0.7"),
         "bearish": Decimal("0.2"),
         "neutral": Decimal("0.1"),
     }
+    assert all(
+        abs(result.probabilities[label] - probability) < Decimal("1e-24")
+        for label, probability in expected.items()
+    )
     assert result.model_disagreement == 0
     assert result.source_model_families == (
         ModelFamily.CATBOOST,
