@@ -103,6 +103,12 @@ from hats_api.layer1.swing_detection import (
     SwingType,
     detect_confirmed_swings,
 )
+from hats_api.layer1.transitions import (
+    Layer1TransitionError,
+    Layer1TransitionEvent,
+    Layer1TransitionType,
+    propagate_layer1_transitions,
+)
 from hats_api.layer1.trend_features import (
     TREND_BASE_FEATURE_DEFINITIONS,
     TrendFeatureDefinition,
@@ -167,6 +173,9 @@ __all__ = [
     "Layer1FeaturePipelineError",
     "Layer1FeatureSpec",
     "Layer1Timeframe",
+    "Layer1TransitionError",
+    "Layer1TransitionEvent",
+    "Layer1TransitionType",
     "MarketDimension",
     "MarketPrimitiveError",
     "MarketStructureFeatureDefinition",
@@ -209,6 +218,7 @@ __all__ = [
     "median",
     "median_absolute_deviation",
     "population_stddev",
+    "propagate_layer1_transitions",
     "rolling_mad",
     "rolling_median",
     "rolling_stddev",
