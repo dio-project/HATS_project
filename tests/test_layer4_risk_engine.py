@@ -78,6 +78,7 @@ def policy():
         take_profit_atr=Decimal("2.0"),
         minimum_reward_risk_ratio=Decimal("1.5"),
         max_entry_drift_atr=Decimal("0.5"),
+        max_limit_offset_atr=Decimal("0.75"),
     )
 
 
@@ -598,6 +599,7 @@ def test_layer4_policy_loads_only_explicit_deployment_thresholds(monkeypatch):
         "TAKE_PROFIT_ATR": "2.0",
         "MINIMUM_REWARD_RISK_RATIO": "1.5",
         "MAX_ENTRY_DRIFT_ATR": "0.5",
+        "MAX_LIMIT_OFFSET_ATR": "0.75",
         "MAX_DAILY_TRADES": "5",
         "MAX_OPEN_POSITIONS": "2",
         "MAX_OPEN_ORDERS": "3",
