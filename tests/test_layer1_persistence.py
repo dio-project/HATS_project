@@ -78,7 +78,12 @@ def assessment(
     available_at=None,
 ):
     dimensions = (
-        (dimension_result(published=published),)
+        (
+            dimension_result(
+                candidate=published or DirectionClass.BULLISH,
+                published=published,
+            ),
+        )
         if availability is not AssessmentAvailability.UNAVAILABLE
         else ()
     )
