@@ -527,6 +527,11 @@ class Layer3Decision(ImmutableLayer3Model):
     source_assessment_id: str
     layer2_decision_id: str
     feature_vector_id: str
+    model_id: str
+    model_version: str
+    artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    calibration_version: str
+    cost_model_version: str
     reference_time_utc: datetime
     available_at_utc: datetime
     status: Layer3DecisionStatus
@@ -549,6 +554,11 @@ class Layer3Decision(ImmutableLayer3Model):
             or self.proposal.source_assessment_id != self.source_assessment_id
             or self.proposal.layer2_decision_id != self.layer2_decision_id
             or self.proposal.feature_vector_id != self.feature_vector_id
+            or self.proposal.model_id != self.model_id
+            or self.proposal.model_version != self.model_version
+            or self.proposal.artifact_sha256 != self.artifact_sha256
+            or self.proposal.calibration_version != self.calibration_version
+            or self.proposal.cost_model_version != self.cost_model_version
             or self.proposal.reference_time_utc != self.reference_time_utc
             or self.proposal.created_at_utc != self.available_at_utc
         ):
