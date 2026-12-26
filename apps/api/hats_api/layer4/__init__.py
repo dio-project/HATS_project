@@ -42,6 +42,11 @@ from hats_api.layer4.persistence import (
     Layer4RiskPersistenceError,
     Layer4RiskStore,
 )
+from hats_api.layer4.service import (
+    Layer4AuthorizationResult,
+    Layer4OrderAuthorizationError,
+    Layer4OrderAuthorizationService,
+)
 
 __all__ = [
     "AccountReconciliationStatus",
@@ -53,6 +58,7 @@ __all__ = [
     "IntradayCloseStatus",
     "IntradayEscalation",
     "IntradayGuardError",
+    "Layer4AuthorizationResult",
     "Layer4ExitOrderPlan",
     "Layer4ExitPlanDecision",
     "Layer4ExitPlanner",
@@ -66,6 +72,8 @@ __all__ = [
     "Layer4RiskPersistenceError",
     "Layer4RiskPolicy",
     "Layer4RiskStore",
+    "Layer4OrderAuthorizationError",
+    "Layer4OrderAuthorizationService",
     "ManualBlackoutConfiguration",
     "ManualBlackoutWindow",
     "OpenPosition",
@@ -79,9 +87,3 @@ __all__ = [
     "evaluate_intraday_close",
     "evaluate_open_position_guard",
 ]
-
-from hats_api.layer4.service import (
-    Layer4AuthorizationResult,
-    Layer4OrderAuthorizationError,
-    Layer4OrderAuthorizationService,
-)
