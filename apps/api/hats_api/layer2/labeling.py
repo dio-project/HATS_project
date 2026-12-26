@@ -36,6 +36,14 @@ class Layer2ForwardOutcome(BaseModel):
     breakout_confirmed: bool
     reversal_confirmed: bool
 
+    @field_validator("symbol")
+    @classmethod
+    def normalize_symbol(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if not normalized or len(normalized) > 20:
+            raise ValueError("symbol must be a normalized instrument identifier")
+        return normalized
+
     @field_validator("reference_time_utc", "target_end_time_utc")
     @classmethod
     def validate_timestamps(cls, value: datetime) -> datetime:
