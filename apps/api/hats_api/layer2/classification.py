@@ -9,10 +9,14 @@ from decimal import Decimal, localcontext
 from hats_api.inference import ValidatedModelInput
 from hats_api.layer1.contracts import (
     DirectionClass,
+    EnvironmentalStabilityClass,
     FeatureEligibility,
     Layer1Assessment,
     Layer1Timeframe,
     MarketDimension,
+    MarketStructureClass,
+    TrendStrengthClass,
+    VolatilityConditionClass,
 )
 from hats_api.layer2.contracts import (
     Layer2PhasePrediction,
@@ -142,23 +146,36 @@ def classify_phase(
     confidence = ordered[0]
     margin = ordered[0] - ordered[1]
     entropy = normalized_entropy(values)
-    micro_direction = next(
-        (
-            item
-            for item in layer1_assessment.dimensions
-            if item.dimension is MarketDimension.DIRECTION
-            and item.timeframe is Layer1Timeframe.MICRO
-        ),
-        None,
+    micro_dimensions = {
+        item.dimension: item
+        for item in layer1_assessment.dimensions
+        if item.timeframe is Layer1Timeframe.MICRO
+    }
+
+    def eligible_class(dimension: MarketDimension, expected_type):
+        assessment = micro_dimensions.get(dimension)
+        if (
+            assessment is None
+            or assessment.input_quality is not FeatureEligibility.ELIGIBLE
+            or not isinstance(assessment.published_class, expected_type)
+        ):
+            return None
+        return assessment.published_class
+
+    direction_class = eligible_class(MarketDimension.DIRECTION, DirectionClass)
+    structure_class = eligible_class(
+        MarketDimension.MARKET_STRUCTURE, MarketStructureClass
     )
-    direction_class = (
-        micro_direction.published_class
-        if micro_direction is not None
-        and micro_direction.input_quality is FeatureEligibility.ELIGIBLE
-        and isinstance(micro_direction.published_class, DirectionClass)
-        else DirectionClass.NEUTRAL
+    trend_strength_class = eligible_class(
+        MarketDimension.TREND_STRENGTH, TrendStrengthClass
     )
-    phase_direction = _DIRECTION_MAP[direction_class]
+    volatility_class = eligible_class(
+        MarketDimension.VOLATILITY_CONDITION, VolatilityConditionClass
+    )
+    stability_class = eligible_class(
+        MarketDimension.ENVIRONMENTAL_STABILITY, EnvironmentalStabilityClass
+    )
+    phase_direction = _DIRECTION_MAP[direction_class or DirectionClass.NEUTRAL]
 
     now = available_at_utc or datetime.now(UTC)
     if now.tzinfo is None or now.utcoffset() is None:
@@ -179,13 +196,45 @@ def classify_phase(
             reasons.append("below_minimum_margin")
         if entropy > policy.maximum_normalized_entropy:
             reasons.append("above_maximum_entropy")
+        if phase_direction is PhaseDirection.NEUTRAL:
+            reasons.append("directional_layer1_context_unavailable")
+        if structure_class is None:
+            reasons.append("layer1_market_structure_unavailable")
+        if volatility_class is None:
+            reasons.append("layer1_volatility_context_unavailable")
+        if stability_class is None:
+            reasons.append("layer1_stability_context_unavailable")
+        if stability_class in {
+            EnvironmentalStabilityClass.DETERIORATING,
+            EnvironmentalStabilityClass.UNSTABLE,
+        }:
+            reasons.append("layer1_environmental_instability")
+        if volatility_class is VolatilityConditionClass.EXTREME:
+            reasons.append("layer1_extreme_volatility")
+        if (
+            stability_class is EnvironmentalStabilityClass.TRANSITIONING
+            and candidate is not MarketPhase.BREAKOUT
+        ):
+            reasons.append("layer1_environment_transition_requires_breakout_phase")
         if candidate in {
             MarketPhase.TREND_CONTINUATION,
             MarketPhase.TREND_PULLBACK,
-            MarketPhase.RANGE_ROTATION,
-            MarketPhase.BREAKOUT,
-        } and phase_direction is PhaseDirection.NEUTRAL:
-            reasons.append("directional_layer1_context_unavailable")
+        }:
+            if structure_class is not MarketStructureClass.TRENDING:
+                reasons.append("layer1_market_structure_mismatch")
+            if trend_strength_class not in {
+                TrendStrengthClass.STRONG,
+                TrendStrengthClass.MODERATE,
+            }:
+                reasons.append("layer1_trend_strength_insufficient")
+        elif candidate is MarketPhase.RANGE_ROTATION:
+            if structure_class is not MarketStructureClass.RANGING:
+                reasons.append("layer1_market_structure_mismatch")
+            if volatility_class is VolatilityConditionClass.HIGH:
+                reasons.append("layer1_range_rotation_high_volatility")
+        elif candidate is MarketPhase.BREAKOUT:
+            if structure_class is not MarketStructureClass.TRANSITIONAL:
+                reasons.append("layer1_market_structure_mismatch")
 
     status = (
         PhasePublicationStatus.ABSTAINED
