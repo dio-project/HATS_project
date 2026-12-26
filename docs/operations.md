@@ -12,6 +12,13 @@ Python 3.12+ and Node 20+ are required.
 
 By default, local development uses a durable SQLite database at `.hats/hats.db`. Set `HATS_DATABASE_URL` to override it. PostgreSQL is supported with a SQLAlchemy URL such as `postgresql+psycopg://user:password@host:5432/hats`. Keep credentials in environment secrets, never in source control.
 
+Quote freshness is intentionally fail-closed. Set
+`HATS_MAX_QUOTE_STALENESS_SECONDS` to a positive integer only after measuring
+the selected provider's normal quote cadence and ingestion latency. If unset,
+quote health remains UNCONFIGURED and quote data is not eligible as a live
+trading input. Invalid values stop API startup; no arbitrary freshness
+threshold is supplied by the application.
+
 The API bootstraps missing tables for a new development database. Schema changes to an existing database must be applied with Alembic; do not rely on `create_all` to alter existing tables. Before deploying against a persistent database, take a backup and run `alembic upgrade head` as a controlled deployment step.
 
 ## Apply a settings change
