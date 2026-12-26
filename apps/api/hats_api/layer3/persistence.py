@@ -110,12 +110,10 @@ class Layer3DecisionStore:
                 or phase_decision.symbol != decision.symbol
                 or phase_decision.reference_time_utc != decision.reference_time_utc.isoformat()
                 or phase_decision.available_at_utc > decision.available_at_utc.isoformat()
+                or phase_decision.status != "published"
                 or (
                     proposal_id is not None
-                    and (
-                        phase_decision.status != "published"
-                        or phase_decision.published_phase != decision.proposal.phase.value
-                    )
+                    and phase_decision.published_phase != decision.proposal.phase.value
                 )
             ):
                 raise Layer3PersistenceError(
