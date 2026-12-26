@@ -36,12 +36,12 @@ def stores():
     config_store.engine.dispose()
 
 
-def make_batch(symbol="EURUSD"):
+def make_batch(symbol="EURUSD", start=START):
     observations = tuple(
         PriceObservation(
-            timestamp_utc=START + timedelta(hours=index + 1),
+            timestamp_utc=start + timedelta(hours=index + 1),
             close=Decimal(100 + index),
-            available_at_utc=START + timedelta(hours=index + 1),
+            available_at_utc=start + timedelta(hours=index + 1),
         )
         for index in range(12)
     )
@@ -212,3 +212,22 @@ def test_market_candle_adapter_runs_from_post_commit_ingestion_callback(stores):
         symbol="EURUSD",
         timeframe=Layer1Timeframe.MICRO,
     ) == [batch]
+
+
+
+def test_feature_batch_history_limit_returns_latest_window_in_chronological_order(stores):
+    _, feature_store, _ = stores
+    batches = [
+        make_batch(start=START + timedelta(days=day))
+        for day in range(3)
+    ]
+    for batch in batches:
+        feature_store.persist(batch)
+
+    history = feature_store.get_history(
+        symbol="EURUSD",
+        timeframe=Layer1Timeframe.MICRO,
+        limit=2,
+    )
+
+    assert history == batches[1:]
