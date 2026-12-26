@@ -5,6 +5,7 @@ import pytest
 
 from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
+from hats_api.layer3.persistence import Layer3Store
 from hats_api.layer4.contracts import (
     AccountReconciliationStatus,
     ExitOrderType,
@@ -35,6 +36,7 @@ from hats_api.layer4.persistence import (
     Layer4RiskPersistenceConflict,
     Layer4RiskPersistenceError,
     Layer4RiskStore,
+    Layer4OrderAuthorizationService,
 )
 from hats_api.storage import ConfigStore
 
@@ -917,4 +919,70 @@ def test_exit_planner_rejects_non_boolean_broker_capability():
             trigger=ExitTrigger.SESSION_CLOSE,
             now_utc=NOW,
             broker_market_ioc_supported=1,
+        )
+
+
+
+def test_layer4_service_gates_oms_lifecycle_with_single_use_receipt(tmp_path):
+    config_store = ConfigStore(f"sqlite:///{tmp_path / 'layer4-oms.db'}")
+    layer3_store = Layer3Store(config_store)
+    layer4_store = Layer4RiskStore(config_store)
+    candidate = proposal()
+    layer3_store.persist_proposal(candidate)
+    service = Layer4OrderAuthorizationService(
+        Layer4RiskEngine(policy()),
+        layer4_store,
+        layer3_store,
+    )
+
+    result = service.authorize_proposal(
+        candidate.proposal_id,
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        blackout_configuration=blackout_configuration(),
+        now_utc=NOW,
+    )
+    assert result.decision.authorized is True
+    assert result.persistence_status == "stored"
+    authorization = result.decision.authorization
+    assert authorization is not None
+
+    order = service.create_submitted_order(
+        authorization.authorization_id,
+        authorization.authorization_sha256,
+        client_order_id="client-order-1",
+        submitted_at_utc=NOW + timedelta(seconds=1),
+    )
+    assert order.client_order_id == "client-order-1"
+    assert order.proposal_id == candidate.proposal_id
+    assert order.requested_quantity == authorization.authorized_quantity
+    assert order.risk_authorization_id == authorization.authorization_id
+
+    retried = service.create_submitted_order(
+        authorization.authorization_id,
+        authorization.authorization_sha256,
+        client_order_id="client-order-1",
+        submitted_at_utc=NOW + timedelta(seconds=2),
+    )
+    assert retried == order
+
+    with pytest.raises(Layer4RiskPersistenceConflict, match="already consumed"):
+        service.create_submitted_order(
+            authorization.authorization_id,
+            authorization.authorization_sha256,
+            client_order_id="client-order-2",
+            submitted_at_utc=NOW + timedelta(seconds=2),
+        )
+
+
+def test_layer4_service_rejects_stores_with_different_database_handles(tmp_path):
+    layer3_store = Layer3Store(ConfigStore(f"sqlite:///{tmp_path / 'layer3.db'}"))
+    layer4_store = Layer4RiskStore(ConfigStore(f"sqlite:///{tmp_path / 'layer4.db'}"))
+    with pytest.raises(ValueError, match="share one ConfigStore"):
+        Layer4OrderAuthorizationService(
+            Layer4RiskEngine(policy()),
+            layer4_store,
+            layer3_store,
         )
