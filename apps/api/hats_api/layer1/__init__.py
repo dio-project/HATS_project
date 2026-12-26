@@ -26,13 +26,6 @@ from hats_api.layer1.direction_features import (
     DirectionFeatureError,
     calculate_direction_features,
 )
-from hats_api.layer1.environmental_stability_features import (
-    ENVIRONMENTAL_STABILITY_FEATURE_DEFINITIONS,
-    EnvironmentalStabilityFeatureDefinition,
-    EnvironmentalStabilityFeatureError,
-    SpreadObservation,
-    calculate_environmental_stability_features,
-)
 from hats_api.layer1.ensemble import (
     CalibrationStatus,
     EnsembleError,
@@ -41,6 +34,13 @@ from hats_api.layer1.ensemble import (
     ModelPrediction,
     calculate_probability_ensemble,
     equal_weight_ensemble_policy,
+)
+from hats_api.layer1.environmental_stability_features import (
+    ENVIRONMENTAL_STABILITY_FEATURE_DEFINITIONS,
+    EnvironmentalStabilityFeatureDefinition,
+    EnvironmentalStabilityFeatureError,
+    SpreadObservation,
+    calculate_environmental_stability_features,
 )
 from hats_api.layer1.feature_catalog import (
     DEPENDENCY_GRAPH,
