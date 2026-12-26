@@ -5,6 +5,8 @@ creates orders, applies risk limits, or authorizes execution.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from decimal import InvalidOperation
 from collections.abc import Mapping
@@ -15,7 +17,16 @@ from types import MappingProxyType
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from hats_api.layer1.contracts import ModelFamily
+from hats_api.layer1.contracts import (
+    DirectionClass,
+    EnvironmentalStabilityClass,
+    MarketDimension,
+    MarketStructureClass,
+    ModelFamily,
+    TrendStrengthClass,
+    VolatilityConditionClass,
+    VolatilityDynamicsClass,
+)
 
 
 class MarketPhase(StrEnum):
@@ -30,6 +41,16 @@ class MarketPhase(StrEnum):
 class PhaseDecisionStatus(StrEnum):
     PUBLISHED = "published"
     ABSTAINED = "abstained"
+
+
+_LAYER1_PHASE_FEATURE_CLASSES = {
+    MarketDimension.DIRECTION: tuple(DirectionClass),
+    MarketDimension.TREND_STRENGTH: tuple(TrendStrengthClass),
+    MarketDimension.VOLATILITY_CONDITION: tuple(VolatilityConditionClass),
+    MarketDimension.VOLATILITY_DYNAMICS: tuple(VolatilityDynamicsClass),
+    MarketDimension.MARKET_STRUCTURE: tuple(MarketStructureClass),
+    MarketDimension.ENVIRONMENTAL_STABILITY: tuple(EnvironmentalStabilityClass),
+}
 
 
 class ImmutableLayer2Model(BaseModel):
@@ -98,8 +119,31 @@ class Layer2FeatureVector(ImmutableLayer2Model):
     def validate_causality(self) -> Layer2FeatureVector:
         if self.available_at_utc < self.reference_time_utc:
             raise ValueError("Layer 1 inputs cannot be available before reference time")
-        if len(self.values) != 63:
-            raise ValueError("Layer 2 v1 requires exactly 63 Layer 1 probability features")
+        expected_ids = {
+            "l1." + timeframe + "." + dimension.value + "." + phase_class.value
+            for timeframe in ("macro", "intermediate", "micro")
+            for dimension, classes in _LAYER1_PHASE_FEATURE_CLASSES.items()
+            for phase_class in classes
+        }
+        if set(self.values) != expected_ids:
+            raise ValueError("Layer 2 v1 requires the exact 63-feature Layer 1 schema")
+        canonical = json.dumps(
+            {
+                "schema_version": self.schema_version,
+                "assessment_id": self.source_assessment_id,
+                "values": {
+                    key: format(value, "f")
+                    for key, value in sorted(self.values.items())
+                },
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        expected_id = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        if self.vector_id != expected_id:
+            raise ValueError("feature vector ID does not match its canonical payload")
         return self
 
 
