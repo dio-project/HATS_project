@@ -318,7 +318,7 @@ def test_thresholds_reject_binary_float_and_out_of_range_values():
             exit_max_entropy=Decimal("0.9"),
             max_model_disagreement=Decimal("0.3"),
         )
-    with pytest.raises(ClassificationError, match="within \[0, 1\]"):
+    with pytest.raises(ClassificationError, match=r"within \[0, 1\]"):
         thresholds(entry_confidence="1.1")
 
 
