@@ -818,31 +818,53 @@ def test_layer3_context_rejects_abstained_layer2_decision():
 
 
 def test_oms_event_store_persists_monotonic_append_only_snapshots():
+    context = make_context()
+    features = build_layer3_feature_vector(context)
+    decision = build_layer3_decision(
+        make_prediction(features),
+        features=features,
+        context=context,
+        policy=make_policy(),
+    )
+    proposal = decision.proposal
     config = ConfigStore("sqlite:///:memory:")
     config.initialize()
     try:
+        Layer1AssessmentStore(config).persist_assessment(context.assessment)
+        Layer2PhaseStore(config).persist(context.phase_decision)
+        Layer3DecisionStore(config).persist(decision)
         store = Layer3OrderExecutionStore(config)
-        order = make_order_execution()
+        order = create_authorized_execution(
+            proposal_id=proposal.proposal_id,
+            authorization_id="layer4-auth-001",
+            symbol=proposal.symbol,
+            side=proposal.side,
+            limit_price=proposal.limit_price,
+            tick_size=proposal.tick_size,
+            authorized_quantity=Decimal(100),
+            now_utc=proposal.created_at_utc + timedelta(seconds=1),
+        )
+        order_start = order.created_at_utc
         assert store.append(order) == "stored"
         assert store.append(order) == "existing"
 
         submitted = mark_submitted(
             order,
             broker_order_id="broker-store-001",
-            now_utc=START + timedelta(seconds=1),
+            now_utc=order_start + timedelta(seconds=1),
         )
         assert store.append(submitted) == "stored"
-        working = mark_working(submitted, now_utc=START + timedelta(seconds=2))
+        working = mark_working(submitted, now_utc=order_start + timedelta(seconds=2))
         assert store.append(working) == "stored"
         partial = apply_fill(
             working,
-            make_fill("fill-store-1", "40", "1.0999", 3),
-            received_at_utc=START + timedelta(seconds=4),
+            make_fill("fill-store-1", "40", "1.0999", 14),
+            received_at_utc=order_start + timedelta(seconds=4),
         )
         assert store.append(partial) == "stored"
 
         assert store.get_latest(authorization_id="layer4-auth-001") == partial
-        assert store.get_latest_by_proposal(proposal_id="a" * 64) == partial
+        assert store.get_latest_by_proposal(proposal_id=proposal.proposal_id) == partial
         assert [item.state for item in store.get_history(
             authorization_id="layer4-auth-001"
         )] == [
