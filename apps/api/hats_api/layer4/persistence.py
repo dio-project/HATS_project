@@ -1,0 +1,183 @@
+"""Durable one-time Layer 4 risk authorization receipts."""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime
+from sqlalchemy import Integer, String, Text, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Mapped, mapped_column
+
+from hats_api.layer4.contracts import Layer4RiskAuthorization
+from hats_api.storage import Base, ConfigStore, utc_now
+
+
+class Layer4RiskPersistenceError(RuntimeError):
+    """Base class for risk receipt persistence failures."""
+
+
+class Layer4RiskPersistenceConflict(Layer4RiskPersistenceError):
+    """Receipt identity, digest, or one-time consumption conflicted."""
+
+
+class Layer4RiskAuthorizationRecord(Base):
+    __tablename__ = "layer4_risk_authorizations"
+
+    authorization_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    authorization_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    proposal_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    account_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    issued_at_utc: Mapped[str] = mapped_column(String(40), nullable=False)
+    expires_at_utc: Mapped[str] = mapped_column(String(40), nullable=False)
+    consumed_at_utc: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    consumed_by_order_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+def _serialize(
+    authorization: Layer4RiskAuthorization,
+) -> tuple[str, str]:
+    payload = json.dumps(
+        authorization.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+        allow_nan=False,
+    )
+    return payload, hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+class Layer4RiskStore:
+    """Persist receipts and atomically consume each receipt at most once."""
+
+    def __init__(self, store: ConfigStore) -> None:
+        if not isinstance(store, ConfigStore):
+            raise TypeError("store must be ConfigStore")
+        self.store = store
+        Base.metadata.create_all(self.store.engine)
+
+    def persist_authorization(
+        self,
+        authorization: Layer4RiskAuthorization,
+    ) -> str:
+        if not isinstance(authorization, Layer4RiskAuthorization):
+            raise TypeError("authorization must be Layer4RiskAuthorization")
+        payload, payload_digest = _serialize(authorization)
+        try:
+            with self.store.session() as session:
+                existing = session.get(
+                    Layer4RiskAuthorizationRecord,
+                    authorization.authorization_id,
+                )
+                if existing is not None:
+                    if (
+                        existing.authorization_sha256 != authorization.authorization_sha256
+                        or existing.payload_json != payload
+                    ):
+                        raise Layer4RiskPersistenceConflict(
+                            "authorization ID already exists with different receipt content"
+                        )
+                    return "existing"
+                session.add(
+                    Layer4RiskAuthorizationRecord(
+                        authorization_id=authorization.authorization_id,
+                        authorization_sha256=authorization.authorization_sha256,
+                        proposal_id=authorization.proposal_id,
+                        account_id=authorization.account_id,
+                        payload_json=payload,
+                        issued_at_utc=authorization.issued_at_utc.isoformat(),
+                        expires_at_utc=authorization.expires_at_utc.isoformat(),
+                        consumed_at_utc=None,
+                        consumed_by_order_id=None,
+                        version=0,
+                    )
+                )
+                session.flush()
+                return "stored"
+        except IntegrityError:
+            with self.store.session() as session:
+                existing = session.get(
+                    Layer4RiskAuthorizationRecord,
+                    authorization.authorization_id,
+                )
+                if existing is None:
+                    raise
+                if (
+                    existing.authorization_sha256 != authorization.authorization_sha256
+                    or existing.payload_json != payload
+                ):
+                    raise Layer4RiskPersistenceConflict(
+                        "concurrent authorization ID conflict"
+                    )
+                return "existing"
+
+    def get_authorization(
+        self,
+        authorization_id: str,
+    ) -> Layer4RiskAuthorization | None:
+        with self.store.session() as session:
+            record = session.get(Layer4RiskAuthorizationRecord, authorization_id)
+            return (
+                Layer4RiskAuthorization.model_validate(json.loads(record.payload_json))
+                if record is not None
+                else None
+            )
+
+    def consume_authorization(
+        self,
+        authorization_id: str,
+        authorization_sha256: str,
+        *,
+        client_order_id: str,
+        consumed_at_utc: datetime,
+    ) -> Layer4RiskAuthorization:
+        if consumed_at_utc.tzinfo is None or consumed_at_utc.utcoffset() is None:
+            raise ValueError("consumed_at_utc must be timezone-aware")
+        now = consumed_at_utc.astimezone(utc_now().tzinfo)
+        with self.store.session() as session:
+            record = session.scalar(
+                select(Layer4RiskAuthorizationRecord)
+                .where(Layer4RiskAuthorizationRecord.authorization_id == authorization_id)
+                .with_for_update()
+            )
+            if record is None:
+                raise Layer4RiskPersistenceError("unknown risk authorization")
+            if record.authorization_sha256 != authorization_sha256:
+                raise Layer4RiskPersistenceConflict("risk authorization digest mismatch")
+            if record.consumed_at_utc is not None:
+                if record.consumed_by_order_id == client_order_id:
+                    return Layer4RiskAuthorization.model_validate(
+                        json.loads(record.payload_json)
+                    )
+                raise Layer4RiskPersistenceConflict("risk authorization already consumed")
+            if now >= datetime.fromisoformat(record.expires_at_utc):
+                raise Layer4RiskPersistenceError("risk authorization has expired")
+            result = session.execute(
+                update(Layer4RiskAuthorizationRecord)
+                .where(
+                    Layer4RiskAuthorizationRecord.authorization_id == authorization_id,
+                    Layer4RiskAuthorizationRecord.version == record.version,
+                    Layer4RiskAuthorizationRecord.consumed_at_utc.is_(None),
+                )
+                .values(
+                    consumed_at_utc=now.isoformat(),
+                    consumed_by_order_id=client_order_id,
+                    version=record.version + 1,
+                )
+            )
+            if result.rowcount != 1:
+                raise Layer4RiskPersistenceConflict(
+                    "concurrent risk authorization consumption; reload and retry"
+                )
+            session.flush()
+            return Layer4RiskAuthorization.model_validate(
+                json.loads(record.payload_json)
+            )
+
+    def is_consumed(self, authorization_id: str) -> bool:
+        with self.store.session() as session:
+            record = session.get(Layer4RiskAuthorizationRecord, authorization_id)
+            if record is None:
+                raise Layer4RiskPersistenceError("unknown risk authorization")
+            return record.consumed_at_utc is not None
