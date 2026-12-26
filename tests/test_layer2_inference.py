@@ -144,3 +144,12 @@ def layer1_context(model_snapshot, direction=DirectionClass.BULLISH):
             ),
         ),
     )
+
+
+
+def test_inference_service_rejects_unapproved_artifact():
+    class CandidateModel(FakePhaseModel):
+        approved = False
+
+    with pytest.raises(PhaseInferenceError, match="not approved"):
+        Layer2InferenceService(CandidateModel(), policy())
