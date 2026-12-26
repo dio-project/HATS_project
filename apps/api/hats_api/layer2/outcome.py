@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, localcontext
 from itertools import pairwise
 
@@ -46,11 +46,11 @@ def measure_forward_outcome(
     """
     if not isinstance(trend_direction, DirectionClass):
         raise TypeError("trend_direction must be a DirectionClass")
-    if not isinstance(reference_time_utc, __import__("datetime").datetime):
+    if not isinstance(reference_time_utc, datetime):
         raise TypeError("reference_time_utc must be a datetime")
     if reference_time_utc.tzinfo is None or reference_time_utc.utcoffset() is None:
         raise Layer2OutcomeError("reference_time_utc must be timezone-aware")
-    reference = reference_time_utc.astimezone(__import__("datetime").UTC)
+    reference = reference_time_utc.astimezone(UTC)
     if not isinstance(expected_interval, timedelta) or expected_interval <= timedelta(0):
         raise Layer2OutcomeError("expected_interval must be positive")
     atr = _positive_decimal(atr_at_reference, "atr_at_reference")
@@ -102,11 +102,14 @@ def measure_forward_outcome(
                 range(len(bars)),
                 key=lambda index: bars[index].high,
             )
-            continuation = (
-                max((bar.low for bar in bars[extreme_index + 1 :]), default=bars[extreme_index].high)
-                - bars[extreme_index].high
+            lowest_after_pullback = min(
+                (bar.low for bar in bars[extreme_index + 1 :]),
+                default=bars[extreme_index].high,
             )
-            continuation = max(Decimal(0), -continuation / atr)
+            continuation = max(
+                Decimal(0),
+                (bars[extreme_index].high - lowest_after_pullback) / atr,
+            )
         elif trend_direction is DirectionClass.BULLISH:
             favorable = (highest - entry) / atr
             adverse = (entry - lowest) / atr
