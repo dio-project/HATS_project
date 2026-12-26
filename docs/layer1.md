@@ -391,6 +391,22 @@ execute them and verify flatness through broker reconciliation. A broker
 outage or rejected/unfilled exit can still prevent physical closure, so
 emergency exit-order semantics remain an explicit policy decision.
 
+## Canonical quote ingestion
+
+The market-data service now accepts and persists bid/ask `QuoteTickEvent`
+records independently of OHLC candles. Quotes require positive finite Decimal
+prices, timezone-aware timestamps, and non-crossed markets; locked quotes are
+valid. Duplicate timestamps require explicit sequence numbers when they
+represent distinct updates. Repeated identical event identities are
+idempotent, while conflicting payloads are rejected. Out-of-order and stale
+quotes are retained with explicit quality events; future timestamps beyond
+the allowed clock-skew window are rejected.
+
+The quote API exposes bounded half-open time-range retrieval and a separate
+quote-freshness health check. Volume is intentionally not inferred or stored
+as traded Forex volume. Midpoint-bar/spread aggregation from persisted quotes
+and its connection to the Layer 1 feature pipeline remain pending.
+
 ## Intraday execution timeframe constraint
 
 The system configuration now pins `execution_timeframe` to `1h`; attempts
@@ -431,7 +447,7 @@ by the persistence store.
 3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented.
 4. Approved calibration application, exact-subset probability ensembling, dimension classification, abstention, and publication hysteresis are implemented. Model adapters, training, calibration fitting/validation, and candidate approval remain pending.
 5. Hierarchical cross-timeframe assessment and deterministic transition-event generation are implemented.
-6. Append-only Layer 1 assessment/event persistence and idempotency are implemented. Layer 4's no-overnight close decision policy is implemented; OMS execution/reconciliation, completed-candle scheduling, replay orchestration, retention policy, and monitoring remain pending.
+6. Append-only Layer 1 assessment/event persistence and idempotency are implemented. Layer 4's no-overnight close decision policy and canonical bid/ask quote ingestion are implemented. Midpoint-bar/spread aggregation, OMS execution/reconciliation, completed-candle scheduling, replay orchestration, retention policy, and monitoring remain pending.
 7. Chronological validation and shadow-mode acceptance.
 
 The existing shared hats_api.features pipeline remains the common
