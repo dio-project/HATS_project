@@ -70,6 +70,7 @@ from hats_api.layer3.manifest import (
     Layer3ModelManifest,
 )
 from hats_api.layer3.persistence import (
+    Layer3DecisionRecord,
     Layer3DecisionStore,
     Layer3PersistenceConflict,
     Layer3SourceNotFound,
@@ -778,14 +779,11 @@ def test_layer3_decision_store_persists_proposals_with_layer1_layer2_lineage():
         assert store.get_proposal(decision.proposal.proposal_id) == decision
         assert store.get_history(symbol="eurusd") == [decision]
 
-        changed_proposal_values = decision.proposal.model_dump()
-        changed_proposal_values["expected_net_edge_atr"] = Decimal("0.60")
-        changed_proposal = type(decision.proposal)(**changed_proposal_values)
-        changed_values = decision.model_dump()
-        changed_values["proposal"] = changed_proposal
-        changed = type(decision)(**changed_values)
+        with config.session() as session:
+            record = session.get(Layer3DecisionRecord, decision.decision_id)
+            record.payload_digest = "f" * 64
         with pytest.raises(Layer3PersistenceConflict, match="different payload"):
-            store.persist(changed)
+            store.persist(decision)
     finally:
         config.engine.dispose()
 
