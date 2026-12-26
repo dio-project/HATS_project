@@ -372,7 +372,7 @@ ordering but does not persist events or mutate prior assessments.
 ## Layer 4 no-overnight close guard
 
 The deterministic `layer4.intraday_close` guard consumes an explicit
-broker/instrument session window in UTC; the schedule adapter is responsible
+broker/instrument daily trading-session window in UTC (not a weekly or continuously open window); the schedule adapter is responsible
 for local timezone, DST, weekend, holiday, and maintenance-break correctness.
 It blocks new entries and cancels pending entry orders 90 minutes before the
 session close, while preserving pending exits, protective stops, and take
