@@ -261,11 +261,11 @@ class Layer3InferenceService:
             )
         if layer1_assessment.available_at_utc > now or phase_prediction.available_at_utc > now:
             raise Layer3InferenceError("upstream assessments are not yet available")
-        if phase_prediction.publication_status is not PhasePublicationStatus.PUBLISHED:
+        if phase_prediction.publication_status != PhasePublicationStatus.PUBLISHED:
             return Layer3ProposalOutcome(None, "layer2_phase_not_published")
-        if phase_prediction.published_phase is MarketPhase.NO_TRADE:
+        if phase_prediction.published_phase == MarketPhase.NO_TRADE:
             return Layer3ProposalOutcome(None, "layer2_no_trade_phase")
-        if phase_prediction.direction is PhaseDirection.NEUTRAL:
+        if phase_prediction.direction == PhaseDirection.NEUTRAL:
             return Layer3ProposalOutcome(None, "layer2_direction_unavailable")
 
         micro_direction = next(
@@ -281,14 +281,14 @@ class Layer3InferenceService:
             PhaseDirection.BULLISH
             if micro_direction is not None
             and micro_direction.input_quality is FeatureEligibility.ELIGIBLE
-            and micro_direction.published_class is DirectionClass.BULLISH
+            and micro_direction.published_class == DirectionClass.BULLISH
             else PhaseDirection.BEARISH
             if micro_direction is not None
             and micro_direction.input_quality is FeatureEligibility.ELIGIBLE
-            and micro_direction.published_class is DirectionClass.BEARISH
+            and micro_direction.published_class == DirectionClass.BEARISH
             else PhaseDirection.NEUTRAL
         )
-        if expected_direction is not phase_prediction.direction:
+        if expected_direction != phase_prediction.direction:
             raise Layer3InferenceError("Layer 2 direction does not match eligible Layer 1 Micro direction")
 
         if quote.symbol.strip().upper() != symbol or quote.source.strip() != source:
