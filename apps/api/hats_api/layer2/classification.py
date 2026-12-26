@@ -8,7 +8,13 @@ from decimal import Decimal, localcontext
 from types import MappingProxyType
 
 from hats_api.inference import ValidatedModelInput
-from hats_api.layer1.contracts import DirectionClass
+from hats_api.layer1.contracts import (
+    DirectionClass,
+    FeatureEligibility,
+    Layer1Assessment,
+    Layer1Timeframe,
+    MarketDimension,
+)
 from hats_api.layer2.contracts import (
     Layer2PhasePrediction,
     MarketPhase,
@@ -76,7 +82,7 @@ def classify_phase(
     model_input: ValidatedModelInput,
     *,
     probabilities: Mapping[str, Decimal],
-    direction: DirectionClass,
+    layer1_assessment: Layer1Assessment,
     model_artifact_sha256: str,
     policy: PhaseDecisionPolicy,
     available_at_utc: datetime | None = None,
@@ -93,8 +99,16 @@ def classify_phase(
         raise PhaseClassificationError("model input must use the Layer 2 projection")
     if model_input.timeframe != "1h":
         raise PhaseClassificationError("Layer 2 requires completed 1H feature snapshots")
-    if not isinstance(direction, DirectionClass):
-        raise PhaseClassificationError("direction must be a Layer 1 DirectionClass")
+    if not isinstance(layer1_assessment, Layer1Assessment):
+        raise PhaseClassificationError("layer1_assessment must be Layer1Assessment")
+    if (
+        layer1_assessment.symbol != model_input.symbol
+        or layer1_assessment.reference_time_utc
+        != model_input.candle_close_time_utc.astimezone(UTC)
+    ):
+        raise PhaseClassificationError(
+            "Layer 1 assessment must match the Layer 2 symbol and reference timestamp"
+        )
     if not isinstance(policy, PhaseDecisionPolicy):
         raise PhaseClassificationError("policy must be PhaseDecisionPolicy")
 
@@ -115,7 +129,23 @@ def classify_phase(
     confidence = ordered[0]
     margin = ordered[0] - ordered[1]
     entropy = normalized_entropy(values)
-    phase_direction = _DIRECTION_MAP[direction]
+    micro_direction = next(
+        (
+            item
+            for item in layer1_assessment.dimensions
+            if item.dimension is MarketDimension.DIRECTION
+            and item.timeframe is Layer1Timeframe.MICRO
+        ),
+        None,
+    )
+    direction_class = (
+        micro_direction.published_class
+        if micro_direction is not None
+        and micro_direction.input_quality is FeatureEligibility.ELIGIBLE
+        and isinstance(micro_direction.published_class, DirectionClass)
+        else DirectionClass.NEUTRAL
+    )
+    phase_direction = _DIRECTION_MAP[direction_class]
 
     now = available_at_utc or datetime.now(UTC)
     if now.tzinfo is None or now.utcoffset() is None:
