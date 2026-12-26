@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 
 from sqlalchemy import Index, Integer, String, Text, select, update
@@ -161,6 +162,10 @@ class Layer4RiskStore:
                 json.loads(record.payload_json)
             )
             _verify_authorization(authorization)
+            if authorization.authorization_sha256 != record.authorization_sha256:
+                raise Layer4RiskPersistenceConflict(
+                    "risk authorization database digest does not match receipt payload"
+                )
             return authorization
 
     def consume_authorization(
@@ -173,8 +178,16 @@ class Layer4RiskStore:
     ) -> Layer4RiskAuthorization:
         if consumed_at_utc.tzinfo is None or consumed_at_utc.utcoffset() is None:
             raise ValueError("consumed_at_utc must be timezone-aware")
-        if not isinstance(client_order_id, str) or not client_order_id.strip():
-            raise ValueError("client_order_id must be non-empty")
+        if (
+            not isinstance(client_order_id, str)
+            or not client_order_id.strip()
+            or len(client_order_id) > 128
+        ):
+            raise ValueError("client_order_id must contain 1 to 128 characters")
+        if not re.fullmatch(r"[0-9a-f]{32}", authorization_id):
+            raise ValueError("authorization_id must be a 32-character lowercase hex ID")
+        if not re.fullmatch(r"[0-9a-f]{64}", authorization_sha256):
+            raise ValueError("authorization_sha256 must be a 64-character lowercase hex digest")
         now = consumed_at_utc.astimezone(UTC)
         with self.store.session() as session:
             record = session.scalar(
@@ -190,6 +203,10 @@ class Layer4RiskStore:
                 json.loads(record.payload_json)
             )
             _verify_authorization(stored_authorization)
+            if stored_authorization.authorization_sha256 != record.authorization_sha256:
+                raise Layer4RiskPersistenceConflict(
+                    "risk authorization database digest does not match receipt payload"
+                )
             if record.consumed_at_utc is not None:
                 if record.consumed_by_order_id == client_order_id:
                     return Layer4RiskAuthorization.model_validate(
