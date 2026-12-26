@@ -116,7 +116,33 @@ calculating outputs.
   reclaims the prior impulse extreme. It remains explicitly NOT_COMPUTED until
   that reclaim occurs.
 
-## Market Structure features\n\nThe `market_structure_features` module implements eleven candidate features\nfrom the same causal confirmed-swing stream and its exact source observations:\n\n- Latest swing-leg magnitude, elapsed duration, and path efficiency.\n- Higher-high and lower-low frequencies over complete pivot-comparison windows.\n- Confirmed swing-range width and latest-close position within that range.\n- Normalized proximity to the nearest range boundary and the frequency of\n  recent closes interacting with either boundary.\n- Breakout magnitude beyond the confirmed range and persistence of closes\n  outside that range.\n\nRange boundaries are derived only from confirmed pivots in the configured\nswing window. A range is unavailable until the complete pivot window contains\nboth a high and a low. Pivot-comparison frequencies also require their full\ncomparison windows. Breakout persistence uses the configured number of recent\nobservations and does not synthesize missing market intervals. Range position\nand breakout measurements are not clipped, preserving overshoots. The default\nlookbacks and boundary tolerance are provisional research defaults, not\nvalidated strategy thresholds. These are candidate features, not approved\ntraining inputs.\n\n## Causal directional-change swing detector
+## Market Structure features\n\nThe `market_structure_features` module implements eleven candidate features\nfrom the same causal confirmed-swing stream and its exact source observations:\n\n- Latest swing-leg magnitude, elapsed duration, and path efficiency.\n- Higher-high and lower-low frequencies over complete pivot-comparison windows.\n- Confirmed swing-range width and latest-close position within that range.\n- Normalized proximity to the nearest range boundary and the frequency of\n  recent closes interacting with either boundary.\n- Breakout magnitude beyond the confirmed range and persistence of closes\n  outside that range.\n\nRange boundaries are derived only from confirmed pivots in the configured\nswing window. A range is unavailable until the complete pivot window contains\nboth a high and a low. Pivot-comparison frequencies also require their full\ncomparison windows. Breakout persistence uses the configured number of recent\nobservations and does not synthesize missing market intervals. Range position\nand breakout measurements are not clipped, preserving overshoots. The default\nlookbacks and boundary tolerance are provisional research defaults, not\nvalidated strategy thresholds. These are candidate features, not approved\ntraining inputs.\n\n## Environmental Stability features
+
+The `environmental_stability_features` module implements six robust candidate
+features:
+
+- Return dispersion: current return MAD normalized by median absolute return.
+- Return shock frequency: fraction of current absolute returns above a
+  strictly prior median-plus-MAD threshold.
+- Volatility dispersion: MAD of current non-overlapping realized-volatility
+  blocks normalized by their median.
+- Volatility shock frequency: fraction of current volatility blocks above a
+  strictly prior robust threshold.
+- Spread dispersion: current per-bar median-spread MAD normalized by its median.
+- Spread shock frequency: fraction of current per-bar median spreads above a
+  strictly prior robust threshold.
+
+Spread summaries are timestamp-aligned one-per-bar inputs. Raw tick counts are
+not treated as time-weighted spread observations. Volatility blocks are
+non-overlapping, and all shock reference samples end before their current
+measurement windows. Exact sample counts are required; no shortened windows
+or synthetic observations are used. Zero denominators are explicitly marked
+NOT_COMPUTED, while unavailable spread inputs are marked
+REFERENCE_UNAVAILABLE. The default lookbacks and 3-MAD shock multiplier are
+provisional research settings, not validated classification or trading
+thresholds.
+
+## Causal directional-change swing detector
 
 The swing detector uses a configured natural-log reversal threshold. It emits
 a pivot only after a subsequent close confirms a reversal; each immutable
@@ -181,7 +207,7 @@ existing shared market-data persistence schema or core-v1 feature snapshots.
 
 1. Domain contracts and invariant tests.
 2. Canonical market-data primitives and feature contracts.
-3. The remaining six Environmental Stability candidate calculations and the complete feature dependency graph.
+3. All 39 candidate feature calculations are implemented. The complete feature dependency graph, shared calculation orchestrator, and approval of candidate features for training remain pending.
 4. Model adapters, calibration, ensemble health, disagreement, and abstention.
 5. Cross-timeframe assessment and transition propagation.
 6. Completed-candle orchestration, idempotency, persistence, replay, and monitoring.
