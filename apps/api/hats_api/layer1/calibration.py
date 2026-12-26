@@ -51,6 +51,8 @@ class TemperatureCalibrationArtifact:
     fit_reference_end_utc: datetime
     status: CalibrationArtifactStatus = CalibrationArtifactStatus.CANDIDATE
     validation_dataset_version: str | None = None
+    validation_reference_start_utc: datetime | None = None
+    validation_reference_end_utc: datetime | None = None
 
     def __post_init__(self) -> None:
         for field in ("calibration_version", "model_id", "fit_dataset_version"):
@@ -92,11 +94,46 @@ class TemperatureCalibrationArtifact:
                 self.validation_dataset_version.strip(),
             )
         if (
-            self.status is CalibrationArtifactStatus.APPROVED
-            and self.validation_dataset_version is None
+            self.validation_dataset_version is not None
+            and self.validation_dataset_version == self.fit_dataset_version
         ):
             raise CalibrationError(
-                "approved calibration requires a validation dataset version"
+                "fit and validation dataset versions must be distinct"
+            )
+
+        if (self.validation_reference_start_utc is None) != (
+            self.validation_reference_end_utc is None
+        ):
+            raise CalibrationError(
+                "validation reference start and end must both be present or absent"
+            )
+        if self.validation_reference_start_utc is not None:
+            validation_start = _utc(
+                self.validation_reference_start_utc,
+                "validation reference start",
+            )
+            validation_end = _utc(
+                self.validation_reference_end_utc,
+                "validation reference end",
+            )
+            if validation_end <= validation_start:
+                raise CalibrationError(
+                    "validation reference end must follow validation reference start"
+                )
+            if validation_start < end:
+                raise CalibrationError(
+                    "validation reference range must begin after the fit range"
+                )
+            object.__setattr__(self, "validation_reference_start_utc", validation_start)
+            object.__setattr__(self, "validation_reference_end_utc", validation_end)
+
+        if self.status is CalibrationArtifactStatus.APPROVED and (
+            self.validation_dataset_version is None
+            or self.validation_reference_start_utc is None
+            or self.validation_reference_end_utc is None
+        ):
+            raise CalibrationError(
+                "approved calibration requires an independent chronological validation range"
             )
 
 
