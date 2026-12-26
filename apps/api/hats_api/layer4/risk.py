@@ -310,6 +310,22 @@ class Layer4RiskPolicy(ImmutableLayer4Model):
         return self
 
 
+class Layer4RiskEvidence(ImmutableLayer4Model):
+    account_snapshot: Layer4AccountSnapshot
+    market_snapshot: Layer4MarketSnapshot
+    policy: Layer4RiskPolicy
+
+    def digest(self) -> str:
+        payload = json.dumps(
+            self.model_dump(mode="json"),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 class Layer4Authorization(ImmutableLayer4Model):
     authorization_id: str = Field(pattern=r"^[0-9a-f]{64}$")
     proposal_id: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -524,6 +540,7 @@ class Layer4RiskDecision(ImmutableLayer4Model):
     proposal_id: str = Field(pattern=r"^[0-9a-f]{64}$")
     account_snapshot_id: str = Field(min_length=1, max_length=150)
     policy_version: str = Field(min_length=1, max_length=100)
+    evidence: Layer4RiskEvidence
     status: Layer4RiskStatus
     authorization: Layer4Authorization | None
     reasons: tuple[Layer4VetoReason, ...]
@@ -539,6 +556,12 @@ class Layer4RiskDecision(ImmutableLayer4Model):
 
     @model_validator(mode="after")
     def validate_decision(self) -> Layer4RiskDecision:
+        if (
+            self.evidence.account_snapshot.account_snapshot_id
+            != self.account_snapshot_id
+            or self.evidence.policy.policy_version != self.policy_version
+        ):
+            raise Layer4RiskError("risk evidence identity does not match decision")
         if self.status is Layer4RiskStatus.AUTHORIZED:
             if self.authorization is None or self.reasons:
                 raise Layer4RiskError("authorized decision requires authorization and no veto reasons")
@@ -550,6 +573,7 @@ class Layer4RiskDecision(ImmutableLayer4Model):
             "proposal_id": self.proposal_id,
             "account_snapshot_id": self.account_snapshot_id,
             "policy_version": self.policy_version,
+            "evidence_digest": self.evidence.digest(),
             "status": self.status.value,
             "authorization_id": (
                 self.authorization.authorization_id
@@ -578,11 +602,20 @@ def _decision(
     close_decision: IntradayCloseDecision,
     account_snapshot_id: str,
     policy_version: str,
+    account: Layer4AccountSnapshot,
+    market: Layer4MarketSnapshot,
+    policy: Layer4RiskPolicy,
 ) -> Layer4RiskDecision:
+    evidence = Layer4RiskEvidence(
+        account_snapshot=account,
+        market_snapshot=market,
+        policy=policy,
+    )
     identity = {
         "proposal_id": proposal.proposal_id,
         "account_snapshot_id": account_snapshot_id,
         "policy_version": policy_version,
+        "evidence_digest": evidence.digest(),
         "status": status.value,
         "authorization_id": authorization.authorization_id if authorization else None,
         "reasons": tuple(reason.value for reason in reasons),
@@ -597,6 +630,7 @@ def _decision(
         proposal_id=proposal.proposal_id,
         account_snapshot_id=account_snapshot_id,
         policy_version=policy_version,
+        evidence=evidence,
         status=status,
         authorization=authorization,
         reasons=reasons,
@@ -727,6 +761,9 @@ def evaluate_layer4_risk(
             close_decision=close_decision,
             account_snapshot_id=account.account_snapshot_id,
             policy_version=policy.policy_version,
+            account=account,
+            market=market,
+            policy=policy,
         )
 
     stop_distance = market.atr * policy.stop_loss_atr_multiple
