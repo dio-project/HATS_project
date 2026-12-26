@@ -355,7 +355,11 @@ class Layer4RiskEngine:
         daily_loss_limit = (
             account.session_start_equity * self.policy.max_daily_drawdown_fraction
         )
-        remaining_daily_loss = daily_loss_limit - drawdown
+        remaining_daily_loss = (
+            daily_loss_limit
+            - drawdown
+            - account.aggregate_open_risk_account_currency
+        )
         close_cutoff = (
             session.session_close_utc
             - self.intraday_close_policy.preclose_cutoff
@@ -677,7 +681,10 @@ def evaluate_open_position_guard(
 
     drawdown = max(Decimal(0), account.session_start_equity - account.equity)
     daily_loss_limit = account.session_start_equity * policy.max_daily_drawdown_fraction
-    daily_limit_reached = account.session_start_equity <= 0 or drawdown >= daily_loss_limit
+    daily_limit_reached = (
+        account.session_start_equity <= 0
+        or drawdown + account.aggregate_open_risk_account_currency >= daily_loss_limit
+    )
     close_position_ids = set(close_decision.close_position_ids)
     cancel_entry_ids = set(close_decision.cancel_pending_entry_ids)
     if daily_limit_reached:
