@@ -94,7 +94,7 @@ def test_breakout_label_requires_follow_through():
         context(
             close=Decimal("1.10520"),
             market_structure=MarketStructureClass.TRANSITIONAL,
-            direction=DirectionClass.NEUTRAL,
+            direction=DirectionClass.BULLISH,
             range_high=Decimal("1.10500"),
             range_low=Decimal("1.09500"),
         ),
