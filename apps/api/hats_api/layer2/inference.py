@@ -9,10 +9,12 @@ from hats_api.layer2.contracts import (
     Layer2PhaseDecision,
     Layer2PhasePrediction,
     MarketPhase,
+    PhaseDecisionStatus,
 )
 from hats_api.layer2.decision import decide_market_phase
 from hats_api.layer2.manifest import (
     Layer2ModelManifest,
+    Layer2ModelState,
     validate_layer2_model_compatibility,
 )
 
@@ -54,9 +56,18 @@ def infer_market_phase(
         prediction,
         allow_shadow=allow_shadow,
     )
-    return decide_market_phase(
+    decision = decide_market_phase(
         prediction,
         features=features,
         policy=policy,
         previous_published_phase=previous_published_phase,
     )
+    if manifest.state is Layer2ModelState.SHADOW:
+        values = decision.model_dump()
+        values["status"] = PhaseDecisionStatus.ABSTAINED
+        values["published_phase"] = None
+        values["reasons"] = tuple(
+            dict.fromkeys((*decision.reasons, "shadow_model_non_executable"))
+        )
+        return Layer2PhaseDecision(**values)
+    return decision
