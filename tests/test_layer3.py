@@ -41,6 +41,23 @@ from hats_api.layer3.contracts import (
 from hats_api.layer3.decision import build_layer3_decision
 from hats_api.layer3.features import build_layer3_feature_vector
 from hats_api.layer3.inference import infer_layer3_proposal
+from hats_api.layer3.lifecycle import (
+    BrokerOrderSnapshot,
+    BrokerOrderState,
+    OrderExecutionState,
+    OrderFill,
+    OrderLifecycleConflict,
+    OrderLifecycleError,
+    OrderReconciliationRequired,
+    acknowledge_cancel,
+    apply_fill,
+    create_authorized_execution,
+    mark_submitted,
+    mark_unknown,
+    mark_working,
+    reconcile_order,
+    request_cancel,
+)
 from hats_api.layer3.manifest import (
     Layer3ModelCompatibilityError,
     Layer3ModelManifest,
@@ -505,4 +522,216 @@ def test_layer3_inference_rejects_candidate_and_feature_set_mismatch():
             context,
             predictor=FakeLayer3Predictor(mismatch),
             policy=make_policy(),
+        )
+
+
+
+def make_order_execution():
+    return create_authorized_execution(
+        proposal_id="a" * 64,
+        authorization_id="layer4-auth-001",
+        symbol="EURUSD",
+        side=Layer3Side.BUY,
+        limit_price=Decimal("1.1000"),
+        tick_size=Decimal("0.0001"),
+        authorized_quantity=Decimal(100),
+        now_utc=START,
+    )
+
+
+def make_fill(fill_id, quantity, price, seconds):
+    return OrderFill(
+        fill_id=fill_id,
+        quantity=Decimal(quantity),
+        price=Decimal(price),
+        filled_at_utc=START + timedelta(seconds=seconds),
+    )
+
+
+def test_oms_tracks_partial_fills_and_weighted_average_price():
+    order = mark_submitted(
+        make_order_execution(),
+        broker_order_id="broker-001",
+        now_utc=START + timedelta(seconds=1),
+    )
+    order = mark_working(order, now_utc=START + timedelta(seconds=2))
+    first_fill = make_fill("fill-1", "40", "1.0999", 3)
+    order = apply_fill(
+        order,
+        first_fill,
+        received_at_utc=START + timedelta(seconds=4),
+    )
+
+    assert order.state is OrderExecutionState.PARTIALLY_FILLED
+    assert order.filled_quantity == Decimal(40)
+    assert order.remaining_quantity == Decimal(60)
+    assert order.average_fill_price == Decimal("1.0999")
+    assert apply_fill(
+        order,
+        first_fill,
+        received_at_utc=START + timedelta(seconds=5),
+    ) == order
+
+    second_fill = make_fill("fill-2", "60", "1.1000", 6)
+    order = apply_fill(
+        order,
+        second_fill,
+        received_at_utc=START + timedelta(seconds=7),
+    )
+    assert order.state is OrderExecutionState.FILLED
+    assert order.filled_quantity == Decimal(100)
+    assert order.remaining_quantity == Decimal(0)
+    assert order.average_fill_price == Decimal("1.09996")
+
+
+def test_oms_rejects_overfill_and_fill_id_payload_conflict():
+    order = mark_working(
+        mark_submitted(
+            make_order_execution(),
+            broker_order_id="broker-002",
+            now_utc=START + timedelta(seconds=1),
+        ),
+        now_utc=START + timedelta(seconds=2),
+    )
+    fill = make_fill("fill-1", "40", "1.0999", 3)
+    order = apply_fill(order, fill, received_at_utc=START + timedelta(seconds=4))
+
+    with pytest.raises(OrderLifecycleConflict, match="reused"):
+        apply_fill(
+            order,
+            make_fill("fill-1", "41", "1.0999", 3),
+            received_at_utc=START + timedelta(seconds=4),
+        )
+    with pytest.raises(OrderLifecycleError, match="exceed authorized"):
+        apply_fill(
+            order,
+            make_fill("fill-2", "61", "1.0999", 5),
+            received_at_utc=START + timedelta(seconds=6),
+        )
+
+
+def test_oms_cancel_race_preserves_partial_fills_and_cancels_remainder():
+    order = mark_working(
+        mark_submitted(
+            make_order_execution(),
+            broker_order_id="broker-003",
+            now_utc=START + timedelta(seconds=1),
+        ),
+        now_utc=START + timedelta(seconds=2),
+    )
+    order = request_cancel(order, now_utc=START + timedelta(seconds=3))
+    assert order.state is OrderExecutionState.CANCEL_PENDING
+    assert request_cancel(order, now_utc=START + timedelta(seconds=4)) == order
+
+    order = apply_fill(
+        order,
+        make_fill("fill-1", "25", "1.0999", 5),
+        received_at_utc=START + timedelta(seconds=6),
+    )
+    assert order.state is OrderExecutionState.CANCEL_PENDING
+    order = acknowledge_cancel(order, now_utc=START + timedelta(seconds=7))
+
+    assert order.state is OrderExecutionState.CANCELLED
+    assert order.filled_quantity == Decimal(25)
+    assert order.remaining_quantity == Decimal(75)
+    assert acknowledge_cancel(order, now_utc=START + timedelta(seconds=8)) == order
+
+
+def test_oms_full_fill_during_cancel_wins_cancel_race():
+    order = mark_working(
+        mark_submitted(
+            make_order_execution(),
+            broker_order_id="broker-004",
+            now_utc=START + timedelta(seconds=1),
+        ),
+        now_utc=START + timedelta(seconds=2),
+    )
+    order = request_cancel(order, now_utc=START + timedelta(seconds=3))
+    order = apply_fill(
+        order,
+        make_fill("fill-1", "100", "1.0999", 4),
+        received_at_utc=START + timedelta(seconds=5),
+    )
+
+    assert order.state is OrderExecutionState.FILLED
+    with pytest.raises(OrderLifecycleError, match="CANCEL_PENDING"):
+        acknowledge_cancel(order, now_utc=START + timedelta(seconds=6))
+
+
+def test_oms_unknown_state_requires_broker_reconciliation():
+    order = mark_working(
+        mark_submitted(
+            make_order_execution(),
+            broker_order_id="broker-005",
+            now_utc=START + timedelta(seconds=1),
+        ),
+        now_utc=START + timedelta(seconds=2),
+    )
+    order = mark_unknown(order, now_utc=START + timedelta(seconds=3))
+    order = apply_fill(
+        order,
+        make_fill("fill-1", "40", "1.0999", 4),
+        received_at_utc=START + timedelta(seconds=5),
+    )
+    assert order.state is OrderExecutionState.UNKNOWN
+
+    with pytest.raises(OrderReconciliationRequired, match="cumulative fill quantity"):
+        reconcile_order(
+            order,
+            BrokerOrderSnapshot(
+                broker_order_id="broker-005",
+                state=BrokerOrderState.PARTIALLY_FILLED,
+                cumulative_filled_quantity=Decimal(50),
+                average_fill_price=Decimal("1.0999"),
+                observed_at_utc=START + timedelta(seconds=6),
+            ),
+        )
+
+    reconciled = reconcile_order(
+        order,
+        BrokerOrderSnapshot(
+            broker_order_id="broker-005",
+            state=BrokerOrderState.PARTIALLY_FILLED,
+            cumulative_filled_quantity=Decimal(40),
+            average_fill_price=Decimal("1.0999"),
+            observed_at_utc=START + timedelta(seconds=6),
+        ),
+    )
+    assert reconciled.state is OrderExecutionState.PARTIALLY_FILLED
+    assert reconciled.filled_quantity == Decimal(40)
+
+
+def test_oms_rejects_worse_than_limit_fill_and_stale_reconciliation():
+    order = mark_working(
+        mark_submitted(
+            make_order_execution(),
+            broker_order_id="broker-006",
+            now_utc=START + timedelta(seconds=1),
+        ),
+        now_utc=START + timedelta(seconds=2),
+    )
+    with pytest.raises(ValueError, match="limit order fill"):
+        make_fill("bad-fill", "10", "1.1001", 3).model_copy(
+            update={"price": Decimal("1.1001")}
+        )
+        apply_fill(
+            order,
+            OrderFill(
+                fill_id="bad-fill",
+                quantity=Decimal(10),
+                price=Decimal("1.1001"),
+                filled_at_utc=START + timedelta(seconds=3),
+            ),
+            received_at_utc=START + timedelta(seconds=4),
+        )
+    with pytest.raises(OrderLifecycleConflict, match="stale broker snapshot"):
+        reconcile_order(
+            order,
+            BrokerOrderSnapshot(
+                broker_order_id="broker-006",
+                state=BrokerOrderState.WORKING,
+                cumulative_filled_quantity=Decimal(0),
+                average_fill_price=None,
+                observed_at_utc=START + timedelta(seconds=1),
+            ),
         )
