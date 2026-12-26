@@ -50,12 +50,6 @@ from hats_api.layer1.trend_features import (
     TrendFeatureError,
     calculate_trend_base_features,
 )
-from hats_api.layer1.volatility_features import (
-    VOLATILITY_FEATURE_DEFINITIONS,
-    VolatilityFeatureDefinition,
-    VolatilityFeatureError,
-    calculate_volatility_features,
-)
 from hats_api.layer1.trend_structure_features import (
     TREND_STRUCTURE_FEATURE_DEFINITIONS,
     RetracementEpisode,
@@ -63,6 +57,12 @@ from hats_api.layer1.trend_structure_features import (
     TrendStructureFeatureError,
     build_retracement_episodes,
     calculate_trend_structure_features,
+)
+from hats_api.layer1.volatility_features import (
+    VOLATILITY_FEATURE_DEFINITIONS,
+    VolatilityFeatureDefinition,
+    VolatilityFeatureError,
+    calculate_volatility_features,
 )
 
 __all__ = [
