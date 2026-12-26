@@ -24,7 +24,6 @@ from hats_api.layer2.model_contract import PHASE_FEATURES
 from hats_api.layer2.persistence import Layer2PhaseStore
 from hats_api.storage import ConfigStore
 
-
 NOW = datetime(2026, 1, 5, 12, tzinfo=UTC)
 
 
