@@ -1,0 +1,272 @@
+"""Typed Layer 2 phase, inference, and supervised-label contracts.
+
+Layer 2 identifies market phase from validated Layer 1 assessments. It never
+creates orders, applies risk limits, or authorizes execution.
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from decimal import Decimal
+from enum import StrEnum
+from types import MappingProxyType
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from hats_api.layer1.contracts import ModelFamily
+
+
+class MarketPhase(StrEnum):
+    TREND_IMPULSE = "trend_impulse"
+    TREND_PULLBACK = "trend_pullback"
+    RANGE_ROTATION = "range_rotation"
+    BREAKOUT_TRANSITION = "breakout_transition"
+    REVERSAL_TRANSITION = "reversal_transition"
+    UNRESOLVED = "unresolved"
+
+
+class PhaseDecisionStatus(StrEnum):
+    PUBLISHED = "published"
+    ABSTAINED = "abstained"
+
+
+class ImmutableLayer2Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+def _utc(value: datetime, field: str) -> datetime:
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError(f"{field} must be timezone-aware")
+    return value.astimezone(UTC)
+
+
+def _symbol(value: str) -> str:
+    normalized = value.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9._-]{3,20}", normalized):
+        raise ValueError("symbol must be a normalized instrument identifier")
+    return normalized
+
+
+class Layer2FeatureVector(ImmutableLayer2Model):
+    """Causal, normalized projection of one complete Layer 1 assessment."""
+
+    vector_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    schema_version: str = Field(min_length=1, max_length=40)
+    symbol: str = Field(min_length=3, max_length=20)
+    source_assessment_id: str = Field(min_length=1, max_length=160)
+    reference_time_utc: datetime
+    available_at_utc: datetime
+    layer1_feature_set_version: str = Field(min_length=1, max_length=40)
+    values: Mapping[str, Decimal]
+
+    @field_validator("symbol")
+    @classmethod
+    def validate_symbol(cls, value: str) -> str:
+        return _symbol(value)
+
+    @field_validator("reference_time_utc", "available_at_utc")
+    @classmethod
+    def validate_timestamps(cls, value: datetime) -> datetime:
+        return _utc(value, "timestamp")
+
+    @field_validator("values")
+    @classmethod
+    def validate_values(cls, values: Mapping[str, Decimal]) -> Mapping[str, Decimal]:
+        copied = dict(values)
+        if not copied:
+            raise ValueError("feature vector must not be empty")
+        for key, value in copied.items():
+            if not isinstance(key, str) or not key:
+                raise ValueError("feature identifiers must be non-empty strings")
+            if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
+                raise ValueError(f"feature {key} must be Decimal")
+            if not value.is_finite() or not Decimal(0) <= value <= Decimal(1):
+                raise ValueError(f"feature {key} must be finite and within [0, 1]")
+        return MappingProxyType(copied)
+
+    @model_validator(mode="after")
+    def validate_causality(self) -> Layer2FeatureVector:
+        if self.available_at_utc < self.reference_time_utc:
+            raise ValueError("Layer 1 inputs cannot be available before reference time")
+        if len(self.values) != 63:
+            raise ValueError("Layer 2 v1 requires exactly 63 Layer 1 probability features")
+        return self
+
+
+class Layer2PhasePrediction(ImmutableLayer2Model):
+    """One calibrated model output tied to an exact feature vector and artifact."""
+
+    symbol: str = Field(min_length=3, max_length=20)
+    source_assessment_id: str = Field(min_length=1, max_length=160)
+    feature_vector_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reference_time_utc: datetime
+    available_at_utc: datetime
+    model_family: ModelFamily
+    model_id: str = Field(min_length=1, max_length=100)
+    model_version: str = Field(min_length=1, max_length=100)
+    artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    calibration_version: str = Field(min_length=1, max_length=100)
+    probabilities: Mapping[MarketPhase, Decimal]
+    model_disagreement: Decimal = Field(ge=0, le=1)
+    model_healthy: bool = True
+    distribution_shift_detected: bool = False
+
+    @field_validator("symbol")
+    @classmethod
+    def validate_symbol(cls, value: str) -> str:
+        return _symbol(value)
+
+    @field_validator("reference_time_utc", "available_at_utc")
+    @classmethod
+    def validate_timestamps(cls, value: datetime) -> datetime:
+        return _utc(value, "timestamp")
+
+    @field_validator("probabilities")
+    @classmethod
+    def validate_probabilities(
+        cls,
+        values: Mapping[MarketPhase, Decimal],
+    ) -> Mapping[MarketPhase, Decimal]:
+        copied = dict(values)
+        if set(copied) != set(MarketPhase):
+            raise ValueError("probabilities must contain every market phase exactly once")
+        for phase, probability in copied.items():
+            if not isinstance(phase, MarketPhase):
+                raise ValueError("probability keys must be MarketPhase values")
+            if isinstance(probability, (bool, float)) or not isinstance(probability, Decimal):
+                raise ValueError(f"probability for {phase.value} must be Decimal")
+            if not probability.is_finite() or not Decimal(0) <= probability <= Decimal(1):
+                raise ValueError("probabilities must be finite and within [0, 1]")
+        if abs(sum(copied.values(), Decimal(0)) - Decimal(1)) > Decimal("0.000001"):
+            raise ValueError("phase probabilities must sum to one")
+        return MappingProxyType(copied)
+
+    @model_validator(mode="after")
+    def validate_prediction(self) -> Layer2PhasePrediction:
+        if self.available_at_utc < self.reference_time_utc:
+            raise ValueError("prediction cannot be available before its reference time")
+        if not isinstance(self.model_healthy, bool) or not isinstance(
+            self.distribution_shift_detected, bool
+        ):
+            raise ValueError("model health and shift indicators must be boolean")
+        return self
+
+
+class Layer2DecisionPolicy(ImmutableLayer2Model):
+    """Explicit confidence, ambiguity, disagreement, and hysteresis limits."""
+
+    entry_min_confidence: Decimal = Field(ge=0, le=1)
+    exit_min_confidence: Decimal = Field(ge=0, le=1)
+    entry_min_margin: Decimal = Field(ge=0, le=1)
+    exit_min_margin: Decimal = Field(ge=-1, le=1)
+    entry_max_entropy: Decimal = Field(ge=0, le=1)
+    exit_max_entropy: Decimal = Field(ge=0, le=1)
+    max_model_disagreement: Decimal = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def validate_threshold_order(self) -> Layer2DecisionPolicy:
+        if self.entry_min_confidence < self.exit_min_confidence:
+            raise ValueError("entry confidence must be at least exit confidence")
+        if self.entry_min_margin < self.exit_min_margin:
+            raise ValueError("entry margin must be at least exit margin")
+        if self.entry_max_entropy > self.exit_max_entropy:
+            raise ValueError("entry entropy limit must not exceed exit entropy limit")
+        return self
+
+
+class Layer2PhaseDecision(ImmutableLayer2Model):
+    """Published or abstained phase decision; never an execution authorization."""
+
+    decision_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    symbol: str = Field(min_length=3, max_length=20)
+    source_assessment_id: str = Field(min_length=1, max_length=160)
+    feature_vector_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reference_time_utc: datetime
+    available_at_utc: datetime
+    model_id: str = Field(min_length=1, max_length=100)
+    model_version: str = Field(min_length=1, max_length=100)
+    artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    candidate_phase: MarketPhase
+    published_phase: MarketPhase | None
+    status: PhaseDecisionStatus
+    confidence: Decimal = Field(ge=0, le=1)
+    margin: Decimal = Field(ge=0, le=1)
+    normalized_entropy: Decimal = Field(ge=0, le=1)
+    model_disagreement: Decimal = Field(ge=0, le=1)
+    reasons: tuple[str, ...] = ()
+
+    @field_validator("symbol")
+    @classmethod
+    def validate_symbol(cls, value: str) -> str:
+        return _symbol(value)
+
+    @field_validator("reference_time_utc", "available_at_utc")
+    @classmethod
+    def validate_timestamps(cls, value: datetime) -> datetime:
+        return _utc(value, "timestamp")
+
+    @field_validator("reasons")
+    @classmethod
+    def normalize_reasons(cls, values: tuple[str, ...]) -> tuple[str, ...]:
+        normalized = tuple(dict.fromkeys(item.strip() for item in values if item.strip()))
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_decision(self) -> Layer2PhaseDecision:
+        if self.available_at_utc < self.reference_time_utc:
+            raise ValueError("decision cannot be available before its reference time")
+        if self.status is PhaseDecisionStatus.PUBLISHED:
+            if self.published_phase is None or self.published_phase is MarketPhase.UNRESOLVED:
+                raise ValueError("published decisions require a resolved market phase")
+        elif self.published_phase is not None:
+            raise ValueError("abstained decisions must not publish a market phase")
+        return self
+
+
+class Layer2PhaseLabel(ImmutableLayer2Model):
+    """Outcome-derived training label; target window must end after the input time."""
+
+    label_id: str = Field(min_length=1, max_length=160)
+    symbol: str = Field(min_length=3, max_length=20)
+    source_assessment_id: str = Field(min_length=1, max_length=160)
+    reference_time_utc: datetime
+    target_end_time_utc: datetime
+    phase: MarketPhase
+    method: str = Field(min_length=1, max_length=80)
+    version: str = Field(min_length=1, max_length=40)
+
+    @field_validator("symbol")
+    @classmethod
+    def validate_symbol(cls, value: str) -> str:
+        return _symbol(value)
+
+    @field_validator("reference_time_utc", "target_end_time_utc")
+    @classmethod
+    def validate_timestamps(cls, value: datetime) -> datetime:
+        return _utc(value, "timestamp")
+
+    @model_validator(mode="after")
+    def validate_target_window(self) -> Layer2PhaseLabel:
+        if self.target_end_time_utc <= self.reference_time_utc:
+            raise ValueError("label target window must end after its input reference time")
+        return self
+
+
+class Layer2TrainingSample(ImmutableLayer2Model):
+    """A causal feature vector paired with a label from a strictly future window."""
+
+    features: Layer2FeatureVector
+    label: Layer2PhaseLabel
+
+    @model_validator(mode="after")
+    def validate_alignment(self) -> Layer2TrainingSample:
+        if self.features.symbol != self.label.symbol:
+            raise ValueError("feature and label symbols must match")
+        if self.features.source_assessment_id != self.label.source_assessment_id:
+            raise ValueError("feature and label must reference the same Layer 1 assessment")
+        if self.features.reference_time_utc != self.label.reference_time_utc:
+            raise ValueError("feature and label reference times must match")
+        if self.label.target_end_time_utc <= self.features.reference_time_utc:
+            raise ValueError("training labels must use future observations only")
+        return self
