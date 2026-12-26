@@ -46,6 +46,28 @@ from hats_api.layer3.decision import build_layer3_decision
 from hats_api.layer3.feature_persistence import Layer3FeatureVectorStore
 from hats_api.layer3.features import Layer3FeatureError, build_layer3_feature_vector
 from hats_api.layer3.inference import infer_layer3_proposal
+from hats_api.layer3.manifest import (
+    Layer3ModelCompatibilityError,
+    Layer3ModelManifest,
+)
+from hats_api.layer3.orchestration import Layer3InferenceService
+from hats_api.layer3.persistence import (
+    Layer3DecisionRecord,
+    Layer3DecisionStore,
+    Layer3PersistenceConflict,
+    Layer3SourceNotFound,
+)
+from hats_api.layer4.intraday_close import (
+    IntradayCloseDecision,
+    IntradayCloseStatus,
+    IntradayEscalation,
+)
+from hats_api.layer4.persistence import Layer4RiskStore
+from hats_api.layer4.risk import (
+    Layer4Authorization,
+    Layer4RiskDecision,
+    Layer4RiskStatus,
+)
 from hats_api.oms.lifecycle import (
     BrokerOrderSnapshot,
     BrokerOrderState,
@@ -67,17 +89,6 @@ from hats_api.oms.lifecycle import (
 from hats_api.oms.persistence import (
     OMSOrderExecutionStore,
     OMSOrderStoreConflict,
-)
-from hats_api.layer3.manifest import (
-    Layer3ModelCompatibilityError,
-    Layer3ModelManifest,
-)
-from hats_api.layer3.orchestration import Layer3InferenceService
-from hats_api.layer3.persistence import (
-    Layer3DecisionRecord,
-    Layer3DecisionStore,
-    Layer3PersistenceConflict,
-    Layer3SourceNotFound,
 )
 from hats_api.storage import ConfigStore
 
@@ -964,7 +975,7 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
         invalid_state_values = partial.model_dump()
         invalid_state_values["state"] = OrderExecutionState.CANCELLED
         invalid_state = OrderExecution(**invalid_state_values)
-        with pytest.raises(Layer3OrderStoreConflict, match="invalid OMS state"):
+        with pytest.raises(OMSOrderStoreConflict, match="invalid OMS state"):
             store.append(invalid_state)
     finally:
         config.engine.dispose()
