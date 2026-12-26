@@ -38,7 +38,6 @@ from hats_api.layer4.persistence import (
 )
 from hats_api.storage import ConfigStore
 
-
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
 SYMBOL = "EURUSD"
 SOURCE = "broker-feed"
@@ -110,9 +109,9 @@ def instrument(**overrides):
         "symbol": SYMBOL,
         "account_currency": "USD",
         "tick_size": Decimal("0.00001"),
-        "quantity_step": Decimal("1000"),
-        "minimum_quantity": Decimal("1000"),
-        "maximum_quantity": Decimal("1000000"),
+        "quantity_step": Decimal(1000),
+        "minimum_quantity": Decimal(1000),
+        "maximum_quantity": Decimal(1000000),
         "risk_value_per_price_unit": Decimal(1),
         "notional_value_per_unit": Decimal(1),
         "margin_required_per_unit": Decimal("0.02"),
@@ -183,12 +182,12 @@ def test_layer4_authorizes_bounded_quantity_and_owns_protective_prices():
     authorization = decision.authorization
     assert authorization is not None
     assert authorization.side is EntrySide.BUY
-    assert authorization.authorized_quantity == Decimal("30000")
+    assert authorization.authorized_quantity == Decimal(30000)
     assert authorization.stop_loss_price == Decimal("1.09885")
     assert authorization.take_profit_price == Decimal("1.10185")
     assert authorization.risk_budget == Decimal("100.00")
     assert authorization.expected_max_loss == Decimal("33.000000")
-    assert authorization.notional_account_currency == Decimal("30000")
+    assert authorization.notional_account_currency == Decimal(30000)
     assert authorization.projected_leverage == Decimal(3)
     assert authorization.expires_at_utc == NOW + timedelta(seconds=60)
     assert authorization.session_id == SESSION.session_id
@@ -207,7 +206,7 @@ def test_layer4_authorizes_bounded_quantity_and_owns_protective_prices():
         ({"open_position_count": 2}, "maximum_open_positions_reached"),
         ({"open_order_count": 3}, "maximum_open_orders_reached"),
         (
-            {"equity": Decimal("9700")},
+            {"equity": Decimal(9700)},
             "daily_drawdown_limit_reached",
         ),
         (
@@ -321,7 +320,7 @@ def test_layer4_position_guard_uses_same_session_close_policy():
         position_id="position-1",
         symbol=SYMBOL,
         opened_at_utc=SESSION.session_open_utc + timedelta(hours=1),
-        quantity=Decimal("1000"),
+        quantity=Decimal(1000),
     )
     entry = PendingOrder(
         order_id="entry-1",
@@ -362,7 +361,7 @@ def test_daily_loss_guard_flattens_positions_and_cancels_entry_orders():
         position_id="position-2",
         symbol=SYMBOL,
         opened_at_utc=SESSION.session_open_utc + timedelta(hours=1),
-        quantity=Decimal("1000"),
+        quantity=Decimal(1000),
     )
     entry = PendingOrder(
         order_id="entry-2",
@@ -372,7 +371,7 @@ def test_daily_loss_guard_flattens_positions_and_cancels_entry_orders():
     )
     decision = evaluate_open_position_guard(
         account(
-            equity=Decimal("9700"),
+            equity=Decimal(9700),
             open_position_count=1,
             open_order_count=1,
         ),
@@ -394,7 +393,7 @@ def test_position_guard_fails_closed_on_unreconciled_state():
         position_id="position-3",
         symbol=SYMBOL,
         opened_at_utc=SESSION.session_open_utc + timedelta(hours=1),
-        quantity=Decimal("1000"),
+        quantity=Decimal(1000),
     )
     decision = evaluate_open_position_guard(
         account(
@@ -573,7 +572,7 @@ def test_position_guard_requests_immediate_flatten_when_session_schedule_missing
         position_id="position-schedule-missing",
         symbol=SYMBOL,
         opened_at_utc=SESSION.session_open_utc + timedelta(hours=1),
-        quantity=Decimal("1000"),
+        quantity=Decimal(1000),
     )
     entry = PendingOrder(
         order_id="entry-schedule-missing",
@@ -651,7 +650,7 @@ def test_manual_blackout_vetoes_entries_and_cancels_pending_entries_only():
         position_id="blackout-position",
         symbol=SYMBOL,
         opened_at_utc=SESSION.session_open_utc + timedelta(hours=1),
-        quantity=Decimal("1000"),
+        quantity=Decimal(1000),
     )
     entry = PendingOrder(
         order_id="blackout-entry",
@@ -734,7 +733,7 @@ def exit_policy():
     )
 
 
-def open_position(side=PositionSide.LONG, quantity=Decimal("1000")):
+def open_position(side=PositionSide.LONG, quantity=Decimal(1000)):
     return Layer4PositionSnapshot(
         position_id="position-exit-1",
         symbol=SYMBOL,
