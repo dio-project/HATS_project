@@ -48,9 +48,8 @@ from hats_api.layer2.labeling import (
     Layer2ForwardLabelPolicy,
     Layer2ForwardOutcome,
     label_forward_outcome,
-    measure_forward_outcome,
-    Layer2OutcomeError,
 )
+from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
