@@ -26,6 +26,17 @@ from hats_api.layer1.environmental_stability_features import (
     SpreadObservation,
     calculate_environmental_stability_features,
 )
+from hats_api.layer1.feature_catalog import (
+    DEPENDENCY_GRAPH,
+    FEATURE_SPECS,
+    FEATURE_SPEC_BY_ID,
+    FeatureCatalogError,
+    FeatureReadiness,
+    Layer1FeatureSpec,
+    features_for_dimension,
+    topological_order,
+    validate_feature_catalog,
+)
 from hats_api.layer1.market_primitives import (
     MarketPrimitiveError,
     MidpointOHLC,
@@ -79,8 +90,11 @@ from hats_api.layer1.volatility_features import (
 )
 
 __all__ = [
+    "DEPENDENCY_GRAPH",
     "DIRECTION_FEATURE_DEFINITIONS",
     "ENVIRONMENTAL_STABILITY_FEATURE_DEFINITIONS",
+    "FEATURE_SPECS",
+    "FEATURE_SPEC_BY_ID",
     "MARKET_STRUCTURE_FEATURE_DEFINITIONS",
     "TREND_BASE_FEATURE_DEFINITIONS",
     "TREND_STRUCTURE_FEATURE_DEFINITIONS",
@@ -94,9 +108,12 @@ __all__ = [
     "DirectionFeatureError",
     "EnvironmentalStabilityFeatureDefinition",
     "EnvironmentalStabilityFeatureError",
+    "FeatureCatalogError",
     "FeatureEligibility",
+    "FeatureReadiness",
     "FeatureValue",
     "Layer1Assessment",
+    "Layer1FeatureSpec",
     "Layer1Timeframe",
     "MarketDimension",
     "MarketPrimitiveError",
@@ -135,5 +152,8 @@ __all__ = [
     "rolling_median",
     "rolling_stddev",
     "rolling_windows",
+    "features_for_dimension",
+    "topological_order",
+    "validate_feature_catalog",
     "validate_quote_order",
 ]
