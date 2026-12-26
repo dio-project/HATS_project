@@ -26,6 +26,7 @@ class Layer1FeatureBatchRecord(Base):
             "ix_layer1_feature_batches_symbol_reference",
             "symbol",
             "timeframe",
+            "source",
             "reference_time_utc",
         ),
     )
@@ -33,6 +34,7 @@ class Layer1FeatureBatchRecord(Base):
     batch_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     symbol: Mapped[str] = mapped_column(String(20), nullable=False)
     timeframe: Mapped[str] = mapped_column(String(20), nullable=False)
+    source: Mapped[str] = mapped_column(String(100), nullable=False)
     reference_time_utc: Mapped[str] = mapped_column(String(40), nullable=False)
     available_at_utc: Mapped[str] = mapped_column(String(40), nullable=False)
     evaluated_at_utc: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -52,6 +54,7 @@ def _payload(batch: Layer1FeatureBatch) -> tuple[str, str, str]:
         {
             "symbol": batch.symbol,
             "timeframe": batch.timeframe.value,
+            "source": batch.source,
             "evaluated_at_utc": batch.evaluated_at_utc.isoformat(),
             "reference_time_utc": (
                 batch.reference_time_utc.isoformat()
@@ -85,6 +88,7 @@ def _restore(payload_json: str) -> Layer1FeatureBatch:
     return Layer1FeatureBatch(
         symbol=payload["symbol"],
         timeframe=Layer1Timeframe(payload["timeframe"]),
+        source=payload["source"],
         evaluated_at_utc=datetime.fromisoformat(payload["evaluated_at_utc"]),
         reference_time_utc=(
             datetime.fromisoformat(payload["reference_time_utc"])
@@ -135,6 +139,7 @@ class Layer1FeatureBatchStore:
                         batch_id=batch_id,
                         symbol=batch.symbol,
                         timeframe=batch.timeframe.value,
+                        source=batch.source,
                         reference_time_utc=batch.reference_time_utc.isoformat(),
                         available_at_utc=batch.available_at_utc.isoformat(),
                         evaluated_at_utc=batch.evaluated_at_utc.isoformat(),
@@ -161,6 +166,7 @@ class Layer1FeatureBatchStore:
         *,
         symbol: str,
         timeframe: Layer1Timeframe,
+        source: str,
         limit: int = 1000,
     ) -> list[Layer1FeatureBatch]:
         if not isinstance(symbol, str):
@@ -170,6 +176,11 @@ class Layer1FeatureBatchStore:
             raise ValueError("symbol must not be empty")
         if not isinstance(timeframe, Layer1Timeframe):
             raise TypeError("timeframe must be a Layer1Timeframe")
+        if not isinstance(source, str):
+            raise TypeError("source must be a string")
+        normalized_source = source.strip()
+        if not normalized_source or len(normalized_source) > 100:
+            raise ValueError("source must be a non-empty identifier of at most 100 characters")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
             raise ValueError("limit must be between 1 and 10000")
         with self.store.session() as session:
@@ -178,6 +189,7 @@ class Layer1FeatureBatchStore:
                 .where(
                     Layer1FeatureBatchRecord.symbol == normalized_symbol,
                     Layer1FeatureBatchRecord.timeframe == timeframe.value,
+                    Layer1FeatureBatchRecord.source == normalized_source,
                 )
                 .order_by(
                     Layer1FeatureBatchRecord.reference_time_utc.desc(),
