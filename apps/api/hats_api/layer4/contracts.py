@@ -443,12 +443,16 @@ class Layer4ExitOrderPlan(BaseModel):
 
     @model_validator(mode="after")
     def validate_exit_order_type(self) -> Layer4ExitOrderPlan:
-        if self.order_type is ExitOrderType.MARKETABLE_LIMIT_IOC:
-            if self.limit_price is None or self.emergency:
-                raise ValueError("normal close requires a non-emergency limit price")
-        elif self.order_type is ExitOrderType.MARKET_IOC:
-            if self.limit_price is not None or not self.emergency:
-                raise ValueError("emergency market close must not carry a limit price")
+        if (
+            self.order_type is ExitOrderType.MARKETABLE_LIMIT_IOC
+            and (self.limit_price is None or self.emergency)
+        ):
+            raise ValueError("normal close requires a non-emergency limit price")
+        if (
+            self.order_type is ExitOrderType.MARKET_IOC
+            and (self.limit_price is not None or not self.emergency)
+        ):
+            raise ValueError("emergency market close must not carry a limit price")
         return self
 
 
