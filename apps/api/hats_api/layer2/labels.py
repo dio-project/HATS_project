@@ -124,7 +124,7 @@ class PhaseLabelConfig:
         if isinstance(self.horizon_bars, bool) or not isinstance(self.horizon_bars, int):
             raise PhaseLabelError("horizon_bars must be an integer")
         if self.horizon_bars != 4:
-            raise PhaseLabelError("Layer 2 research labels use a fixed four-bar 1H horizon")
+            raise PhaseLabelError("horizon_bars must equal the fixed four-bar 1H horizon")
         for name in (
             "minimum_net_edge_atr",
             "maximum_adverse_atr",
