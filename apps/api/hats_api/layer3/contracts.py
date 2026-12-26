@@ -548,6 +548,17 @@ class Layer3Decision(ImmutableLayer3Model):
     def validate_decision(self) -> Layer3Decision:
         if self.status is Layer3DecisionStatus.PROPOSED and self.proposal is None:
             raise ValueError("proposed decision must include an order proposal")
+        if self.available_at_utc < self.reference_time_utc:
+            raise ValueError("decision cannot be available before its reference time")
+        if self.proposal is not None and (
+            self.proposal.symbol != self.symbol
+            or self.proposal.source_assessment_id != self.source_assessment_id
+            or self.proposal.layer2_decision_id != self.layer2_decision_id
+            or self.proposal.feature_vector_id != self.feature_vector_id
+            or self.proposal.reference_time_utc != self.reference_time_utc
+            or self.proposal.created_at_utc != self.available_at_utc
+        ):
+            raise ValueError("proposal provenance must match its Layer 3 decision")
         if self.status is Layer3DecisionStatus.ABSTAINED and self.proposal is not None:
             raise ValueError("abstained decision must not include an order proposal")
         if self.status is Layer3DecisionStatus.ABSTAINED and not self.reasons:
