@@ -7,11 +7,10 @@ import re
 from datetime import UTC, datetime
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, InvalidOperation
 from enum import StrEnum
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from hats_api.layer3.contracts import Layer3OrderProposal, Layer3Side
+from hats_api.layer3.contracts import Layer3OrderProposal, Layer3QuoteSnapshot, Layer3Side
 from hats_api.layer4.intraday_close import (
     AccountStateStatus,
     IntradayCloseDecision,
@@ -100,6 +99,12 @@ class Layer4InstrumentSpec(ImmutableLayer4Model):
     minimum_quantity: Decimal = Field(gt=0)
     quote_to_account_rate: Decimal = Field(gt=0)
     margin_rate: Decimal = Field(gt=0, le=1)
+    conversion_rate_as_of_utc: datetime
+
+    @field_validator("conversion_rate_as_of_utc")
+    @classmethod
+    def normalize_conversion_time(cls, value: datetime) -> datetime:
+        return _utc(value, "conversion rate timestamp")
 
     @field_validator("symbol")
     @classmethod
@@ -193,7 +198,7 @@ class Layer4AccountSnapshot(ImmutableLayer4Model):
 
 class Layer4MarketSnapshot(ImmutableLayer4Model):
     instrument: Layer4InstrumentSpec
-    quote: object
+    quote: Layer3QuoteSnapshot
     atr: Decimal = Field(gt=0)
     session: TradingSessionWindow | None
 
@@ -206,10 +211,6 @@ class Layer4MarketSnapshot(ImmutableLayer4Model):
 
     @model_validator(mode="after")
     def validate_market(self) -> Layer4MarketSnapshot:
-        from hats_api.layer3.contracts import Layer3QuoteSnapshot
-
-        if not isinstance(self.quote, Layer3QuoteSnapshot):
-            raise Layer4RiskError("quote must be a Layer3QuoteSnapshot")
         if self.instrument.symbol != self.quote.symbol:
             raise Layer4RiskError("instrument and quote symbols must match")
         if self.session is not None and self.session.symbol != self.quote.symbol:
@@ -275,10 +276,11 @@ class Layer4RiskPolicy(ImmutableLayer4Model):
             self.max_risk_per_trade_fraction,
             self.max_total_open_risk_fraction,
             self.max_single_order_notional_fraction,
-            self.minimum_free_margin_fraction,
         )
         if any(not Decimal(0) < value <= Decimal(1) for value in fractions):
             raise Layer4RiskError("risk policy fractions must be within (0, 1]")
+        if not Decimal(0) <= self.minimum_free_margin_fraction <= Decimal(1):
+            raise Layer4RiskError("minimum free margin fraction must be within [0, 1]")
         if self.max_total_leverage <= 0 or self.max_spread_ticks <= 0:
             raise Layer4RiskError("leverage and spread limits must be positive")
         if self.minimum_expected_net_edge_atr <= 0:
@@ -296,6 +298,12 @@ class Layer4Authorization(ImmutableLayer4Model):
     symbol: str
     side: Layer3Side
     account_currency: str
+    authorized_quote_source: str
+    authorized_quote_time_utc: datetime
+    authorized_bid: Decimal = Field(gt=0)
+    authorized_ask: Decimal = Field(gt=0)
+    quote_to_account_rate: Decimal = Field(gt=0)
+    conversion_rate_as_of_utc: datetime
     limit_price: Decimal = Field(gt=0)
     tick_size: Decimal = Field(gt=0)
     quantity: Decimal = Field(gt=0)
@@ -310,6 +318,9 @@ class Layer4Authorization(ImmutableLayer4Model):
     session_close_utc: datetime
 
     @field_validator(
+        "authorized_bid",
+        "authorized_ask",
+        "quote_to_account_rate",
         "limit_price",
         "tick_size",
         "quantity",
@@ -324,10 +335,28 @@ class Layer4Authorization(ImmutableLayer4Model):
     def validate_authorization_decimals(cls, value: Decimal) -> Decimal:
         return _decimal(value, "authorization value")
 
-    @field_validator("created_at_utc", "expires_at_utc", "session_close_utc")
+    @field_validator(
+        "authorized_quote_time_utc",
+        "conversion_rate_as_of_utc",
+        "created_at_utc",
+        "expires_at_utc",
+        "session_close_utc",
+    )
     @classmethod
     def normalize_authorization_times(cls, value: datetime) -> datetime:
         return _utc(value, "authorization timestamp")
+
+    @field_validator("max_slippage_ticks", mode="before")
+    @classmethod
+    def validate_slippage_ticks(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise Layer4RiskError("max_slippage_ticks must be a positive integer")
+        return value
+
+    @field_validator("symbol")
+    @classmethod
+    def normalize_authorization_symbol(cls, value: str) -> str:
+        return _symbol(value)
 
     @model_validator(mode="after")
     def validate_authorization(self) -> Layer4Authorization:
@@ -337,6 +366,14 @@ class Layer4Authorization(ImmutableLayer4Model):
             raise Layer4RiskError("max_slippage_ticks must be positive")
         if self.expires_at_utc <= self.created_at_utc:
             raise Layer4RiskError("authorization must expire after creation")
+        if self.authorized_ask < self.authorized_bid:
+            raise Layer4RiskError("authorized ask must not be below bid")
+        if not self.authorized_quote_source:
+            raise Layer4RiskError("authorized quote source must be non-empty")
+        if self.authorized_quote_time_utc > self.created_at_utc:
+            raise Layer4RiskError("authorized quote cannot be in the future")
+        if self.conversion_rate_as_of_utc > self.created_at_utc:
+            raise Layer4RiskError("conversion rate cannot be in the future")
         if self.expires_at_utc > self.session_close_utc:
             raise Layer4RiskError("authorization cannot outlive broker session")
         if any(
@@ -372,6 +409,12 @@ class Layer4Authorization(ImmutableLayer4Model):
             "symbol": self.symbol,
             "side": self.side.value,
             "account_currency": self.account_currency,
+            "authorized_quote_source": self.authorized_quote_source,
+            "authorized_quote_time_utc": self.authorized_quote_time_utc.isoformat(),
+            "authorized_bid": format(self.authorized_bid, "f"),
+            "authorized_ask": format(self.authorized_ask, "f"),
+            "quote_to_account_rate": format(self.quote_to_account_rate, "f"),
+            "conversion_rate_as_of_utc": self.conversion_rate_as_of_utc.isoformat(),
             "limit_price": format(self.limit_price, "f"),
             "tick_size": format(self.tick_size, "f"),
             "quantity": format(self.quantity, "f"),
@@ -530,6 +573,7 @@ def evaluate_layer4_risk(
     if (
         proposal.symbol != quote.symbol
         or proposal.symbol != instrument.symbol
+        or proposal.tick_size != instrument.tick_size
         or (session is not None and session.symbol != proposal.symbol)
     ):
         reasons.append(Layer4VetoReason.SESSION_IDENTITY_MISMATCH)
@@ -538,13 +582,19 @@ def evaluate_layer4_risk(
             reasons.append(Layer4VetoReason.PROPOSAL_SESSION_MISMATCH)
         if proposal.expires_at_utc > session.session_close_utc:
             reasons.append(Layer4VetoReason.PROPOSAL_SESSION_MISMATCH)
+    if proposal.created_at_utc > now:
+        reasons.append(Layer4VetoReason.PROPOSAL_EXPIRED)
     if now >= proposal.expires_at_utc:
         reasons.append(Layer4VetoReason.PROPOSAL_EXPIRED)
-    if quote.timestamp_utc > now:
+    if quote.timestamp_utc > now or instrument.conversion_rate_as_of_utc > now:
         reasons.append(Layer4VetoReason.QUOTE_FUTURE)
     else:
         quote_age = now - quote.timestamp_utc
-        if quote_age.total_seconds() > policy.max_quote_age_seconds:
+        if (
+            quote_age.total_seconds() > policy.max_quote_age_seconds
+            or (now - instrument.conversion_rate_as_of_utc).total_seconds()
+            > policy.max_quote_age_seconds
+        ):
             reasons.append(Layer4VetoReason.QUOTE_STALE)
     if quote.source != proposal.quote_source:
         reasons.append(Layer4VetoReason.QUOTE_SOURCE_CHANGED)
@@ -712,6 +762,12 @@ def evaluate_layer4_risk(
         symbol=proposal.symbol,
         side=proposal.side,
         account_currency=account.account_currency,
+        authorized_quote_source=quote.source,
+        authorized_quote_time_utc=quote.timestamp_utc,
+        authorized_bid=quote.bid,
+        authorized_ask=quote.ask,
+        quote_to_account_rate=instrument.quote_to_account_rate,
+        conversion_rate_as_of_utc=instrument.conversion_rate_as_of_utc,
         limit_price=proposal.limit_price,
         tick_size=instrument.tick_size,
         quantity=quantity,
