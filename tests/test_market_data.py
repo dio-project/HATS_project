@@ -187,3 +187,11 @@ def test_future_dated_candle_is_rejected_and_recorded():
     assert result.quality_events == ["future_timestamp"]
     assert service.get_candles("EURUSD", "1h") == []
     assert service.get_quality_events()[-1]["event_type"] == "future_timestamp"
+
+
+
+def test_four_hour_analysis_candles_are_supported():
+    payload = candle().model_dump()
+    payload["timeframe"] = "4h"
+    value = CandleEvent.model_validate(payload)
+    assert value.timeframe == "4h"
