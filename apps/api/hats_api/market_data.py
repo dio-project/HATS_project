@@ -631,8 +631,8 @@ class MarketDataService:
         end_iso = self._iso(end)
         if end <= start:
             raise ValueError("end_time_utc must follow start_time_utc")
-        if isinstance(limit, bool) or not 1 <= limit <= 500000:
-            raise ValueError("limit must be between 1 and 500000")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500000:
+            raise ValueError("limit must be an integer between 1 and 500000")
         with self.store.session() as session:
             rows = session.scalars(
                 select(MarketQuote)
@@ -647,8 +647,13 @@ class MarketDataService:
                     MarketQuote.sequence.asc(),
                     MarketQuote.quote_key.asc(),
                 )
-                .limit(limit)
+                .limit(limit + 1)
             ).all()
+            if len(rows) > limit:
+                raise ValueError(
+                    "quote range exceeds the requested limit; increase the limit "
+                    "or split the range before aggregation"
+                )
             return [
                 {
                     "quote_key": row.quote_key,
