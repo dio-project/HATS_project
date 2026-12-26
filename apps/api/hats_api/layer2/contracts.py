@@ -106,7 +106,7 @@ class Layer2FeatureVector(ImmutableLayer2Model):
                 try:
                     value = Decimal(value)
                 except InvalidOperation as exc:
-                    raise ValueError(f"feature {key} must be Decimal") from exc  # noqa: TRY004
+                    raise ValueError(f"feature {key} must be Decimal") from exc
             if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
                 raise ValueError(f"feature {key} must be Decimal")  # noqa: TRY004
             if not value.is_finite() or not Decimal(0) <= value <= Decimal(1):
@@ -189,7 +189,7 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
                     else MarketPhase(raw_phase)
                 )
             except ValueError as exc:
-                raise ValueError("probability keys must be MarketPhase values") from exc  # noqa: TRY004
+                raise ValueError("probability keys must be MarketPhase values") from exc
             if phase in copied:
                 raise ValueError("phase probabilities must not contain duplicate classes")
             copied[phase] = raw_probability
@@ -199,8 +199,8 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
             if isinstance(probability, str):
                 try:
                     probability = Decimal(probability)
-                except Exception as exc:
-                    raise ValueError(f"probability for {phase.value} must be Decimal") from exc  # noqa: TRY004
+                except InvalidOperation as exc:
+                    raise ValueError(f"probability for {phase.value} must be Decimal") from exc
             if isinstance(probability, (bool, float)) or not isinstance(probability, Decimal):
                 raise ValueError(f"probability for {phase.value} must be Decimal")  # noqa: TRY004
             if not probability.is_finite() or not Decimal(0) <= probability <= Decimal(1):
