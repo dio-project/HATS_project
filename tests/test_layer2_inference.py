@@ -5,9 +5,9 @@ import pytest
 
 from hats_api.inference import ValidatedModelInput
 from hats_api.layer1.contracts import DirectionClass
+from hats_api.layer2.classification import PhaseDecisionPolicy
 from hats_api.layer2.contracts import MarketPhase, PhasePublicationStatus
 from hats_api.layer2.inference import Layer2InferenceService, PhaseInferenceError
-from hats_api.layer2.classification import PhaseDecisionPolicy
 from hats_api.layer2.model_contract import PHASE_FEATURES, build_phase_model_contract
 
 
@@ -96,7 +96,7 @@ def test_inference_service_rejects_wrong_adapter_identity():
 def test_inference_service_fails_closed_on_invalid_model_output():
     class InvalidModel(FakePhaseModel):
         def predict_calibrated_proba(self, features):
-            return {"trend_continuation": Decimal("1")}
+            return {"trend_continuation": Decimal(1)}
 
     service = Layer2InferenceService(InvalidModel(), policy())
 
