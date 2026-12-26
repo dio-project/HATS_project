@@ -195,11 +195,13 @@ def get_market_quotes(
     start_time_utc: datetime,
     end_time_utc: datetime,
     symbol: str = Query(min_length=3, max_length=20),
+    source: str = Query(min_length=1, max_length=100),
     limit: int = Query(default=100000, ge=1, le=500000),
 ):
     try:
         quotes = market_data.get_quotes(
             symbol,
+            source,
             start_time_utc,
             end_time_utc,
             limit,
@@ -212,8 +214,9 @@ def get_market_quotes(
 @app.get("/api/market-data/quotes/health")
 def get_market_quote_health(
     symbol: str | None = Query(default=None, min_length=3, max_length=20),
+    source: str | None = Query(default=None, min_length=1, max_length=100),
 ):
-    return market_data.quote_health(symbol)
+    return market_data.quote_health(symbol, source)
 
 
 @app.get("/api/market-data/quality")
