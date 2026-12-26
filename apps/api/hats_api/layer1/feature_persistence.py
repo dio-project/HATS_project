@@ -23,7 +23,7 @@ class Layer1FeatureBatchRecord(Base):
     __tablename__ = "layer1_feature_batches"
     __table_args__ = (
         Index(
-            "ix_layer1_feature_batches_symbol_reference",
+            "ix_layer1_feature_batches_source_reference",
             "symbol",
             "timeframe",
             "source",
