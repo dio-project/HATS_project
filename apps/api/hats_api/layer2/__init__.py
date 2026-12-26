@@ -34,6 +34,11 @@ from hats_api.layer2.labeling import (
     Layer2LabelingError,
     label_forward_outcome,
 )
+from hats_api.layer2.manifest_store import (
+    Layer2ModelManifestStore,
+    Layer2ModelRegistryConflict,
+    Layer2ModelRegistryError,
+)
 from hats_api.layer2.manifest import (
     Layer2ModelCompatibilityError,
     Layer2ModelManifest,
@@ -64,6 +69,9 @@ __all__ = [
     "Layer2LabelingError",
     "Layer2ModelCompatibilityError",
     "Layer2ModelManifest",
+    "Layer2ModelManifestStore",
+    "Layer2ModelRegistryConflict",
+    "Layer2ModelRegistryError",
     "Layer2ModelState",
     "Layer2OutcomeError",
     "Layer2PersistenceConflict",
