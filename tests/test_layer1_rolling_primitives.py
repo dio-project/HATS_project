@@ -16,8 +16,8 @@ from hats_api.layer1.rolling_primitives import (
 
 def test_rolling_windows_are_complete_and_oldest_first():
     assert rolling_windows(["1", "2", "3", "4"], window_size=3) == (
-        (Decimal("1"), Decimal("2"), Decimal("3")),
-        (Decimal("2"), Decimal("3"), Decimal("4")),
+        (Decimal(1), Decimal(2), Decimal(3)),
+        (Decimal(2), Decimal(3), Decimal(4)),
     )
 
 
@@ -33,12 +33,12 @@ def test_window_size_must_be_positive_integer(size):
 
 
 def test_median_handles_odd_and_even_cardinality():
-    assert median(["3", "1", "2"]) == Decimal("2")
+    assert median(["3", "1", "2"]) == Decimal(2)
     assert median(["4", "1", "3", "2"]) == Decimal("2.5")
 
 
 def test_median_absolute_deviation_is_unscaled():
-    assert median_absolute_deviation(["1", "2", "3", "100"]) == Decimal("1")
+    assert median_absolute_deviation(["1", "2", "3", "100"]) == Decimal(1)
 
 
 def test_population_standard_deviation_uses_ddof_zero():
@@ -48,8 +48,8 @@ def test_population_standard_deviation_uses_ddof_zero():
 
 def test_rolling_statistics_have_one_output_per_complete_window():
     values = ["1", "2", "3", "4"]
-    assert rolling_median(values, window_size=3) == (Decimal("2"), Decimal("3"))
-    assert rolling_mad(values, window_size=3) == (Decimal("1"), Decimal("1"))
+    assert rolling_median(values, window_size=3) == (Decimal(2), Decimal(3))
+    assert rolling_mad(values, window_size=3) == (Decimal(1), Decimal(1))
     assert len(rolling_stddev(values, window_size=3)) == 2
 
 
