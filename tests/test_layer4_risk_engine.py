@@ -7,6 +7,10 @@ from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
 from hats_api.layer4.contracts import (
     AccountReconciliationStatus,
+    ExitOrderType,
+    ExitTrigger,
+    Layer4ExitPolicy,
+    Layer4PositionSnapshot,
     Layer4RiskPolicy,
     ManualBlackoutConfiguration,
     ManualBlackoutWindow,
@@ -15,6 +19,7 @@ from hats_api.layer4.contracts import (
     RiskMarketSnapshot,
 )
 from hats_api.layer4.engine import (
+    Layer4ExitPlanner,
     Layer4RiskEngine,
     evaluate_open_position_guard,
 )
@@ -31,6 +36,7 @@ from hats_api.layer4.intraday_close import (
     OpenPosition,
     PendingOrder,
     PendingOrderRole,
+    PositionSide,
     TradingSessionWindow,
 )
 
@@ -707,3 +713,123 @@ def test_manual_blackout_configuration_is_versioned_and_persisted(tmp_path):
     )
     with pytest.raises(Layer4RiskPersistenceConflict, match="different content"):
         store.persist_blackout_configuration(conflicting)
+
+
+
+def exit_policy():
+    return Layer4ExitPolicy(
+        maximum_slippage_price=Decimal("0.00020"),
+        emergency_market_exit_lead_seconds=300,
+        emergency_market_exit_enabled=True,
+    )
+
+
+def open_position(side=PositionSide.LONG, quantity=Decimal("1000")):
+    return Layer4PositionSnapshot(
+        position_id="position-exit-1",
+        symbol=SYMBOL,
+        side=side,
+        quantity=quantity,
+        opened_at_utc=NOW - timedelta(hours=1),
+    )
+
+
+def test_exit_planner_uses_marketable_ioc_limit_with_price_collar():
+    planner = Layer4ExitPlanner(exit_policy(), policy())
+    long_exit = planner.plan(
+        open_position(PositionSide.LONG),
+        market(),
+        instrument(),
+        SESSION,
+        trigger=ExitTrigger.SESSION_CLOSE,
+        now_utc=NOW,
+        broker_market_ioc_supported=True,
+    )
+    assert long_exit.plan is not None
+    assert long_exit.plan.order_type is ExitOrderType.MARKETABLE_LIMIT_IOC
+    assert long_exit.plan.side is EntrySide.SELL
+    assert long_exit.plan.limit_price == Decimal("1.09980")
+    assert long_exit.plan.time_in_force == "IOC"
+    assert long_exit.plan.reduce_only is True
+    assert long_exit.plan.retain_protective_orders_until_flat is True
+
+    short_exit = planner.plan(
+        open_position(PositionSide.SHORT),
+        market(),
+        instrument(),
+        SESSION,
+        trigger=ExitTrigger.SESSION_CLOSE,
+        now_utc=NOW,
+        broker_market_ioc_supported=True,
+    )
+    assert short_exit.plan is not None
+    assert short_exit.plan.side is EntrySide.BUY
+    assert short_exit.plan.limit_price == Decimal("1.10040")
+
+
+def test_exit_planner_uses_market_ioc_at_emergency_deadline():
+    planner = Layer4ExitPlanner(exit_policy(), policy())
+    emergency_time = SESSION.session_close_utc - timedelta(seconds=300)
+    decision = planner.plan(
+        open_position(),
+        market(quote_available_at_utc=emergency_time - timedelta(minutes=1)),
+        instrument(),
+        SESSION,
+        trigger=ExitTrigger.SESSION_CLOSE,
+        now_utc=emergency_time,
+        broker_market_ioc_supported=True,
+    )
+    assert decision.plan is not None
+    assert decision.plan.order_type is ExitOrderType.MARKET_IOC
+    assert decision.plan.limit_price is None
+    assert decision.plan.emergency is True
+
+    unsupported = planner.plan(
+        open_position(),
+        market(),
+        instrument(),
+        SESSION,
+        trigger=ExitTrigger.EMERGENCY_RISK,
+        now_utc=NOW,
+        broker_market_ioc_supported=False,
+    )
+    assert unsupported.plan is None
+    assert unsupported.manual_intervention_required is True
+    assert unsupported.reason == "broker_market_ioc_unsupported"
+
+
+def test_exit_planner_retries_stale_quotes_and_escalates_closed_sessions():
+    planner = Layer4ExitPlanner(exit_policy(), policy())
+    stale = planner.plan(
+        open_position(),
+        market(quote_available_at_utc=NOW - timedelta(seconds=10)),
+        instrument(),
+        SESSION,
+        trigger=ExitTrigger.SESSION_CLOSE,
+        now_utc=NOW,
+        broker_market_ioc_supported=True,
+    )
+    assert stale.plan is None
+    assert stale.retry_after_utc == NOW + timedelta(seconds=1)
+
+    closed = planner.plan(
+        open_position(),
+        market(),
+        instrument(),
+        SESSION,
+        trigger=ExitTrigger.SESSION_CLOSE,
+        now_utc=SESSION.session_close_utc,
+        broker_market_ioc_supported=True,
+    )
+    assert closed.plan is None
+    assert closed.manual_intervention_required is True
+    assert closed.reason == "session_closed_with_open_position"
+
+
+def test_exit_planner_rejects_disabled_emergency_market_fallback():
+    with pytest.raises(ValueError, match="must be enabled"):
+        Layer4ExitPolicy(
+            maximum_slippage_price=Decimal("0.0002"),
+            emergency_market_exit_lead_seconds=300,
+            emergency_market_exit_enabled=False,
+        )
