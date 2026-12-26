@@ -573,6 +573,7 @@ def make_authorization(
         proposal_id=proposal_id,
         account_snapshot_id="account-snapshot-oms",
         policy_version="risk-policy-test-v1",
+        risk_evidence_digest="f" * 64,
         symbol="EURUSD",
         side=Layer3Side.BUY,
         account_currency="USD",
