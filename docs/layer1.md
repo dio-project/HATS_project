@@ -262,6 +262,29 @@ Macro, Intermediate, and Micro feature batches are evaluated independently.
 The 1H execution timeframe remains a separate downstream constraint; it does
 not collapse or replace the three Layer 1 analytical timeframes.
 
+## Calibrated probability ensemble
+
+The `ensemble` module accepts calibrated class-probability distributions
+from CatBoost, LightGBM, and Ridge estimators. Raw Ridge scores are not
+probabilities and cannot enter the ensemble without a validated calibration
+artifact/version. The module computes a weighted probability distribution and
+normalized Jensen-Shannon disagreement, retaining model IDs, families, and
+calibration versions for provenance.
+
+Three healthy, calibrated, non-shifted models produce FULL availability.
+Exactly two produce DEGRADED availability only when that exact model-family
+pair has separately configured weights. One or zero valid models produce
+UNAVAILABLE. Weights are configured per exact member set; surviving weights
+are never silently redistributed. The equal-weight three-model ensemble is
+the baseline, while pair-specific weights require independent validation.
+Unhealthy, uncalibrated, calibration-failed, and distribution-shifted models
+are excluded and recorded as abstention reasons. No automatic retraining is
+performed.
+
+This stage aggregates probabilities only. Calibration fitting, model training,
+dimension-level classification, publication hysteresis, and production
+threshold selection remain separate work.
+
 ## Cross-timeframe assessment
 
 The `cross_timeframe` module compares published dimension classes across
