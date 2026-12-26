@@ -5,7 +5,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, localcontext
-from types import MappingProxyType
 
 from hats_api.inference import ValidatedModelInput
 from hats_api.layer1.contracts import (
