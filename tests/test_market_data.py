@@ -592,7 +592,7 @@ def test_completed_candle_handler_runs_after_acceptance_and_on_duplicate_retry()
 
     assert accepted.status == "accepted"
     assert duplicate.status == "duplicate"
-    assert handled == [item, item]
+    assert handled == [item]
 
 
 def test_completed_candle_handler_ignores_open_candles_and_conflicts():
@@ -611,3 +611,80 @@ def test_completed_candle_handler_ignores_open_candles_and_conflicts():
 
     assert result.status == "conflict"
     assert handled == [closed_item]
+
+
+
+def test_completed_candle_outbox_is_durable_and_dispatchable():
+    from hats_api.market_data import CompletedCandleOutboxRecord
+
+    service = MarketDataService(store)
+    item = candle(is_closed=True)
+    result = service.ingest(item)
+
+    assert result.status == "accepted"
+    with store.session() as session:
+        rows = session.query(CompletedCandleOutboxRecord).all()
+        assert len(rows) == 1
+        assert rows[0].status == "pending"
+        assert rows[0].attempts == 0
+
+    handled = []
+    assert service.dispatch_completed_candles(handled.append) == 1
+    assert handled == [item]
+    assert service.dispatch_completed_candles(handled.append) == 0
+
+    duplicate = service.ingest(item)
+    assert duplicate.status == "duplicate"
+    assert handled == [item]
+
+
+def test_completed_candle_outbox_retries_after_handler_failure():
+    from hats_api.market_data import CompletedCandleOutboxRecord
+
+    attempts = []
+
+    def handler(item):
+        attempts.append(item)
+        if len(attempts) == 1:
+            raise RuntimeError("temporary worker failure")
+
+    service = MarketDataService(store, completed_candle_handler=handler)
+    item = candle(is_closed=True)
+    with pytest.raises(RuntimeError, match="temporary worker failure"):
+        service.ingest(item)
+
+    with store.session() as session:
+        record = session.query(CompletedCandleOutboxRecord).one()
+        assert record.status == "pending"
+        assert record.attempts == 1
+        assert "temporary worker failure" in record.last_error
+
+    retried = service.ingest(item)
+
+    assert retried.status == "duplicate"
+    assert attempts == [item, item]
+    with store.session() as session:
+        record = session.query(CompletedCandleOutboxRecord).one()
+        assert record.status == "delivered"
+        assert record.attempts == 2
+        assert record.delivered_at_utc is not None
+
+
+def test_completed_candle_outbox_recovers_expired_worker_lease():
+    from hats_api.market_data import CompletedCandleOutboxRecord
+
+    service = MarketDataService(store)
+    service.ingest(candle(is_closed=True))
+    with store.session() as session:
+        record = session.query(CompletedCandleOutboxRecord).one()
+        record.status = "processing"
+        record.lease_token = "expired-worker"
+        record.lease_until_utc = "2000-01-01T00:00:00+00:00"
+
+    handled = []
+    assert service.dispatch_completed_candles(handled.append) == 1
+    assert len(handled) == 1
+    with store.session() as session:
+        record = session.query(CompletedCandleOutboxRecord).one()
+        assert record.status == "delivered"
+        assert record.lease_token is None
