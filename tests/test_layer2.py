@@ -44,17 +44,18 @@ from hats_api.layer2.features import (
     Layer2FeatureProjectionError,
     build_layer2_feature_vector,
 )
+from hats_api.layer2.inference import infer_market_phase
 from hats_api.layer2.labeling import (
     Layer2ForwardLabelPolicy,
     Layer2ForwardOutcome,
     label_forward_outcome,
 )
-from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
 from hats_api.layer2.manifest import (
     Layer2ModelCompatibilityError,
     Layer2ModelManifest,
     Layer2ModelState,
 )
+from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
