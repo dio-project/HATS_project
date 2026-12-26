@@ -217,8 +217,22 @@ def test_zero_return_and_zero_spread_denominators_are_not_computed():
 
 
 def test_results_are_independent_of_caller_decimal_context():
-    baseline = calculate()
+    source = make_observations()
+    spreads = make_spreads(source)
+    arguments = {
+        "lookback": 2,
+        "reference_lookback": 2,
+        "volatility_window": 2,
+        "volatility_lookback": 2,
+        "volatility_reference_lookback": 2,
+        "shock_multiplier": 1,
+    }
+    baseline = calculate_environmental_stability_features(
+        source, spreads, **arguments
+    )
     with localcontext() as context:
         context.prec = 6
-        constrained = calculate()
+        constrained = calculate_environmental_stability_features(
+            source, spreads, **arguments
+        )
     assert constrained == baseline
