@@ -79,27 +79,35 @@ class Layer1FeatureConfig:
     stability_shock_multiplier: Decimal = DEFAULT_STABILITY_SHOCK_MULTIPLIER
 
     def __post_init__(self) -> None:
-        integer_fields = (
-            "direction_lookback_bars",
-            "trend_lookback_bars",
-            "retracement_lookback_episodes",
-            "volatility_short_lookback",
-            "volatility_long_lookback",
-            "volatility_reference_lookback",
-            "structure_swing_lookback",
-            "structure_breakout_lookback_bars",
-            "stability_lookback",
-            "stability_reference_lookback",
-            "stability_volatility_window",
-            "stability_volatility_lookback",
-            "stability_volatility_reference_lookback",
-        )
-        for name in integer_fields:
+        minimums = {
+            "direction_lookback_bars": 2,
+            "trend_lookback_bars": 2,
+            "retracement_lookback_episodes": 1,
+            "volatility_short_lookback": 2,
+            "volatility_long_lookback": 2,
+            "volatility_reference_lookback": 1,
+            "structure_swing_lookback": 4,
+            "structure_breakout_lookback_bars": 1,
+            "stability_lookback": 2,
+            "stability_reference_lookback": 2,
+            "stability_volatility_window": 2,
+            "stability_volatility_lookback": 2,
+            "stability_volatility_reference_lookback": 2,
+        }
+        for name, minimum in minimums.items():
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or value < minimum
+            ):
                 raise Layer1FeaturePipelineError(
-                    f"{name} must be a positive integer"
+                    f"{name} must be an integer of at least {minimum}"
                 )
+        if self.volatility_short_lookback > self.volatility_long_lookback:
+            raise Layer1FeaturePipelineError(
+                "volatility_short_lookback must not exceed volatility_long_lookback"
+            )
         for name, allow_zero in (
             ("swing_reversal_threshold", False),
             ("structure_boundary_tolerance", True),
@@ -112,6 +120,7 @@ class Layer1FeatureConfig:
                 or not value.is_finite()
                 or value < 0
                 or (not allow_zero and value == 0)
+                or (name == "structure_boundary_tolerance" and value >= 1)
             ):
                 qualifier = "non-negative" if allow_zero else "positive"
                 raise Layer1FeaturePipelineError(
@@ -122,7 +131,7 @@ class Layer1FeatureConfig:
 def _feature_config_digest(config: Layer1FeatureConfig) -> str:
     payload = {
         field.name: (
-            format(value, "f") if isinstance(value, Decimal) else value
+            format(value.normalize(), "f") if isinstance(value, Decimal) else value
         )
         for field in fields(config)
         for value in (getattr(config, field.name),)
