@@ -66,6 +66,16 @@ from hats_api.layer1.feature_catalog import (
     topological_order,
     validate_feature_catalog,
 )
+from hats_api.layer1.feature_persistence import (
+    Layer1FeatureBatchStore,
+    Layer1FeaturePersistenceConflict,
+    Layer1FeaturePersistenceResult,
+)
+from hats_api.layer1.feature_processing import (
+    CompletedCandleFeatureProcessor,
+    Layer1FeatureProcessingError,
+    Layer1FeatureProcessingResult,
+)
 from hats_api.layer1.feature_pipeline import (
     Layer1FeatureBatch,
     Layer1FeatureConfig,
@@ -199,7 +209,13 @@ __all__ = [
     "Layer1Assessment",
     "Layer1AssessmentNotFound",
     "Layer1AssessmentStore",
+    "CompletedCandleFeatureProcessor",
     "Layer1FeatureBatch",
+    "Layer1FeatureBatchStore",
+    "Layer1FeaturePersistenceConflict",
+    "Layer1FeaturePersistenceResult",
+    "Layer1FeatureProcessingError",
+    "Layer1FeatureProcessingResult",
     "Layer1FeatureConfig",
     "Layer1FeaturePipelineError",
     "Layer1FeatureSpec",
