@@ -41,7 +41,7 @@ from hats_api.layer3.contracts import (
     Layer3Side,
 )
 from hats_api.layer3.decision import build_layer3_decision
-from hats_api.layer3.features import build_layer3_feature_vector
+from hats_api.layer3.features import Layer3FeatureError, build_layer3_feature_vector
 from hats_api.layer3.inference import infer_layer3_proposal
 from hats_api.layer3.lifecycle import (
     BrokerOrderSnapshot,
@@ -811,9 +811,10 @@ def test_layer3_decision_store_rejects_missing_layer2_source():
 
 
 
-def test_layer3_context_rejects_abstained_layer2_decision():
-    with pytest.raises(ValueError, match="published Layer 2 phase"):
-        make_context(phase=MarketPhase.UNRESOLVED)
+def test_layer3_features_reject_abstained_layer2_decision():
+    context = make_context(phase=MarketPhase.UNRESOLVED)
+    with pytest.raises(Layer3FeatureError, match="published Layer 2 phase"):
+        build_layer3_feature_vector(context)
 
 
 
@@ -887,3 +888,29 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
             store.append(invalid_state)
     finally:
         config.engine.dispose()
+
+
+
+def test_layer3_cancels_working_proposal_when_layer2_abstains():
+    context = make_context()
+    features = build_layer3_feature_vector(context)
+    decision = build_layer3_decision(
+        make_prediction(features),
+        features=features,
+        context=context,
+        policy=make_policy(),
+    )
+    unresolved_context = make_context(
+        phase=MarketPhase.UNRESOLVED,
+        now_offset=20,
+        quote_offset=19,
+    )
+    cancellation = evaluate_proposal_cancellation(
+        decision.proposal,
+        current_context=unresolved_context,
+        current_signal_strength=Decimal("0.80"),
+        policy=make_cancellation_policy(),
+    )
+
+    assert cancellation.status is Layer3CancellationStatus.CANCEL_REMAINDER
+    assert Layer3CancelReason.PHASE_CHANGED in cancellation.reasons
