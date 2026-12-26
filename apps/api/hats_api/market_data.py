@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Literal
@@ -259,6 +260,7 @@ class MarketDataService:
         store: ConfigStore,
         max_staleness_seconds: int = 7200,
         max_quote_staleness_seconds: int | None = None,
+        completed_candle_handler: Callable[[CandleEvent], object] | None = None,
     ):
         if (
             isinstance(max_staleness_seconds, bool)
@@ -276,7 +278,10 @@ class MarketDataService:
             )
         self.store = store
         self.max_staleness_seconds = max_staleness_seconds
+        if completed_candle_handler is not None and not callable(completed_candle_handler):
+            raise TypeError("completed_candle_handler must be callable")
         self.max_quote_staleness_seconds = max_quote_staleness_seconds
+        self.completed_candle_handler = completed_candle_handler
         Base.metadata.create_all(self.store.engine)
 
     @staticmethod
@@ -478,6 +483,24 @@ class MarketDataService:
             )
 
     def ingest(self, candle: CandleEvent) -> CandleIngestResult:
+        """Persist a candle, then notify the optional completed-candle handler.
+
+        The callback runs only after the database transaction has committed.
+        Accepted and identical duplicate closed candles both trigger it, so a
+        caller can safely retry processing after a callback failure.
+        """
+        if not isinstance(candle, CandleEvent):
+            raise TypeError("candle must be a CandleEvent")
+        result = self._ingest(candle)
+        if (
+            candle.is_closed
+            and result.status in {"accepted", "duplicate"}
+            and self.completed_candle_handler is not None
+        ):
+            self.completed_candle_handler(candle)
+        return result
+
+    def _ingest(self, candle: CandleEvent) -> CandleIngestResult:
         """Idempotently ingest a bar; never overwrite a conflicting existing bar."""
         with self.store.session() as session:
             existing = session.scalar(
