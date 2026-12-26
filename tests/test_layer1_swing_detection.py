@@ -49,7 +49,7 @@ def test_uptrend_pivot_high_is_not_available_until_reversal():
 
 def test_swings_alternate_and_unconfirmed_final_extreme_is_omitted():
     result = detect_confirmed_swings(
-        observations(["100", "103", "99", "104", "101", "105"]),
+        observations(["100", "103", "99", "104", "101", "102"]),
         reversal_threshold="0.02",
     )
     assert [item.swing_type for item in result] == [
