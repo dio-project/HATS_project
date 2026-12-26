@@ -231,8 +231,16 @@ def test_spread_availability_is_included_in_feature_batch_availability():
             quote_count=spreads[-1].quote_count,
         ),
     )
+    delayed_observations = (
+        *observations[:-1],
+        PriceObservation(
+            timestamp_utc=observations[-1].timestamp_utc,
+            close=observations[-1].close,
+            available_at_utc=delayed_spreads[-1].available_at_utc,
+        ),
+    )
     result = calculate(
-        observations,
+        delayed_observations,
         bars,
         delayed_spreads,
         evaluated_at_utc=START + timedelta(hours=20),
