@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal, DecimalException, localcontext
 from itertools import pairwise
 
@@ -79,8 +80,6 @@ MARKET_STRUCTURE_FEATURE_DEFINITIONS: tuple[MarketStructureFeatureDefinition, ..
 class ConfirmedSwingRange:
     high: Decimal
     low: Decimal
-    high_time_utc: object
-    low_time_utc: object
     swing_count: int
 
 
@@ -171,7 +170,7 @@ def _latest_range(swings: Sequence[ConfirmedSwing], lookback: int) -> ConfirmedS
     low = min(lows, key=lambda item: item.price)
     if high.price <= low.price:
         return None
-    return ConfirmedSwingRange(high.price, low.price, high.occurrence_time_utc, low.occurrence_time_utc, len(selected))
+    return ConfirmedSwingRange(high.price, low.price, len(selected))
 
 
 def calculate_market_structure_features(
@@ -235,8 +234,9 @@ def calculate_market_structure_features(
             highs = tuple(item.price for item in swings if item.swing_type is SwingType.HIGH)
             lows = tuple(item.price for item in swings if item.swing_type is SwingType.LOW)
             for index, pivots in ((3, highs), (4, lows)):
-                if len(pivots) >= 2:
-                    comparisons = tuple(pairwise(pivots[-(swing_lookback // 2 + 1) :]))
+                required_pivots = swing_lookback // 2 + 1
+                if len(pivots) >= required_pivots:
+                    comparisons = tuple(pairwise(pivots[-required_pivots:]))
                     if comparisons:
                         count = sum(
                             current > previous if index == 3 else current < previous
