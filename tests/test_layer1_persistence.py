@@ -300,3 +300,49 @@ def test_assessment_query_rejects_invalid_temporal_bounds_and_limits(assessment_
         )
     with pytest.raises(ValueError, match="between 1 and 10000"):
         assessment_store.get_assessment_history(symbol="EURUSD", limit=0)
+
+
+
+def test_duplicate_events_in_one_batch_are_idempotently_collapsed(assessment_store):
+    previous = assessment("assessment-001", START)
+    current = assessment(
+        "assessment-002",
+        START + timedelta(hours=1),
+        published=DirectionClass.BEARISH,
+    )
+    assessment_store.persist_assessment(previous)
+    assessment_store.persist_assessment(current)
+    event = propagate_layer1_transitions(previous, current)[0]
+
+    stored, existing = assessment_store.persist_transition_events((event, event))
+    assert stored == 1
+    assert existing == 1
+    assert len(assessment_store.get_transition_events(symbol="EURUSD")) == 1
+
+
+def test_conflicting_duplicate_events_in_one_batch_roll_back_atomically(assessment_store):
+    previous = assessment("assessment-001", START)
+    current = assessment(
+        "assessment-002",
+        START + timedelta(hours=1),
+        published=DirectionClass.BEARISH,
+    )
+    assessment_store.persist_assessment(previous)
+    assessment_store.persist_assessment(current)
+    event = propagate_layer1_transitions(previous, current)[0]
+    conflicting_event = Layer1TransitionEvent(
+        event_id=event.event_id,
+        symbol=event.symbol,
+        event_type=Layer1TransitionType.ABSTAINED,
+        dimension=event.dimension,
+        timeframe=event.timeframe,
+        previous_assessment_id=event.previous_assessment_id,
+        current_assessment_id=event.current_assessment_id,
+        reference_time_utc=event.reference_time_utc,
+        available_at_utc=event.available_at_utc,
+        previous_published_class=event.previous_published_class,
+        current_published_class=None,
+    )
+    with pytest.raises(Layer1PersistenceConflict, match="duplicated with a different payload"):
+        assessment_store.persist_transition_events((event, conflicting_event))
+    assert assessment_store.get_transition_events(symbol="EURUSD") == []
