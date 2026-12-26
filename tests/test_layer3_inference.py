@@ -338,6 +338,8 @@ def test_partial_fill_aggregate_is_idempotent_and_quantity_bounded():
         client_order_id="client-1",
         proposal=proposal,
         authorized_quantity=Decimal("2.0"),
+        risk_authorization_id="risk-auth-1",
+        risk_authorization_sha256="a" * 64,
         submitted_at_utc=NOW,
     )
     first_fill = ExecutionFill(
@@ -380,6 +382,8 @@ def test_cancel_request_allows_racing_partial_fill_until_confirmation():
         client_order_id="client-2",
         proposal=proposal,
         authorized_quantity=Decimal("1.0"),
+        risk_authorization_id="risk-auth-2",
+        risk_authorization_sha256="b" * 64,
         submitted_at_utc=NOW,
     )
     partial = order.apply_fill(
