@@ -285,6 +285,29 @@ This stage aggregates probabilities only. Calibration fitting, model training,
 dimension-level classification, publication hysteresis, and production
 threshold selection remain separate work.
 
+## Dimension classification, abstention, and hysteresis
+
+The `classification` module converts a calibrated ensemble distribution into
+a candidate class and a separately published class. It records top-class
+confidence, top-two probability margin, normalized entropy, model disagreement,
+and input quality independently. Candidate and published classes are never
+collapsed into one field.
+
+Publication requires explicit per-dimension entry/exit thresholds. Entry
+boundaries are stricter than exit boundaries; a prior published class can be
+retained while its probability, class-relative margin, and entropy remain
+inside exit limits. A new class must satisfy entry limits before replacing it.
+Invalid or insufficient input, unavailable ensembles, disallowed degraded
+inputs/ensembles, excessive model disagreement, tied top probabilities, and
+failed confidence/margin/entropy boundaries produce explicit abstention.
+
+All six dimensions require caller-supplied threshold policies. No numeric
+classification thresholds are hard-coded; production values require
+chronological validation. Degraded input and degraded ensembles are rejected
+by default and can be enabled only through explicit policy. This module
+publishes analytical labels only and has no authority over Layer 4 risk or
+execution decisions.
+
 ## Cross-timeframe assessment
 
 The `cross_timeframe` module compares published dimension classes across
@@ -319,7 +342,7 @@ persist history itself.
 
 1. Domain contracts and invariant tests.
 2. Canonical market-data primitives and feature contracts.
-3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented. Candidate training approval, classification/abstention/hysteresis, transition propagation, persistence/replay, and monitoring remain pending.
+3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented. Candidate training approval, transition propagation, persistence/replay, and monitoring remain pending.
 4. Model adapters, calibration, ensemble health, disagreement, and abstention.
 5. Transition propagation and cross-timeframe event integration.
 6. Completed-candle orchestration, idempotency, persistence, replay, and monitoring.
