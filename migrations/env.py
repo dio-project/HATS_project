@@ -10,6 +10,7 @@ from hats_api.layer1.persistence import Base
 from hats_api.market_data import MarketQuote
 import hats_api.layer2.persistence  # noqa: F401
 import hats_api.layer2.manifest_store  # noqa: F401
+import hats_api.layer3.persistence  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:
