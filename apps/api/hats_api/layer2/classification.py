@@ -14,13 +14,13 @@ from hats_api.layer1.contracts import (
     Layer1Timeframe,
     MarketDimension,
 )
-from hats_api.layer2.model_contract import PHASE_FEATURES
 from hats_api.layer2.contracts import (
     Layer2PhasePrediction,
     MarketPhase,
     PhaseDirection,
     PhasePublicationStatus,
 )
+from hats_api.layer2.model_contract import PHASE_FEATURES
 
 
 class PhaseClassificationError(ValueError):
