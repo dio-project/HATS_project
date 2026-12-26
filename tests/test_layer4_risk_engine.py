@@ -91,6 +91,7 @@ def account(**overrides):
         "balance": Decimal(10000),
         "equity": Decimal(10000),
         "session_start_equity": Decimal(10000),
+        "aggregate_open_risk_account_currency": Decimal(0),
         "available_margin": Decimal(5000),
         "current_leverage": Decimal(0),
         "daily_trade_count": 0,
