@@ -176,6 +176,8 @@ def test_layer4_authorizes_sized_limit_order_with_protective_prices():
     assert authorization.take_profit_price == Decimal("1.1021")
     assert authorization.limit_price == Decimal("1.0998")
     assert authorization.risk_amount_account == Decimal("67.50000")
+    assert authorization.contract_size == Decimal("100000")
+    assert authorization.margin_rate == Decimal("0.02")
     assert authorization.notional_amount_account == Decimal("49491.000000")
     assert authorization.margin_required_account == Decimal("989.82000000")
     assert authorization.expires_at_utc <= CLOSE
