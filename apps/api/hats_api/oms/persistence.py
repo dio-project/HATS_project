@@ -10,6 +10,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from hats_api.layer3.contracts import Layer3Decision, Layer3DecisionStatus
 from hats_api.oms.lifecycle import OrderExecution, OrderExecutionState
 from hats_api.layer3.persistence import Layer3DecisionRecord
+from hats_api.layer4.persistence import Layer4AuthorizationRecord
+from hats_api.layer4.risk import Layer4Authorization
 from hats_api.storage import Base, ConfigStore, utc_now
 
 
@@ -122,6 +124,12 @@ def _validate_append_only(previous: OrderExecution, current: OrderExecution) -> 
         "limit_price",
         "tick_size",
         "authorized_quantity",
+        "stop_loss_price",
+        "take_profit_price",
+        "max_slippage_ticks",
+        "policy_version",
+        "account_snapshot_id",
+        "authorization_expires_at_utc",
         "created_at_utc",
     )
     if any(
