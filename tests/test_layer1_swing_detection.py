@@ -62,6 +62,18 @@ def test_swings_alternate_and_unconfirmed_final_extreme_is_omitted():
     assert result[-1].confirmation_index == 4
 
 
+def test_initialization_tracks_the_actual_extreme_before_direction_is_known():
+    result = detect_confirmed_swings(
+        observations(["100", "99", "99.5", "101"]),
+        reversal_threshold="0.015",
+    )
+    assert len(result) == 1
+    assert result[0].swing_type is SwingType.LOW
+    assert result[0].price == Decimal("99")
+    assert result[0].occurrence_index == 1
+    assert result[0].confirmation_index == 3
+
+
 def test_no_pivot_is_emitted_without_threshold_reversal():
     assert detect_confirmed_swings(
         observations(["100", "100.2", "100.4", "100.6"]),
