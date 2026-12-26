@@ -573,4 +573,7 @@ mapping. Optional bounded settings are `HATS_LAYER1_HISTORY_BARS`,
 `HATS_LAYER1_MAX_QUOTES`, `HATS_LAYER1_WORKER_BATCH_SIZE`, and
 `HATS_LAYER1_POLL_INTERVAL_SECONDS`. The worker handles SIGINT/SIGTERM,
 logs dispatch failures, and retries through the durable outbox. Keep it under
-a process supervisor and monitor pending outbox age and worker logs.
+a process supervisor and monitor pending outbox age and worker logs. The read-only
+`GET /api/market-data/candles/outbox/status` endpoint reports pending,
+processing, delivered, retrying-with-error counts, and the age of the oldest
+pending event.
