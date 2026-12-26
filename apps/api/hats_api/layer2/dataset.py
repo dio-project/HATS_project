@@ -32,13 +32,18 @@ class PhaseTrainingExample:
     direction: PhaseDirection
 
     def __post_init__(self) -> None:
-        if self.reference_time_utc.tzinfo is None or self.label_end_utc.tzinfo is None:
+        if (
+            self.reference_time_utc.tzinfo is None
+            or self.reference_time_utc.utcoffset() is None
+            or self.label_end_utc.tzinfo is None
+            or self.label_end_utc.utcoffset() is None
+        ):
             raise PhaseDatasetError("training timestamps must be timezone-aware")
         if self.label_end_utc <= self.reference_time_utc:
             raise PhaseDatasetError("label horizon must end after the feature reference")
-        symbol = self.symbol.strip().upper()
-        source = self.source.strip()
-        session = self.session_id.strip()
+        symbol = self.symbol.strip().upper() if isinstance(self.symbol, str) else ""
+        source = self.source.strip() if isinstance(self.source, str) else ""
+        session = self.session_id.strip() if isinstance(self.session_id, str) else ""
         if len(symbol) < 3 or len(symbol) > 20 or not source or not session:
             raise PhaseDatasetError("training example requires a valid symbol and source")
         object.__setattr__(self, "symbol", symbol)
