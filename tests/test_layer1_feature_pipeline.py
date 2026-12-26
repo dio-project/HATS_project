@@ -86,6 +86,7 @@ def calculate(
     spreads=None,
     *,
     symbol="EURUSD",
+    source="test-source",
     evaluated_at_utc=START + timedelta(hours=20),
 ):
     default_observations, default_bars, default_spreads = make_inputs()
@@ -192,6 +193,7 @@ def test_invalid_batch_metadata_is_rejected():
     with pytest.raises(Layer1FeaturePipelineError, match="timeframe"):
         Layer1FeatureBatch(
             symbol="EURUSD",
+            source=result.source,
             timeframe="micro",
             evaluated_at_utc=result.evaluated_at_utc,
             reference_time_utc=result.reference_time_utc,
@@ -209,6 +211,7 @@ def test_feature_batch_rejects_mutable_or_incomplete_feature_payloads():
     with pytest.raises(Layer1FeaturePipelineError, match="canonical order"):
         Layer1FeatureBatch(
             symbol=result.symbol,
+            source=result.source,
             timeframe=result.timeframe,
             evaluated_at_utc=result.evaluated_at_utc,
             reference_time_utc=result.reference_time_utc,
@@ -267,6 +270,7 @@ def test_feature_batch_requires_a_normalized_instrument_symbol():
     with pytest.raises(Layer1FeaturePipelineError, match="instrument identifier"):
         Layer1FeatureBatch(
             symbol="",
+            source=result.source,
             timeframe=result.timeframe,
             evaluated_at_utc=result.evaluated_at_utc,
             reference_time_utc=result.reference_time_utc,
