@@ -5,9 +5,9 @@ broker, execution, or risk-policy dependencies.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal, DecimalException, localcontext
-from collections.abc import Sequence
 from itertools import pairwise
 
 from hats_api.layer1.contracts import FeatureEligibility, FeatureValue, MissingReason
