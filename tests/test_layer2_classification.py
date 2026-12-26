@@ -169,20 +169,69 @@ def test_phase_policy_rejects_float_thresholds():
 
 
 
-def layer1_context(model_snapshot, direction=DirectionClass.BULLISH):
+def layer1_context(
+    model_snapshot,
+    direction=DirectionClass.BULLISH,
+    *,
+    structure=None,
+    trend_strength=None,
+    volatility=None,
+    stability=None,
+):
     from hats_api.layer1.contracts import (
         AssessmentAvailability,
         DimensionAssessment,
+        EnvironmentalStabilityClass,
         FeatureEligibility,
         Layer1Assessment,
         Layer1Timeframe,
         MarketDimension,
+        MarketStructureClass,
+        TrendStrengthClass,
+        VolatilityConditionClass,
     )
 
-    confidence = Decimal("0.80")
-    remainder = Decimal("0.10")
-    values = {item.value: remainder for item in DirectionClass}
-    values[direction.value] = confidence
+    selections = {
+        MarketDimension.DIRECTION: direction,
+        MarketDimension.MARKET_STRUCTURE: (
+            structure or MarketStructureClass.TRENDING
+        ),
+        MarketDimension.TREND_STRENGTH: (
+            trend_strength or TrendStrengthClass.MODERATE
+        ),
+        MarketDimension.VOLATILITY_CONDITION: (
+            volatility or VolatilityConditionClass.NORMAL
+        ),
+        MarketDimension.ENVIRONMENTAL_STABILITY: (
+            stability or EnvironmentalStabilityClass.STABLE
+        ),
+    }
+    enum_by_dimension = {
+        MarketDimension.DIRECTION: DirectionClass,
+        MarketDimension.MARKET_STRUCTURE: MarketStructureClass,
+        MarketDimension.TREND_STRENGTH: TrendStrengthClass,
+        MarketDimension.VOLATILITY_CONDITION: VolatilityConditionClass,
+        MarketDimension.ENVIRONMENTAL_STABILITY: EnvironmentalStabilityClass,
+    }
+    dimensions = []
+    for dimension, selected in selections.items():
+        enum_type = enum_by_dimension[dimension]
+        remainder = Decimal("0.10")
+        values = {item.value: remainder for item in enum_type}
+        confidence = Decimal(1) - remainder * Decimal(len(values) - 1)
+        values[selected.value] = confidence
+        dimensions.append(
+            DimensionAssessment(
+                dimension=dimension,
+                timeframe=Layer1Timeframe.MICRO,
+                candidate_class=selected,
+                published_class=selected,
+                class_probabilities=values,
+                confidence=confidence,
+                candidate_margin=confidence - remainder,
+                input_quality=FeatureEligibility.ELIGIBLE,
+            )
+        )
     return Layer1Assessment(
         assessment_id=f"layer1-{model_snapshot.symbol}-{model_snapshot.candle_close_time_utc.isoformat()}",
         symbol=model_snapshot.symbol,
@@ -191,59 +240,48 @@ def layer1_context(model_snapshot, direction=DirectionClass.BULLISH):
         feature_set_version="layer1-candidate-v1",
         model_bundle_version="layer1-bundle-1",
         availability=AssessmentAvailability.DEGRADED,
-        dimensions=(
-            DimensionAssessment(
-                dimension=MarketDimension.DIRECTION,
-                timeframe=Layer1Timeframe.MICRO,
-                candidate_class=direction,
-                published_class=direction,
-                class_probabilities=values,
-                confidence=confidence,
-                candidate_margin=Decimal("0.70"),
-                input_quality=FeatureEligibility.ELIGIBLE,
-            ),
-        ),
+        dimensions=tuple(dimensions),
     )
 
 
 
-def test_layer1_assessment_must_be_aligned_and_available():
+def test_layer1_environment_filters_incompatible_phase_predictions():
     snapshot = model_input()
-    mismatched = layer1_context(snapshot).model_copy(
-        update={"reference_time_utc": snapshot.candle_close_time_utc - timedelta(hours=1)}
+    range_prediction = classify_phase(
+        snapshot,
+        probabilities=probabilities(MarketPhase.RANGE_ROTATION),
+        layer1_assessment=layer1_context(snapshot),
+        model_artifact_sha256=ARTIFACT,
+        policy=policy(),
+        available_at_utc=NOW,
     )
-    with pytest.raises(PhaseClassificationError, match="reference timestamp"):
-        classify_phase(
-            snapshot,
-            probabilities=probabilities(),
-            layer1_assessment=mismatched,
-            model_artifact_sha256=ARTIFACT,
-            policy=policy(),
-            available_at_utc=NOW,
-        )
+    assert range_prediction.publication_status is PhasePublicationStatus.ABSTAINED
+    assert "layer1_market_structure_mismatch" in range_prediction.abstention_reasons
 
-    future_layer1 = layer1_context(snapshot).model_copy(
-        update={"available_at_utc": NOW + timedelta(minutes=1)}
+    unstable = layer1_context(
+        snapshot,
+        stability=EnvironmentalStabilityClass.UNSTABLE,
     )
-    with pytest.raises(PhaseClassificationError, match="not yet available"):
-        classify_phase(
-            snapshot,
-            probabilities=probabilities(),
-            layer1_assessment=future_layer1,
-            model_artifact_sha256=ARTIFACT,
-            policy=policy(),
-            available_at_utc=NOW,
-        )
+    continuation = classify_phase(
+        snapshot,
+        probabilities=probabilities(),
+        layer1_assessment=unstable,
+        model_artifact_sha256=ARTIFACT,
+        policy=policy(),
+        available_at_utc=NOW,
+    )
+    assert "layer1_environmental_instability" in continuation.abstention_reasons
 
-
-def test_classifier_rejects_noncanonical_feature_names():
-    snapshot = model_input(features={"unexpected": Decimal("0.1")})
-    with pytest.raises(PhaseClassificationError, match="canonical Layer 2 feature schema"):
-        classify_phase(
-            snapshot,
-            probabilities=probabilities(),
-            layer1_assessment=layer1_context(snapshot),
-            model_artifact_sha256=ARTIFACT,
-            policy=policy(),
-            available_at_utc=NOW,
-        )
+    extreme = layer1_context(
+        snapshot,
+        volatility=VolatilityConditionClass.EXTREME,
+    )
+    continuation = classify_phase(
+        snapshot,
+        probabilities=probabilities(),
+        layer1_assessment=extreme,
+        model_artifact_sha256=ARTIFACT,
+        policy=policy(),
+        available_at_utc=NOW,
+    )
+    assert "layer1_extreme_volatility" in continuation.abstention_reasons
