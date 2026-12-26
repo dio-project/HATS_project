@@ -85,10 +85,15 @@ def _payload(batch: Layer1FeatureBatch) -> tuple[str, str, str]:
 
 def _restore(payload_json: str, *, source: str) -> Layer1FeatureBatch:
     payload = json.loads(payload_json)
+    payload_source = payload.get("source", source)
+    if payload_source != source:
+        raise Layer1FeaturePersistenceConflict(
+            "Feature batch payload source does not match its indexed source"
+        )
     return Layer1FeatureBatch(
         symbol=payload["symbol"],
         timeframe=Layer1Timeframe(payload["timeframe"]),
-        source=payload.get("source", source),
+        source=payload_source,
         evaluated_at_utc=datetime.fromisoformat(payload["evaluated_at_utc"]),
         reference_time_utc=(
             datetime.fromisoformat(payload["reference_time_utc"])
