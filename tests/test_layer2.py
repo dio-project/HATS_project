@@ -50,6 +50,11 @@ from hats_api.layer2.labeling import (
     label_forward_outcome,
 )
 from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
+from hats_api.layer2.manifest import (
+    Layer2ModelCompatibilityError,
+    Layer2ModelManifest,
+    Layer2ModelState,
+)
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
@@ -814,3 +819,106 @@ def test_forward_path_measurement_uses_bearish_trend_relative_excursions():
         outcome,
         policy=make_label_policy(),
     ).phase is MarketPhase.TREND_PULLBACK
+
+
+
+def make_model_manifest(**overrides):
+    values = {
+        "model_family": ModelFamily.LIGHTGBM,
+        "model_id": "layer2-phase",
+        "model_version": "v1",
+        "artifact_sha256": "a" * 64,
+        "feature_schema_version": "layer2-l1-context-v1",
+        "feature_count": 63,
+        "layer1_feature_set_version": "l1-feature-set-v1",
+        "label_method": "forward-outcome",
+        "label_version": "v1",
+        "calibration_version": "cal-v1",
+        "training_data_digest": "1" * 64,
+        "validation_data_digest": "2" * 64,
+        "test_data_digest": "3" * 64,
+        "evaluation_report_digest": "4" * 64,
+        "training_sample_count": 1000,
+        "validation_sample_count": 200,
+        "test_sample_count": 200,
+        "training_end_time_utc": START + timedelta(days=1),
+        "validation_start_time_utc": START + timedelta(days=2),
+        "validation_end_time_utc": START + timedelta(days=3),
+        "test_start_time_utc": START + timedelta(days=4),
+        "test_end_time_utc": START + timedelta(days=5),
+        "trained_at_utc": START + timedelta(days=6),
+        "state": Layer2ModelState.APPROVED,
+        "approved_at_utc": START + timedelta(days=7),
+        "classes": tuple(MarketPhase),
+    }
+    values.update(overrides)
+    return Layer2ModelManifest(**values)
+
+
+class FakeLayer2Predictor:
+    def __init__(self, manifest):
+        self.manifest = manifest
+
+    def predict(self, features):
+        return make_prediction(features)
+
+
+def test_layer2_inference_requires_approved_compatible_model_manifest():
+    features = build_layer2_feature_vector(make_assessment())
+    predictor = FakeLayer2Predictor(make_model_manifest())
+
+    decision = infer_market_phase(
+        features,
+        predictor=predictor,
+        policy=make_policy(),
+    )
+
+    assert decision.status is PhaseDecisionStatus.PUBLISHED
+    assert decision.published_phase is MarketPhase.TREND_PULLBACK
+
+
+def test_layer2_inference_rejects_candidate_artifact():
+    features = build_layer2_feature_vector(make_assessment())
+    manifest = make_model_manifest(
+        state=Layer2ModelState.CANDIDATE,
+        approved_at_utc=None,
+    )
+
+    with pytest.raises(Layer2ModelCompatibilityError, match="not enabled"):
+        infer_market_phase(
+            features,
+            predictor=FakeLayer2Predictor(manifest),
+            policy=make_policy(),
+        )
+
+
+def test_layer2_inference_rejects_feature_set_mismatch():
+    features = build_layer2_feature_vector(make_assessment())
+    manifest = make_model_manifest(layer1_feature_set_version="other-feature-set")
+
+    with pytest.raises(Layer2ModelCompatibilityError, match="feature-set version"):
+        infer_market_phase(
+            features,
+            predictor=FakeLayer2Predictor(manifest),
+            policy=make_policy(),
+        )
+
+
+def test_layer2_inference_supports_explicit_shadow_mode_only():
+    features = build_layer2_feature_vector(make_assessment())
+    manifest = make_model_manifest(
+        state=Layer2ModelState.SHADOW,
+        approved_at_utc=None,
+    )
+    predictor = FakeLayer2Predictor(manifest)
+
+    with pytest.raises(Layer2ModelCompatibilityError, match="not enabled"):
+        infer_market_phase(features, predictor=predictor, policy=make_policy())
+
+    decision = infer_market_phase(
+        features,
+        predictor=predictor,
+        policy=make_policy(),
+        allow_shadow=True,
+    )
+    assert decision.status is PhaseDecisionStatus.PUBLISHED
