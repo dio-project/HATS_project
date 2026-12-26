@@ -64,7 +64,11 @@ class PhaseLabelingError(RuntimeError):
 
 
 class BrokerSessionResolver(Protocol):
-    """Adapter to the broker/instrument calendar; never infer sessions from UTC dates."""
+    """Return the session containing an instant; never infer it from a UTC date.
+
+    Callers pass a candle close minus one microsecond so a bar closing exactly
+    at a session boundary is assigned to the session in which it traded.
+    """
 
     def session_id_for(self, symbol: str, timestamp_utc: datetime) -> str | None: ...
 
@@ -223,7 +227,10 @@ class PhaseLabelingService:
         except ModelInputValidationError as exc:
             raise PhaseLabelingError("feature snapshot failed the Layer 2 model contract") from exc
 
-        reference_session = self.session_resolver.session_id_for(symbol, reference)
+        reference_session = self.session_resolver.session_id_for(
+            symbol,
+            reference - timedelta(microseconds=1),
+        )
         if not isinstance(reference_session, str) or not reference_session.strip():
             return PhaseLabelBuildResult(
                 None, None, "reference_candle_outside_broker_session"
@@ -306,7 +313,8 @@ class PhaseLabelingService:
                 session_id=(
                     self.session_resolver.session_id_for(
                         symbol,
-                        _datetime(row["close_time_utc"], "future candle close time"),
+                        _datetime(row["close_time_utc"], "future candle close time")
+                        - timedelta(microseconds=1),
                     )
                     or "outside-broker-session"
                 ),
