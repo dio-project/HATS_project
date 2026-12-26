@@ -16,9 +16,7 @@ from hats_api.layer2.training import (
     train_catboost_phase_model,
 )
 
-
 BASE = datetime(2026, 1, 1, tzinfo=UTC)
-
 
 class FakeCatBoost:
     def __init__(self, **kwargs):
