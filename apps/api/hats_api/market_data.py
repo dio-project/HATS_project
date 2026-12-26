@@ -1,7 +1,8 @@
 """Canonical, provider-independent market-data contracts and persistence.
 
-Provider adapters should translate vendor payloads into CandleEvent. This module
-never silently repairs OHLC values or assumes a provider's timestamp convention.
+Provider adapters should translate vendor payloads into CandleEvent and
+QuoteTickEvent. This module never silently repairs OHLC values or assumes a
+provider's timestamp convention.
 """
 from __future__ import annotations
 
