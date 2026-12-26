@@ -2,6 +2,12 @@ from decimal import Decimal
 
 import pytest
 
+from hats_api.layer1.classification import (
+    ClassificationError,
+    ClassificationPolicy,
+    ClassificationThresholds,
+    classify_dimension,
+)
 from hats_api.layer1.contracts import (
     AssessmentAvailability,
     DirectionClass,
@@ -12,12 +18,6 @@ from hats_api.layer1.contracts import (
     ModelFamily,
 )
 from hats_api.layer1.ensemble import EnsemblePrediction
-from hats_api.layer1.classification import (
-    ClassificationError,
-    ClassificationPolicy,
-    ClassificationThresholds,
-    classify_dimension,
-)
 
 
 def thresholds(
