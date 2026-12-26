@@ -35,10 +35,23 @@ class PhaseTrainingExample:
             raise PhaseDatasetError("training timestamps must be timezone-aware")
         if self.label_end_utc <= self.reference_time_utc:
             raise PhaseDatasetError("label horizon must end after the feature reference")
+        symbol = self.symbol.strip().upper()
+        source = self.source.strip()
+        if len(symbol) < 3 or len(symbol) > 20 or not source:
+            raise PhaseDatasetError("training example requires a valid symbol and source")
+        object.__setattr__(self, "symbol", symbol)
+        object.__setattr__(self, "source", source)
+        if not isinstance(self.label, MarketPhase) or not isinstance(self.direction, PhaseDirection):
+            raise PhaseDatasetError("training example label and direction must use Layer 2 enums")
         if set(self.features) != set(PHASE_FEATURES):
             raise PhaseDatasetError("training vector must match the canonical Layer 2 feature schema")
-        if any(not value.is_finite() for value in self.features.values()):
-            raise PhaseDatasetError("training features must be finite")
+        if any(
+            isinstance(value, (bool, float))
+            or not isinstance(value, Decimal)
+            or not value.is_finite()
+            for value in self.features.values()
+        ):
+            raise PhaseDatasetError("training features must be finite Decimals")
         object.__setattr__(self, "features", MappingProxyType(dict(self.features)))
 
 
