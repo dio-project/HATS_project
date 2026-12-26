@@ -31,7 +31,6 @@ from hats_api.layer4.intraday_close import (
     PendingOrderRole,
     TradingSessionWindow,
 )
-
 from hats_api.layer4.persistence import (
     Layer4RiskPersistenceConflict,
     Layer4RiskPersistenceError,
@@ -68,8 +67,8 @@ def policy():
         max_daily_trades=5,
         max_open_positions=2,
         max_open_orders=3,
-        max_leverage=Decimal("3"),
-        max_notional_account_currency=Decimal("100000"),
+        max_leverage=Decimal(3),
+        max_notional_account_currency=Decimal(100000),
         max_spread_price=Decimal("0.00030"),
         max_quote_age_seconds=5,
         max_account_state_age_seconds=30,
@@ -89,11 +88,11 @@ def account(**overrides):
         "account_currency": "USD",
         "session_id": SESSION.session_id,
         "session_schedule_version": SESSION.schedule_version,
-        "balance": Decimal("10000"),
-        "equity": Decimal("10000"),
-        "session_start_equity": Decimal("10000"),
-        "available_margin": Decimal("5000"),
-        "current_leverage": Decimal("0"),
+        "balance": Decimal(10000),
+        "equity": Decimal(10000),
+        "session_start_equity": Decimal(10000),
+        "available_margin": Decimal(5000),
+        "current_leverage": Decimal(0),
         "daily_trade_count": 0,
         "open_position_count": 0,
         "open_order_count": 0,
@@ -113,8 +112,8 @@ def instrument(**overrides):
         "quantity_step": Decimal("1000"),
         "minimum_quantity": Decimal("1000"),
         "maximum_quantity": Decimal("1000000"),
-        "risk_value_per_price_unit": Decimal("1"),
-        "notional_value_per_unit": Decimal("1"),
+        "risk_value_per_price_unit": Decimal(1),
+        "notional_value_per_unit": Decimal(1),
         "margin_required_per_unit": Decimal("0.02"),
         "round_trip_cost_per_unit": Decimal("0.0001"),
     }
@@ -189,7 +188,7 @@ def test_layer4_authorizes_bounded_quantity_and_owns_protective_prices():
     assert authorization.risk_budget == Decimal("100.00")
     assert authorization.expected_max_loss == Decimal("33.000000")
     assert authorization.notional_account_currency == Decimal("30000")
-    assert authorization.projected_leverage == Decimal("3")
+    assert authorization.projected_leverage == Decimal(3)
     assert authorization.expires_at_utc == NOW + timedelta(seconds=60)
     assert authorization.session_id == SESSION.session_id
     assert authorization.session_schedule_version == SESSION.schedule_version
@@ -210,7 +209,7 @@ def test_layer4_authorizes_bounded_quantity_and_owns_protective_prices():
             {"equity": Decimal("9700")},
             "daily_drawdown_limit_reached",
         ),
-        ({"current_leverage": Decimal("3")}, "maximum_leverage_reached"),
+        ({"current_leverage": Decimal(3)}, "maximum_leverage_reached"),
     ],
 )
 def test_layer4_account_state_has_absolute_veto(account_overrides, reason):
@@ -301,7 +300,7 @@ def test_layer4_requires_exact_broker_session_and_preclose_cutoff():
 def test_layer4_requires_minimum_executable_quantity_and_margin():
     decision = Layer4RiskEngine(policy()).authorize(
         proposal(),
-        account(available_margin=Decimal("1")),
+        account(available_margin=Decimal(1)),
         instrument(),
         market(),
         session=SESSION,
@@ -445,15 +444,15 @@ def test_risk_policy_rejects_invalid_stop_target_ratio():
             max_daily_trades=5,
             max_open_positions=2,
             max_open_orders=3,
-            max_leverage=Decimal("3"),
-            max_notional_account_currency=Decimal("100000"),
+            max_leverage=Decimal(3),
+            max_notional_account_currency=Decimal(100000),
             max_spread_price=Decimal("0.0003"),
             max_quote_age_seconds=5,
             max_account_state_age_seconds=30,
             max_signal_age_seconds=3600,
             authorization_ttl_seconds=60,
-            stop_loss_atr=Decimal("2"),
-            take_profit_atr=Decimal("2"),
+            stop_loss_atr=Decimal(2),
+            take_profit_atr=Decimal(2),
             minimum_reward_risk_ratio=Decimal("1.5"),
             max_entry_drift_atr=Decimal("0.5"),
             max_limit_offset_atr=Decimal("0.75"),
