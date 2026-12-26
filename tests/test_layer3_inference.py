@@ -40,7 +40,6 @@ from hats_api.layer3.lifecycle import (
     evaluate_pending_order_cancellation,
 )
 from hats_api.layer3.model_contract import ENTRY_FEATURES, build_layer3_model_contract
-from hats_api.layer3.model_contract import ENTRY_FEATURES, build_layer3_model_contract
 
 
 REFERENCE = datetime(2026, 1, 5, 9, tzinfo=UTC)
