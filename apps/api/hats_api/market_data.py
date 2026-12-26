@@ -251,11 +251,29 @@ class MarketDataQualityEvent(Base):
 class MarketDataService:
     """Persist candles and explicit quality observations using the configured SQL store."""
 
-    def __init__(self, store: ConfigStore, max_staleness_seconds: int = 7200):
-        if max_staleness_seconds < 1:
-            raise ValueError("max_staleness_seconds must be positive")
+    def __init__(
+        self,
+        store: ConfigStore,
+        max_staleness_seconds: int = 7200,
+        max_quote_staleness_seconds: int | None = None,
+    ):
+        if (
+            isinstance(max_staleness_seconds, bool)
+            or not isinstance(max_staleness_seconds, int)
+            or max_staleness_seconds <= 0
+        ):
+            raise ValueError("max_staleness_seconds must be a positive integer")
+        if max_quote_staleness_seconds is not None and (
+            isinstance(max_quote_staleness_seconds, bool)
+            or not isinstance(max_quote_staleness_seconds, int)
+            or max_quote_staleness_seconds <= 0
+        ):
+            raise ValueError(
+                "max_quote_staleness_seconds must be a positive integer when set"
+            )
         self.store = store
         self.max_staleness_seconds = max_staleness_seconds
+        self.max_quote_staleness_seconds = max_quote_staleness_seconds
         Base.metadata.create_all(self.store.engine)
 
     @staticmethod
