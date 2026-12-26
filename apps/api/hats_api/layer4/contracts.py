@@ -119,10 +119,14 @@ class Layer4RiskPolicy(BaseModel):
 
 
 class RiskAccountSnapshot(BaseModel):
+    """Broker snapshot; leverage/margin must include all live positions and orders."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     account_id: str = Field(min_length=1, max_length=128)
     account_currency: str = Field(min_length=3, max_length=8)
+    session_id: str = Field(min_length=1, max_length=128)
+    session_schedule_version: str = Field(min_length=1, max_length=128)
     balance: Decimal
     equity: Decimal
     session_start_equity: Decimal
@@ -145,6 +149,14 @@ class RiskAccountSnapshot(BaseModel):
     @classmethod
     def validate_account_decimals(cls, value: Decimal, info) -> Decimal:
         return _finite_decimal(value, info.field_name)
+
+    @field_validator("session_id", "session_schedule_version")
+    @classmethod
+    def normalize_session_identifiers(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("session identifiers must not be empty")
+        return normalized
 
     @field_validator("account_id")
     @classmethod
