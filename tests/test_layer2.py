@@ -1,0 +1,355 @@
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+
+from hats_api.layer1.contracts import (
+    AssessmentAvailability,
+    DimensionAssessment,
+    DirectionClass,
+    EnvironmentalStabilityClass,
+    FeatureEligibility,
+    Layer1Assessment,
+    Layer1Timeframe,
+    MarketDimension,
+    MarketStructureClass,
+    ModelFamily,
+    TrendStrengthClass,
+    VolatilityConditionClass,
+    VolatilityDynamicsClass,
+)
+from hats_api.layer1.persistence import Layer1AssessmentStore
+from hats_api.layer2.contracts import (
+    Layer2DecisionPolicy,
+    Layer2PhaseLabel,
+    Layer2PhasePrediction,
+    Layer2TrainingSample,
+    MarketPhase,
+    PhaseDecisionStatus,
+)
+from hats_api.layer2.dataset import (
+    Layer2DatasetError,
+    Layer2SplitPolicy,
+    split_layer2_dataset,
+)
+from hats_api.layer2.decision import decide_market_phase
+from hats_api.layer2.features import (
+    Layer2FeatureProjectionError,
+    build_layer2_feature_vector,
+)
+from hats_api.layer2.persistence import (
+    Layer2AssessmentNotFound,
+    Layer2PersistenceConflict,
+    Layer2PhaseStore,
+)
+from hats_api.storage import ConfigStore
+
+START = datetime(2026, 1, 1, tzinfo=UTC)
+CLASSES = {
+    MarketDimension.DIRECTION: DirectionClass,
+    MarketDimension.TREND_STRENGTH: TrendStrengthClass,
+    MarketDimension.VOLATILITY_CONDITION: VolatilityConditionClass,
+    MarketDimension.VOLATILITY_DYNAMICS: VolatilityDynamicsClass,
+    MarketDimension.MARKET_STRUCTURE: MarketStructureClass,
+    MarketDimension.ENVIRONMENTAL_STABILITY: EnvironmentalStabilityClass,
+}
+SELECTED = {
+    MarketDimension.DIRECTION: DirectionClass.BULLISH,
+    MarketDimension.TREND_STRENGTH: TrendStrengthClass.STRONG,
+    MarketDimension.VOLATILITY_CONDITION: VolatilityConditionClass.NORMAL,
+    MarketDimension.VOLATILITY_DYNAMICS: VolatilityDynamicsClass.STABLE,
+    MarketDimension.MARKET_STRUCTURE: MarketStructureClass.TRENDING,
+    MarketDimension.ENVIRONMENTAL_STABILITY: EnvironmentalStabilityClass.STABLE,
+}
+
+
+def make_assessment(
+    index=0,
+    *,
+    availability=AssessmentAvailability.FULL,
+    symbol="EURUSD",
+):
+    reference = START + timedelta(hours=index)
+    dimensions = tuple(
+        DimensionAssessment(
+            dimension=dimension,
+            timeframe=timeframe,
+            candidate_class=SELECTED[dimension],
+            published_class=SELECTED[dimension],
+            class_probabilities={
+                item.value: (
+                    Decimal(1) if item is SELECTED[dimension] else Decimal(0)
+                )
+                for item in CLASSES[dimension]
+            },
+            confidence=Decimal(1),
+            normalized_entropy=Decimal(0),
+            model_disagreement=Decimal(0),
+            candidate_margin=Decimal(1),
+            input_quality=FeatureEligibility.ELIGIBLE,
+        )
+        for timeframe in Layer1Timeframe
+        for dimension in MarketDimension
+    )
+    return Layer1Assessment(
+        assessment_id=f"l1-assessment-{index}",
+        symbol=symbol,
+        reference_time_utc=reference,
+        available_at_utc=reference + timedelta(seconds=2),
+        feature_set_version="l1-feature-set-v1",
+        model_bundle_version="l1-bundle-v1",
+        availability=availability,
+        dimensions=dimensions,
+    )
+
+
+def make_policy():
+    return Layer2DecisionPolicy(
+        entry_min_confidence=Decimal("0.65"),
+        exit_min_confidence=Decimal("0.45"),
+        entry_min_margin=Decimal("0.25"),
+        exit_min_margin=Decimal("-0.05"),
+        entry_max_entropy=Decimal("0.75"),
+        exit_max_entropy=Decimal("0.90"),
+        max_model_disagreement=Decimal("0.20"),
+    )
+
+
+def make_prediction(features, probabilities=None, **overrides):
+    if probabilities is None:
+        probabilities = {
+            MarketPhase.TREND_IMPULSE: Decimal("0.05"),
+            MarketPhase.TREND_PULLBACK: Decimal("0.85"),
+            MarketPhase.RANGE_ROTATION: Decimal("0.03"),
+            MarketPhase.BREAKOUT_TRANSITION: Decimal("0.03"),
+            MarketPhase.REVERSAL_TRANSITION: Decimal("0.02"),
+            MarketPhase.UNRESOLVED: Decimal("0.02"),
+        }
+    values = {
+        "symbol": features.symbol,
+        "source_assessment_id": features.source_assessment_id,
+        "feature_vector_id": features.vector_id,
+        "reference_time_utc": features.reference_time_utc,
+        "available_at_utc": features.available_at_utc + timedelta(seconds=1),
+        "model_family": ModelFamily.LIGHTGBM,
+        "model_id": "layer2-phase",
+        "model_version": "v1",
+        "artifact_sha256": "a" * 64,
+        "calibration_version": "cal-v1",
+        "probabilities": probabilities,
+        "model_disagreement": Decimal("0.05"),
+        "model_healthy": True,
+        "distribution_shift_detected": False,
+    }
+    values.update(overrides)
+    return Layer2PhasePrediction(**values)
+
+
+def make_sample(index, horizon=timedelta(minutes=30)):
+    features = build_layer2_feature_vector(make_assessment(index))
+    reference = features.reference_time_utc
+    label = Layer2PhaseLabel(
+        label_id=f"label-{index}",
+        symbol=features.symbol,
+        source_assessment_id=features.source_assessment_id,
+        reference_time_utc=reference,
+        target_end_time_utc=reference + horizon,
+        phase=MarketPhase.TREND_PULLBACK,
+        method="forward-path-outcome",
+        version="v1",
+    )
+    return Layer2TrainingSample(features=features, label=label)
+
+
+def test_layer2_projection_builds_complete_63_feature_vector():
+    features = build_layer2_feature_vector(make_assessment())
+
+    assert len(features.values) == 63
+    assert features.schema_version == "layer2-l1-context-v1"
+    assert features.values["l1.macro.direction.bullish"] == Decimal(1)
+    assert features.values["l1.micro.market_structure.trending"] == Decimal(1)
+
+
+def test_layer2_projection_rejects_degraded_layer1_assessment():
+    with pytest.raises(Layer2FeatureProjectionError, match="fully available"):
+        build_layer2_feature_vector(
+            make_assessment(availability=AssessmentAvailability.DEGRADED)
+        )
+
+
+def test_layer2_projection_rejects_missing_dimension():
+    assessment = make_assessment()
+    incomplete = assessment.model_copy(
+        update={"dimensions": assessment.dimensions[:-1]}
+    )
+    with pytest.raises(Layer2FeatureProjectionError, match="all six"):
+        build_layer2_feature_vector(incomplete)
+
+
+def test_layer2_decision_publishes_confident_calibrated_phase():
+    features = build_layer2_feature_vector(make_assessment())
+    decision = decide_market_phase(
+        make_prediction(features),
+        features=features,
+        policy=make_policy(),
+    )
+
+    assert decision.status is PhaseDecisionStatus.PUBLISHED
+    assert decision.published_phase is MarketPhase.TREND_PULLBACK
+    assert decision.confidence == Decimal("0.85")
+
+
+def test_layer2_decision_abstains_on_distribution_shift():
+    features = build_layer2_feature_vector(make_assessment())
+    decision = decide_market_phase(
+        make_prediction(features, distribution_shift_detected=True),
+        features=features,
+        policy=make_policy(),
+    )
+
+    assert decision.status is PhaseDecisionStatus.ABSTAINED
+    assert decision.published_phase is None
+    assert "distribution_shift_detected" in decision.reasons
+
+
+def test_layer2_decision_abstains_on_high_model_disagreement():
+    features = build_layer2_feature_vector(make_assessment())
+    decision = decide_market_phase(
+        make_prediction(features, model_disagreement=Decimal("0.50")),
+        features=features,
+        policy=make_policy(),
+    )
+
+    assert decision.status is PhaseDecisionStatus.ABSTAINED
+    assert "model_disagreement_exceeded" in decision.reasons
+
+
+def test_layer2_decision_retains_previous_phase_with_exit_hysteresis():
+    features = build_layer2_feature_vector(make_assessment())
+    probabilities = {
+        MarketPhase.TREND_IMPULSE: Decimal("0.48"),
+        MarketPhase.TREND_PULLBACK: Decimal("0.45"),
+        MarketPhase.RANGE_ROTATION: Decimal("0.03"),
+        MarketPhase.BREAKOUT_TRANSITION: Decimal("0.02"),
+        MarketPhase.REVERSAL_TRANSITION: Decimal("0.01"),
+        MarketPhase.UNRESOLVED: Decimal("0.01"),
+    }
+    decision = decide_market_phase(
+        make_prediction(features, probabilities=probabilities),
+        features=features,
+        policy=make_policy(),
+        previous_published_phase=MarketPhase.TREND_PULLBACK,
+    )
+
+    assert decision.candidate_phase is MarketPhase.TREND_IMPULSE
+    assert decision.published_phase is MarketPhase.TREND_PULLBACK
+    assert "hysteresis_retained_previous_phase" in decision.reasons
+
+
+def test_layer2_decision_rejects_prediction_from_different_feature_vector():
+    features = build_layer2_feature_vector(make_assessment())
+    prediction = make_prediction(features).model_copy(
+        update={"feature_vector_id": "b" * 64}
+    )
+    with pytest.raises(ValueError, match="provenance"):
+        decide_market_phase(prediction, features=features, policy=make_policy())
+
+
+def test_layer2_dataset_split_is_chronological_and_purged():
+    samples = [make_sample(index) for index in range(20)]
+    split = split_layer2_dataset(
+        samples,
+        policy=Layer2SplitPolicy(
+            validation_fraction=Decimal("0.20"),
+            test_fraction=Decimal("0.20"),
+            embargo=timedelta(0),
+        ),
+    )
+
+    assert len(split.train) == 12
+    assert len(split.validation) == 4
+    assert len(split.test) == 4
+    assert split.purged_train_count == 0
+    assert split.purged_validation_count == 0
+    assert split.train[-1].label.target_end_time_utc < split.validation[0].features.reference_time_utc
+    assert split.validation[-1].label.target_end_time_utc < split.test[0].features.reference_time_utc
+
+
+def test_layer2_dataset_split_purges_overlapping_forward_label_windows():
+    samples = [
+        make_sample(index, horizon=timedelta(hours=3))
+        for index in range(20)
+    ]
+    split = split_layer2_dataset(
+        samples,
+        policy=Layer2SplitPolicy(
+            validation_fraction=Decimal("0.20"),
+            test_fraction=Decimal("0.20"),
+            embargo=timedelta(0),
+        ),
+    )
+
+    assert split.purged_train_count > 0
+    assert split.purged_validation_count > 0
+    assert split.train[-1].label.target_end_time_utc < split.validation[0].features.reference_time_utc
+    assert split.validation[-1].label.target_end_time_utc < split.test[0].features.reference_time_utc
+
+
+def test_layer2_dataset_rejects_mixed_label_methods():
+    samples = [make_sample(index) for index in range(10)]
+    modified_label = samples[-1].label.model_copy(update={"method": "other-method"})
+    samples[-1] = Layer2TrainingSample(
+        features=samples[-1].features,
+        label=modified_label,
+    )
+    with pytest.raises(Layer2DatasetError, match="label method"):
+        split_layer2_dataset(
+            samples,
+            policy=Layer2SplitPolicy(
+                validation_fraction=Decimal("0.20"),
+                test_fraction=Decimal("0.20"),
+                embargo=timedelta(0),
+            ),
+        )
+
+
+def test_layer2_persistence_is_idempotent_and_source_linked():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        assessment = make_assessment()
+        Layer1AssessmentStore(config).persist_assessment(assessment)
+        features = build_layer2_feature_vector(assessment)
+        decision = decide_market_phase(
+            make_prediction(features),
+            features=features,
+            policy=make_policy(),
+        )
+        store = Layer2PhaseStore(config)
+
+        assert store.persist(decision) == "stored"
+        assert store.persist(decision) == "existing"
+        assert store.get(decision.decision_id) == decision
+        assert store.get_history(symbol="EURUSD") == [decision]
+
+        conflicting = decision.model_copy(update={"reasons": ("different",)})
+        with pytest.raises(Layer2PersistenceConflict):
+            store.persist(conflicting)
+    finally:
+        config.engine.dispose()
+
+
+def test_layer2_persistence_rejects_missing_layer1_assessment():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        features = build_layer2_feature_vector(make_assessment())
+        decision = decide_market_phase(
+            make_prediction(features),
+            features=features,
+            policy=make_policy(),
+        )
+        with pytest.raises(Layer2AssessmentNotFound):
+            Layer2PhaseStore(config).persist(decision)
+    finally:
+        config.engine.dispose()
