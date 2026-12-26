@@ -280,7 +280,7 @@ def test_event_query_supports_exclusive_reference_time_cursor(assessment_store):
     assert assessment_store.get_transition_events(
         symbol="EURUSD",
         after_reference_time_utc=current.reference_time_utc,
-    ) == ()
+    ) == []
 
 
 def test_assessment_query_rejects_invalid_temporal_bounds_and_limits(assessment_store):
