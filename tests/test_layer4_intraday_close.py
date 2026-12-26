@@ -166,7 +166,14 @@ def test_position_carried_into_current_session_is_closed_immediately():
     result = evaluate(
         OPEN + timedelta(minutes=5),
         positions=(carried,),
-        orders=pending_orders(),
+        orders=(
+            PendingOrder(
+                order_id="entry-carried",
+                symbol="EURUSD",
+                role=PendingOrderRole.ENTRY,
+                submitted_at_utc=OPEN + timedelta(minutes=1),
+            ),
+        ),
     )
     assert result.status is IntradayCloseStatus.CARRIED_POSITION
     assert result.block_new_entries is True
@@ -212,7 +219,14 @@ def test_unreconciled_account_blocks_entries_and_requires_reconciliation(account
 def test_outside_session_blocks_entries_and_cancels_pending_entries():
     result = evaluate(
         OPEN - timedelta(minutes=5),
-        orders=pending_orders(),
+        orders=(
+            PendingOrder(
+                order_id="entry-before-open",
+                symbol="EURUSD",
+                role=PendingOrderRole.ENTRY,
+                submitted_at_utc=OPEN - timedelta(minutes=10),
+            ),
+        ),
     )
     assert result.status is IntradayCloseStatus.OUTSIDE_SESSION
     assert result.block_new_entries is True
@@ -231,8 +245,8 @@ def test_session_shorter_than_cutoff_never_allows_entries():
     result = evaluate(
         OPEN + timedelta(minutes=10),
         session=short_session,
-        positions=(position(),),
-        orders=pending_orders(),
+        positions=(position(opened_at=OPEN + timedelta(minutes=5)),),
+        orders=(),
     )
     assert result.status is IntradayCloseStatus.SESSION_WINDOW_TOO_SHORT
     assert result.block_new_entries is True
