@@ -430,6 +430,15 @@ def test_signal_decay_and_price_drift_cancel_pending_order():
         ask=Decimal("1.10140"),
         available_at_utc=NOW + timedelta(seconds=1),
     )
+    assert proposal.reference_mid_price == Decimal("1.10010")
+    assert proposal.atr == Decimal("0.00100")
+    assert (
+        abs(
+            (drift_quote.bid + drift_quote.ask) / Decimal(2)
+            - proposal.reference_mid_price
+        )
+        / proposal.atr
+    ) > policy().maximum_quote_drift_atr
     drift = evaluate_pending_order_cancellation(
         proposal,
         now_utc=NOW + timedelta(seconds=2),
