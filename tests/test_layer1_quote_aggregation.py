@@ -3,6 +3,8 @@ from decimal import Decimal
 
 import pytest
 
+from hats_api.layer1.contracts import Layer1Timeframe
+from hats_api.layer1.feature_pipeline import calculate_layer1_feature_batch
 from hats_api.layer1.market_primitives import Quote
 from hats_api.layer1.quote_aggregation import (
     AvailableQuote,
@@ -11,6 +13,8 @@ from hats_api.layer1.quote_aggregation import (
     build_layer1_quote_inputs,
     quote_observations_from_records,
 )
+from hats_api.market_data import MarketDataService, QuoteTickEvent
+from hats_api.storage import ConfigStore
 
 START = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
 
@@ -238,3 +242,57 @@ def test_quote_records_are_converted_with_actual_ingestion_availability():
 def test_invalid_persisted_quote_record_is_rejected():
     with pytest.raises(QuoteAggregationError, match="invalid persisted quote record"):
         quote_observations_from_records(({"symbol": "EURUSD"},))
+
+
+
+def test_persisted_quotes_flow_into_symbol_bound_layer1_feature_batch():
+    store = ConfigStore("sqlite:///:memory:")
+    store.initialize()
+    service = MarketDataService(store)
+    interval = BarInterval(START, START + timedelta(hours=1))
+    quote_times = (
+        START + timedelta(minutes=5),
+        START + timedelta(minutes=20),
+        START + timedelta(minutes=40),
+        START + timedelta(minutes=55),
+    )
+    try:
+        for index, timestamp in enumerate(quote_times, start=1):
+            result = service.ingest_quote(
+                QuoteTickEvent(
+                    symbol="EURUSD",
+                    timestamp_utc=timestamp,
+                    bid=Decimal("1.1000") + Decimal(index) / Decimal("10000"),
+                    ask=Decimal("1.1002") + Decimal(index) / Decimal("10000"),
+                    source="dukascopy",
+                    sequence=index,
+                )
+            )
+            assert result.status == "accepted"
+
+        evaluation_time = datetime.now(UTC) + timedelta(seconds=1)
+        records = service.get_quotes(
+            "EURUSD",
+            "dukascopy",
+            interval.open_time_utc,
+            interval.close_time_utc,
+        )
+        available_quotes = quote_observations_from_records(records)
+        inputs = build_layer1_quote_inputs(
+            available_quotes,
+            (interval,),
+            evaluated_at_utc=evaluation_time,
+        )
+        batch = calculate_layer1_feature_batch(
+            symbol=inputs.symbol,
+            timeframe=Layer1Timeframe.MICRO,
+            evaluated_at_utc=evaluation_time,
+            price_observations=inputs.price_observations,
+            midpoint_bars=inputs.midpoint_bars,
+            spread_observations=inputs.spread_observations,
+        )
+        assert batch.symbol == "EURUSD"
+        assert batch.reference_time_utc == interval.close_time_utc
+        assert batch.available_at_utc == inputs.available_at_utc
+    finally:
+        store.engine.dispose()
