@@ -13,7 +13,6 @@ from hats_api.layer3.persistence import (
 )
 from hats_api.storage import ConfigStore
 
-
 NOW = datetime(2026, 1, 5, 12, tzinfo=UTC)
 
 
@@ -76,7 +75,7 @@ def test_order_lifecycle_requires_receipt_and_persists_partial_fills(layer3_stor
         layer3_store.create_submitted_order(
             client_order_id="unknown",
             proposal_id="f" * 64,
-            authorized_quantity=Decimal("1"),
+            authorized_quantity=Decimal(1),
             risk_authorization_id="risk-auth-1",
             risk_authorization_sha256="e" * 64,
             submitted_at_utc=NOW,
@@ -122,7 +121,7 @@ def test_execution_id_reuse_with_different_payload_is_a_conflict(layer3_store):
     layer3_store.create_submitted_order(
         client_order_id="client-2",
         proposal_id=entry.proposal_id,
-        authorized_quantity=Decimal("1"),
+        authorized_quantity=Decimal(1),
         risk_authorization_id="risk-auth-2",
         risk_authorization_sha256="f" * 64,
         submitted_at_utc=NOW,
@@ -150,7 +149,7 @@ def test_one_proposal_cannot_create_multiple_order_lifecycles(layer3_store):
     layer3_store.create_submitted_order(
         client_order_id="client-3",
         proposal_id=entry.proposal_id,
-        authorized_quantity=Decimal("1"),
+        authorized_quantity=Decimal(1),
         risk_authorization_id="risk-auth-3",
         risk_authorization_sha256="a" * 64,
         submitted_at_utc=NOW,
@@ -159,7 +158,7 @@ def test_one_proposal_cannot_create_multiple_order_lifecycles(layer3_store):
         layer3_store.create_submitted_order(
             client_order_id="client-4",
             proposal_id=entry.proposal_id,
-            authorized_quantity=Decimal("1"),
+            authorized_quantity=Decimal(1),
             risk_authorization_id="risk-auth-4",
             risk_authorization_sha256="b" * 64,
             submitted_at_utc=NOW,
@@ -173,7 +172,7 @@ def test_order_submission_after_proposal_expiry_is_rejected(layer3_store):
         layer3_store.create_submitted_order(
             client_order_id="client-late",
             proposal_id=entry.proposal_id,
-            authorized_quantity=Decimal("1"),
+            authorized_quantity=Decimal(1),
             risk_authorization_id="risk-auth-late",
             risk_authorization_sha256="c" * 64,
             submitted_at_utc=NOW + timedelta(hours=1),
@@ -194,7 +193,7 @@ def test_layer4_authorization_receipt_is_single_use(layer3_store):
     layer3_store.create_submitted_order(
         client_order_id="client-auth-1",
         proposal_id=first.proposal_id,
-        authorized_quantity=Decimal("1"),
+        authorized_quantity=Decimal(1),
         risk_authorization_id="single-use-risk-receipt",
         risk_authorization_sha256="e" * 64,
         submitted_at_utc=NOW,
@@ -204,7 +203,7 @@ def test_layer4_authorization_receipt_is_single_use(layer3_store):
         layer3_store.create_submitted_order(
             client_order_id="client-auth-2",
             proposal_id=second.proposal_id,
-            authorized_quantity=Decimal("1"),
+            authorized_quantity=Decimal(1),
             risk_authorization_id="single-use-risk-receipt",
             risk_authorization_sha256="e" * 64,
             submitted_at_utc=NOW,
