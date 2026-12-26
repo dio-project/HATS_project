@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
 from collections.abc import Mapping
 from decimal import Decimal
@@ -83,6 +84,11 @@ class CatBoostPhaseModelAdapter:
             artifact_digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
             if artifact_digest != metadata.get("artifact_sha256"):
                 raise PhaseInferenceError("CatBoost artifact checksum does not match metadata")
+            approved_digest = os.environ.get("HATS_LAYER2_APPROVED_ARTIFACT_SHA256", "")
+            if approved_digest != artifact_digest:
+                raise PhaseInferenceError(
+                    "CatBoost artifact digest is not present in the deployment approval allowlist"
+                )
             temperature = float(metadata["calibration_temperature"])
             class_order = tuple(metadata["model_class_order"])
             from catboost import CatBoostClassifier
