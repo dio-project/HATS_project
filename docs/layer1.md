@@ -525,3 +525,22 @@ scheduler deduplicates that delivery. Conflicting candles and open candles do
 not trigger Layer 1. Configure the callback with the feature processor's
 market-candle adapter. The callback is optional, so ingestion remains usable
 without enabling Layer 1 processing.
+
+
+## Quote-backed feature-batch factory
+
+`QuoteBackedLayer1BatchFactory` now supplies the concrete batch-factory
+implementation for completed-candle processing. It reads canonical persisted
+bid/ask quotes for the candle's source, constructs a fixed-length sequence of
+completed bar intervals, aggregates midpoint OHLC and median spread inputs,
+and invokes the pure 39-feature pipeline. The mapping from Layer 1 analytical
+timeframes to source candle intervals is required at construction time; no
+Macro/Intermediate/Micro interval assignment is inferred from the 1H execution
+timeframe. Source interval duration must match the completed candle's exact
+open/close interval.
+
+The factory has explicit history and quote-count bounds. It fails closed when
+the quote query is truncated, a required interval has no quotes, the source
+timeframe is unmapped, or evaluation time precedes the candle close. A clock
+can be injected for deterministic replay. Feature outputs remain candidate
+features and are not model predictions or trade authorization.
