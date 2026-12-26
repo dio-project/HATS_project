@@ -79,6 +79,7 @@ def infer_layer3_proposal(
             "calibration_version": manifest.calibration_version,
             "cost_model_version": manifest.cost_model_version,
             "available_at_utc": prediction.available_at_utc.isoformat(),
+            "proposal_id": None,
             "reasons": reasons,
         }
         decision_id = hashlib.sha256(
