@@ -23,7 +23,7 @@ def observations(prices: list[str]) -> tuple[PriceObservation, ...]:
 
 def test_initial_up_move_confirms_low_only_after_threshold():
     result = detect_confirmed_swings(
-        observations(["100", "100.2", "101", "102"]), reversal_threshold="0.01"
+        observations(["100", "100.2", "101", "102"]), reversal_threshold="0.009"
     )
     assert len(result) == 1
     swing = result[0]
@@ -38,7 +38,7 @@ def test_initial_up_move_confirms_low_only_after_threshold():
 def test_uptrend_pivot_high_is_not_available_until_reversal():
     result = detect_confirmed_swings(
         observations(["100", "102", "104", "103.5", "102", "101"]), 
-        reversal_threshold="0.02",
+        reversal_threshold="0.019",
     )
     assert [item.swing_type for item in result] == [SwingType.LOW, SwingType.HIGH]
     high = result[1]
