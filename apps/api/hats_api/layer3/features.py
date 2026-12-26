@@ -6,7 +6,7 @@ import json
 from decimal import Decimal
 
 from hats_api.layer1.contracts import Layer1Assessment
-from hats_api.layer2.contracts import Layer2PhaseDecision
+from hats_api.layer2.contracts import Layer2PhaseDecision, PhaseDecisionStatus
 from hats_api.layer2.features import build_layer2_feature_vector
 from hats_api.layer3.contracts import Layer3EntryContext, Layer3FeatureVector
 
@@ -34,6 +34,11 @@ def build_layer3_feature_vector(
         raise Layer3FeatureError("context assessment must be a Layer1Assessment")
     if not isinstance(context.phase_decision, Layer2PhaseDecision):
         raise Layer3FeatureError("context phase decision must be a Layer2PhaseDecision")
+    if (
+        context.phase_decision.status is not PhaseDecisionStatus.PUBLISHED
+        or context.phase_decision.published_phase is None
+    ):
+        raise Layer3FeatureError("Layer 3 features require a published Layer 2 phase")
 
     layer2_features = build_layer2_feature_vector(context.assessment)
     values = dict(layer2_features.values)
