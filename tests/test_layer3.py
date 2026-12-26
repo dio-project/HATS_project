@@ -148,13 +148,19 @@ def make_context(
         model_version="v1",
         artifact_sha256="d" * 64,
         candidate_phase=phase,
-        published_phase=phase,
-        status=PhaseDecisionStatus.PUBLISHED,
+        published_phase=(
+            None if phase is MarketPhase.UNRESOLVED else phase
+        ),
+        status=(
+            PhaseDecisionStatus.ABSTAINED
+            if phase is MarketPhase.UNRESOLVED
+            else PhaseDecisionStatus.PUBLISHED
+        ),
         confidence=Decimal("0.85"),
         margin=Decimal("0.70"),
         normalized_entropy=Decimal("0.25"),
         model_disagreement=Decimal("0.05"),
-        reasons=(),
+        reasons=("phase_unresolved",) if phase is MarketPhase.UNRESOLVED else (),
     )
     return Layer3EntryContext(
         assessment=assessment,
@@ -320,7 +326,6 @@ def test_layer3_abstains_in_impulse_breakout_and_reversal_phases():
         MarketPhase.TREND_IMPULSE,
         MarketPhase.BREAKOUT_TRANSITION,
         MarketPhase.REVERSAL_TRANSITION,
-        MarketPhase.UNRESOLVED,
     ):
         context = make_context(phase=phase)
         features = build_layer3_feature_vector(context)
@@ -798,3 +803,9 @@ def test_layer3_decision_store_rejects_missing_layer2_source():
             store.persist(decision)
     finally:
         config.engine.dispose()
+
+
+
+def test_layer3_context_rejects_abstained_layer2_decision():
+    with pytest.raises(ValueError, match="published Layer 2 phase"):
+        make_context(phase=MarketPhase.UNRESOLVED)
