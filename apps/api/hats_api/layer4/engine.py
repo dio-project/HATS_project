@@ -1,15 +1,15 @@
-"""Deterministic Layer 4 veto and position-sizing engine."""
+"""Deterministic Layer 4 veto, position sizing and intraday position guard."""
 from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from uuid import uuid4
 
 from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
-from hats_api.layer4.intraday_close import IntradayClosePolicy
 from hats_api.layer4.contracts import (
     AccountReconciliationStatus,
     Layer4RiskAuthorization,
@@ -17,6 +17,16 @@ from hats_api.layer4.contracts import (
     RiskAccountSnapshot,
     RiskInstrumentMetadata,
     RiskMarketSnapshot,
+)
+from hats_api.layer4.intraday_close import (
+    AccountStateStatus,
+    IntradayClosePolicy,
+    IntradayCloseStatus,
+    OpenPosition,
+    PendingOrder,
+    PendingOrderRole,
+    TradingSessionWindow,
+    evaluate_intraday_close,
 )
 
 
@@ -28,6 +38,19 @@ class Layer4RiskDecision:
     @property
     def authorized(self) -> bool:
         return self.authorization is not None
+
+
+@dataclass(frozen=True, slots=True)
+class Layer4PositionGuardDecision:
+    halt_new_entries: bool
+    force_flatten: bool
+    manual_intervention_required: bool
+    cancel_pending_entry_ids: tuple[str, ...]
+    close_position_ids: tuple[str, ...]
+    reconcile_required: bool
+    close_deadline_utc: datetime | None
+    intraday_status: IntradayCloseStatus
+    reasons: tuple[str, ...]
 
 
 def _utc(value: datetime, name: str) -> datetime:
@@ -95,6 +118,7 @@ class Layer4RiskEngine:
         instrument: RiskInstrumentMetadata,
         market: RiskMarketSnapshot,
         *,
+        session: TradingSessionWindow | None,
         now_utc: datetime,
     ) -> Layer4RiskDecision:
         if not isinstance(proposal, Layer3LimitOrderProposal):
@@ -105,6 +129,10 @@ class Layer4RiskEngine:
             raise TypeError("instrument must be RiskInstrumentMetadata")
         if not isinstance(market, RiskMarketSnapshot):
             raise TypeError("market must be RiskMarketSnapshot")
+        if session is None:
+            return Layer4RiskDecision(None, ("broker_session_schedule_unavailable",))
+        if not isinstance(session, TradingSessionWindow):
+            raise TypeError("session must be TradingSessionWindow or None")
         now = _utc(now_utc, "now_utc")
         reasons: list[str] = []
 
@@ -116,6 +144,10 @@ class Layer4RiskEngine:
             account.session_start_equity * self.policy.max_daily_drawdown_fraction
         )
         remaining_daily_loss = daily_loss_limit - drawdown
+        close_cutoff = (
+            session.session_close_utc
+            - self.intraday_close_policy.preclose_cutoff
+        )
 
         if not account.broker_connected:
             reasons.append("broker_disconnected")
@@ -123,7 +155,11 @@ class Layer4RiskEngine:
             reasons.append("account_not_reconciled")
         if account_age < 0 or account_age > self.policy.max_account_state_age_seconds:
             reasons.append("account_snapshot_stale")
-        if account.balance <= 0 or account.equity <= 0 or account.session_start_equity <= 0:
+        if (
+            account.balance <= 0
+            or account.equity <= 0
+            or account.session_start_equity <= 0
+        ):
             reasons.append("account_equity_invalid")
         if account.available_margin <= 0:
             reasons.append("available_margin_exhausted")
@@ -139,6 +175,19 @@ class Layer4RiskEngine:
             reasons.append("daily_drawdown_limit_reached")
         if account.current_leverage >= self.policy.max_leverage:
             reasons.append("maximum_leverage_reached")
+
+        if session.symbol != proposal.symbol or session.symbol != market.symbol:
+            reasons.append("broker_session_symbol_mismatch")
+        if proposal.session_close_at_utc != session.session_close_utc:
+            reasons.append("broker_session_mismatch")
+        if now < session.session_open_utc:
+            reasons.append("outside_broker_session")
+        if now >= session.session_close_utc:
+            reasons.append("broker_session_closed")
+        if now >= close_cutoff:
+            reasons.append("intraday_close_buffer_reached")
+        if proposal.expires_at_utc > close_cutoff:
+            reasons.append("proposal_expiry_exceeds_intraday_cutoff")
 
         if proposal.symbol != instrument.symbol or proposal.symbol != market.symbol:
             reasons.append("instrument_symbol_mismatch")
@@ -156,18 +205,6 @@ class Layer4RiskEngine:
             reasons.append("phase_signal_stale")
         if proposal.created_at_utc > now or proposal.expires_at_utc <= now:
             reasons.append("proposal_expired_or_not_yet_active")
-        if proposal.session_close_at_utc != market.session_close_at_utc:
-            reasons.append("broker_session_mismatch")
-        close_cutoff = (
-            market.session_close_at_utc
-            - self.intraday_close_policy.preclose_cutoff
-        )
-        if now >= close_cutoff:
-            reasons.append("intraday_close_buffer_reached")
-        if proposal.expires_at_utc > close_cutoff:
-            reasons.append("proposal_expiry_exceeds_intraday_cutoff")
-        if market.session_close_at_utc <= now:
-            reasons.append("broker_session_closed")
         if (
             proposal.side is EntrySide.BUY
             and proposal.limit_price >= market.ask
@@ -299,7 +336,9 @@ class Layer4RiskEngine:
             "projected_leverage": str(projected_leverage),
             "issued_at_utc": now.isoformat(),
             "expires_at_utc": expires_at.isoformat(),
-            "session_close_at_utc": market.session_close_at_utc.isoformat(),
+            "session_close_at_utc": session.session_close_utc.isoformat(),
+            "session_id": session.session_id,
+            "session_schedule_version": session.schedule_version,
             "policy_sha256": policy_digest,
             "proposal_sha256": proposal_digest,
             "account_snapshot_at_utc": account.as_of_utc.isoformat(),
@@ -323,7 +362,9 @@ class Layer4RiskEngine:
             projected_leverage=projected_leverage,
             issued_at_utc=now,
             expires_at_utc=expires_at,
-            session_close_at_utc=market.session_close_at_utc,
+            session_close_at_utc=session.session_close_utc,
+            session_id=session.session_id,
+            session_schedule_version=session.schedule_version,
             policy_sha256=policy_digest,
             proposal_sha256=proposal_digest,
             account_snapshot_at_utc=account.as_of_utc,
@@ -332,65 +373,94 @@ class Layer4RiskEngine:
         return Layer4RiskDecision(authorization, ())
 
 
-
-@dataclass(frozen=True, slots=True)
-class Layer4PositionGuardDecision:
-    halt_new_entries: bool
-    force_flatten: bool
-    manual_intervention_required: bool
-    reasons: tuple[str, ...]
-
-
 def evaluate_open_position_guard(
     account: RiskAccountSnapshot,
-    market: RiskMarketSnapshot,
+    session: TradingSessionWindow | None,
+    positions: Sequence[OpenPosition],
+    pending_orders: Sequence[PendingOrder],
     policy: Layer4RiskPolicy,
     *,
     now_utc: datetime,
     intraday_close_policy: IntradayClosePolicy = IntradayClosePolicy(),
 ) -> Layer4PositionGuardDecision:
-    """Raise deterministic flatten requests; broker execution remains OMS-owned."""
+    """Combine account-level loss limits with the existing broker-session guard."""
     if not isinstance(account, RiskAccountSnapshot):
         raise TypeError("account must be RiskAccountSnapshot")
-    if not isinstance(market, RiskMarketSnapshot):
-        raise TypeError("market must be RiskMarketSnapshot")
     if not isinstance(policy, Layer4RiskPolicy):
         raise TypeError("policy must be Layer4RiskPolicy")
     if not isinstance(intraday_close_policy, IntradayClosePolicy):
         raise TypeError("intraday_close_policy must be IntradayClosePolicy")
     now = _utc(now_utc, "now_utc")
-    reasons: list[str] = []
+    position_tuple = tuple(positions)
+    order_tuple = tuple(pending_orders)
     account_age = (now - account.as_of_utc).total_seconds()
-    quote_age = (now - market.quote_available_at_utc).total_seconds()
-    drawdown = max(Decimal(0), account.session_start_equity - account.equity)
-    daily_loss_limit = account.session_start_equity * policy.max_daily_drawdown_fraction
-    has_positions = account.open_position_count > 0
-    manual = False
-    force_flatten = False
+    count_mismatch = (
+        account.open_position_count != len(position_tuple)
+        or account.open_order_count != len(order_tuple)
+    )
+    account_state = (
+        AccountStateStatus.RECONCILED
+        if account.reconciliation_status is AccountReconciliationStatus.RECONCILED
+        and account.broker_connected
+        and 0 <= account_age <= policy.max_account_state_age_seconds
+        and not count_mismatch
+        else AccountStateStatus.MISMATCH
+    )
+    close_decision = evaluate_intraday_close(
+        symbol=session.symbol if session is not None else (
+            position_tuple[0].symbol if position_tuple else (
+                order_tuple[0].symbol if order_tuple else "EURUSD"
+            )
+        ),
+        now_utc=now,
+        session=session,
+        positions=position_tuple,
+        pending_orders=order_tuple,
+        account_state=account_state,
+        policy=intraday_close_policy,
+    )
 
-    if account_age < 0 or account_age > policy.max_account_state_age_seconds:
-        reasons.append("account_snapshot_stale")
-        manual = has_positions
-    if (
-        account.reconciliation_status != AccountReconciliationStatus.RECONCILED
-    ):
-        reasons.append("account_not_reconciled")
-        manual = has_positions
+    reasons: list[str] = []
+    manual = close_decision.reconcile_required
     if not account.broker_connected:
         reasons.append("broker_disconnected")
-        manual = has_positions
-    if quote_age < 0 or quote_age > policy.max_quote_age_seconds:
-        reasons.append("market_quote_stale")
-    if drawdown >= daily_loss_limit:
+        manual = True
+    if account_age < 0 or account_age > policy.max_account_state_age_seconds:
+        reasons.append("account_snapshot_stale")
+        manual = True
+    if count_mismatch:
+        reasons.append("account_position_order_count_mismatch")
+        manual = True
+    if account.reconciliation_status != AccountReconciliationStatus.RECONCILED:
+        reasons.append("account_not_reconciled")
+        manual = True
+
+    drawdown = max(Decimal(0), account.session_start_equity - account.equity)
+    daily_loss_limit = account.session_start_equity * policy.max_daily_drawdown_fraction
+    daily_limit_reached = account.session_start_equity <= 0 or drawdown >= daily_loss_limit
+    close_position_ids = set(close_decision.close_position_ids)
+    cancel_entry_ids = set(close_decision.cancel_pending_entry_ids)
+    if daily_limit_reached:
         reasons.append("daily_drawdown_limit_reached")
-        force_flatten = has_positions
-    if now >= market.session_close_at_utc - intraday_close_policy.preclose_cutoff:
-        reasons.append("intraday_session_close")
-        force_flatten = has_positions
+        close_position_ids.update(item.position_id for item in position_tuple)
+        cancel_entry_ids.update(
+            item.order_id
+            for item in order_tuple
+            if item.role is PendingOrderRole.ENTRY
+        )
+    if close_decision.status is not IntradayCloseStatus.NORMAL:
+        reasons.append(f"intraday_{close_decision.status.value}")
+    if close_decision.escalation.value == "session_schedule_unavailable":
+        manual = True
 
     return Layer4PositionGuardDecision(
-        halt_new_entries=bool(reasons),
-        force_flatten=force_flatten,
+        halt_new_entries=close_decision.block_new_entries or bool(reasons),
+        force_flatten=bool(close_position_ids),
         manual_intervention_required=manual,
+        cancel_pending_entry_ids=tuple(sorted(cancel_entry_ids)),
+        close_position_ids=tuple(sorted(close_position_ids)),
+        reconcile_required=close_decision.reconcile_required or count_mismatch,
+        close_deadline_utc=close_decision.close_deadline_utc,
+        intraday_status=close_decision.status,
         reasons=tuple(dict.fromkeys(reasons)),
     )
