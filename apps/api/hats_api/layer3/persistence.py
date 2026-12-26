@@ -12,6 +12,7 @@ from hats_api.layer1.persistence import Layer1AssessmentRecord
 from hats_api.layer2.contracts import Layer2PhaseDecision
 from hats_api.layer2.persistence import Layer2PhaseDecisionRecord
 from hats_api.layer3.contracts import Layer3Decision, Layer3DecisionStatus
+from hats_api.layer3.feature_persistence import Layer3FeatureVectorRecord
 from hats_api.storage import Base, ConfigStore, utc_now
 
 
@@ -100,9 +101,13 @@ class Layer3DecisionStore:
                 Layer2PhaseDecisionRecord,
                 decision.layer2_decision_id,
             )
-            if assessment is None or phase_decision is None:
+            feature_record = session.get(
+                Layer3FeatureVectorRecord,
+                decision.feature_vector_id,
+            )
+            if assessment is None or phase_decision is None or feature_record is None:
                 raise Layer3SourceNotFound(
-                    "Layer 3 requires persisted Layer 1 assessment and Layer 2 decision"
+                    "Layer 3 requires persisted Layer 1/2 sources and feature vector"
                 )
             phase_decision_payload = Layer2PhaseDecision.model_validate_json(
                 phase_decision.payload_json
@@ -114,6 +119,11 @@ class Layer3DecisionStore:
                 or phase_decision.symbol != decision.symbol
                 or phase_decision.reference_time_utc != decision.reference_time_utc.isoformat()
                 or phase_decision.available_at_utc > decision.available_at_utc.isoformat()
+                or feature_record.symbol != decision.symbol
+                or feature_record.source_assessment_id != decision.source_assessment_id
+                or feature_record.layer2_decision_id != decision.layer2_decision_id
+                or feature_record.reference_time_utc != decision.reference_time_utc.isoformat()
+                or feature_record.available_at_utc > decision.available_at_utc.isoformat()
                 or phase_decision.status != "published"
                 or (
                     proposal_id is not None
