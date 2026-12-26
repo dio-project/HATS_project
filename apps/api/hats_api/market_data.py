@@ -21,6 +21,9 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    and_,
+    func,
+    or_,
     select,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -670,6 +673,145 @@ class MarketDataService:
                 }
                 for row in rows
             ]
+
+    def get_quotes_page(
+        self,
+        symbol: str,
+        source: str,
+        start_time_utc: datetime,
+        end_time_utc: datetime,
+        *,
+        page_size: int = 100000,
+        cursor: str | None = None,
+    ) -> dict:
+        """Return a deterministic quote page and an opaque keyset cursor.
+
+        The cursor is the last quote's immutable primary key. Keyset pagination
+        remains stable when late-arriving quotes are inserted before the cursor;
+        callers must still treat a multi-page read as a best-effort snapshot
+        unless ingestion is paused or an explicit ingestion watermark is used.
+        """
+        if not isinstance(symbol, str) or not symbol.strip():
+            raise ValueError("symbol must be a non-empty string")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError("source must be a non-empty string")
+        if not isinstance(start_time_utc, datetime) or not isinstance(end_time_utc, datetime):
+            raise TypeError("quote range bounds must be datetimes")
+        if (
+            start_time_utc.tzinfo is None
+            or start_time_utc.utcoffset() is None
+            or end_time_utc.tzinfo is None
+            or end_time_utc.utcoffset() is None
+        ):
+            raise ValueError("quote range bounds must be timezone-aware")
+        start = start_time_utc.astimezone(UTC)
+        end = end_time_utc.astimezone(UTC)
+        if end <= start:
+            raise ValueError("end_time_utc must follow start_time_utc")
+        if (
+            isinstance(page_size, bool)
+            or not isinstance(page_size, int)
+            or not 1 <= page_size <= 500000
+        ):
+            raise ValueError("page_size must be an integer between 1 and 500000")
+
+        normalized_symbol = symbol.strip().upper()
+        normalized_source = source.strip()
+        start_iso = self._iso(start)
+        end_iso = self._iso(end)
+        sequence_order = func.coalesce(MarketQuote.sequence, -1)
+
+        with self.store.session() as session:
+            statement = select(MarketQuote).where(
+                MarketQuote.symbol == normalized_symbol,
+                MarketQuote.source == normalized_source,
+                MarketQuote.timestamp_utc >= start_iso,
+                MarketQuote.timestamp_utc < end_iso,
+            )
+            if cursor is not None:
+                if not isinstance(cursor, str) or not cursor.strip():
+                    raise ValueError("cursor must be a non-empty quote key")
+                cursor_row = session.get(MarketQuote, cursor)
+                if (
+                    cursor_row is None
+                    or cursor_row.symbol != normalized_symbol
+                    or cursor_row.source != normalized_source
+                    or not start_iso <= cursor_row.timestamp_utc < end_iso
+                ):
+                    raise ValueError("cursor does not belong to this quote query")
+                cursor_sequence = (
+                    cursor_row.sequence if cursor_row.sequence is not None else -1
+                )
+                statement = statement.where(
+                    or_(
+                        MarketQuote.timestamp_utc > cursor_row.timestamp_utc,
+                        and_(
+                            MarketQuote.timestamp_utc == cursor_row.timestamp_utc,
+                            sequence_order > cursor_sequence,
+                        ),
+                        and_(
+                            MarketQuote.timestamp_utc == cursor_row.timestamp_utc,
+                            sequence_order == cursor_sequence,
+                            MarketQuote.quote_key > cursor_row.quote_key,
+                        ),
+                    )
+                )
+
+            rows = session.scalars(
+                statement.order_by(
+                    MarketQuote.timestamp_utc.asc(),
+                    sequence_order.asc(),
+                    MarketQuote.quote_key.asc(),
+                ).limit(page_size + 1)
+            ).all()
+            has_more = len(rows) > page_size
+            page_rows = rows[:page_size]
+            quotes = [
+                {
+                    "quote_key": row.quote_key,
+                    "schema_version": row.schema_version,
+                    "symbol": row.symbol,
+                    "timestamp_utc": row.timestamp_utc,
+                    "bid": row.bid,
+                    "ask": row.ask,
+                    "source": row.source,
+                    "sequence": row.sequence,
+                    "source_timestamp": row.source_timestamp,
+                    "source_timezone": row.source_timezone,
+                    "ingested_at": row.ingested_at,
+                }
+                for row in page_rows
+            ]
+            return {
+                "quotes": quotes,
+                "next_cursor": page_rows[-1].quote_key if has_more and page_rows else None,
+                "has_more": has_more,
+            }
+
+    def iter_quotes(
+        self,
+        symbol: str,
+        source: str,
+        start_time_utc: datetime,
+        end_time_utc: datetime,
+        *,
+        page_size: int = 100000,
+    ):
+        """Stream a quote range across bounded keyset pages."""
+        cursor = None
+        while True:
+            page = self.get_quotes_page(
+                symbol,
+                source,
+                start_time_utc,
+                end_time_utc,
+                page_size=page_size,
+                cursor=cursor,
+            )
+            yield from page["quotes"]
+            cursor = page["next_cursor"]
+            if cursor is None:
+                return
 
     def quote_health(
         self,
