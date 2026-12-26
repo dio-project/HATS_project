@@ -658,6 +658,7 @@ def test_completed_candle_outbox_retries_after_handler_failure():
         assert record.status == "pending"
         assert record.attempts == 1
         assert "temporary worker failure" in record.last_error
+        record.available_at_utc = "2000-01-01T00:00:00+00:00"
 
     retried = service.ingest(item)
 
@@ -688,3 +689,28 @@ def test_completed_candle_outbox_recovers_expired_worker_lease():
         record = session.query(CompletedCandleOutboxRecord).one()
         assert record.status == "delivered"
         assert record.lease_token is None
+
+
+
+def test_outbox_dispatch_filters_source_timeframes():
+    service = MarketDataService(store)
+    one_hour = candle(is_closed=True)
+    four_hour = candle(
+        open_time=one_hour.open_time_utc - timedelta(hours=3),
+        close_time=one_hour.close_time_utc + timedelta(hours=3),
+        is_closed=True,
+    ).model_copy(update={"timeframe": "4h"})
+    service.ingest(one_hour)
+    service.ingest(four_hour)
+
+    handled = []
+    assert service.dispatch_completed_candles(
+        handled.append,
+        timeframes=("1h",),
+    ) == 1
+    assert [item.timeframe for item in handled] == ["1h"]
+    assert service.dispatch_completed_candles(
+        handled.append,
+        timeframes=("4h",),
+    ) == 1
+    assert [item.timeframe for item in handled] == ["1h", "4h"]
