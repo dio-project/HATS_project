@@ -63,6 +63,7 @@ class Layer1ChronologicalValidationReport:
     """Coverage and causality report for one instrument and analytical timeframe."""
 
     symbol: str
+    source: str
     timeframe: Layer1Timeframe
     disposition: Layer1ValidationDisposition
     batch_count: int
@@ -126,10 +127,16 @@ def validate_layer1_feature_history(
         raise TypeError("policy must be a Layer1ChronologicalValidationPolicy")
 
     symbol = history[0].symbol
+    source = history[0].source
     timeframe = history[0].timeframe
-    if any(item.symbol != symbol or item.timeframe is not timeframe for item in history):
+    if any(
+        item.symbol != symbol
+        or item.source != source
+        or item.timeframe is not timeframe
+        for item in history
+    ):
         raise Layer1ValidationError(
-            "feature history must contain one symbol and one analytical timeframe"
+            "feature history must contain one symbol, source, and analytical timeframe"
         )
     if any(
         item.reference_time_utc is None or item.available_at_utc is None
@@ -236,6 +243,7 @@ def validate_layer1_feature_history(
     )
     return Layer1ChronologicalValidationReport(
         symbol=symbol,
+        source=source,
         timeframe=timeframe,
         disposition=disposition,
         batch_count=len(history),
