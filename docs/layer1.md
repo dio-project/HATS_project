@@ -491,3 +491,27 @@ trading. It must be invoked only after canonical market-data persistence has
 accepted an explicitly closed candle. The scheduler is an orchestration
 primitive; production ingestion wiring, worker supervision, lease monitoring,
 and replay/backfill coordination remain separate integration work.
+
+
+## Feature-batch persistence and candle processing
+
+Feature batches are persisted separately from model assessments. The
+feature-batch store is append-only and hashes the canonical serialized batch
+to produce its immutable identity. Identical writes are idempotent; a changed
+payload produces a distinct record rather than rewriting prior observations.
+Records retain symbol, analytical timeframe, reference time, availability
+time, evaluation time, the complete ordered feature catalog, and input counts.
+
+The completed-candle feature processor connects the durable candle scheduler
+to a caller-supplied batch factory and the feature-batch store. It rejects
+symbol or reference-time mismatches and refuses to persist batches without
+available inputs. The batch factory is responsible for reading canonical
+persisted market data and must be deterministic for a candle identity and
+feature configuration. Scheduler delivery remains at-least-once; immutable
+batch persistence makes identical retries idempotent.
+
+This is the application integration boundary, not a running worker. Market
+data ingestion still needs to invoke the processor after durable candle
+persistence, and deployment still needs worker supervision, replay controls,
+and operational monitoring. No broker orders or Layer 4 risk decisions are
+performed by this component.
