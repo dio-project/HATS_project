@@ -3,7 +3,11 @@ from threading import Event
 
 import pytest
 
-from hats_api.layer1.worker import Layer1OutboxWorker
+from hats_api.layer1.contracts import Layer1Timeframe
+from hats_api.layer1.worker import (
+    Layer1OutboxWorker,
+    _timeframe_mapping_from_environment,
+)
 from hats_api.market_data import CandleEvent, MarketDataService
 from hats_api.storage import ConfigStore
 
@@ -68,3 +72,24 @@ def test_worker_validates_configuration_and_stop_event(service):
     stopped = Event()
     stopped.set()
     worker.run_forever(stopped)
+
+
+
+def test_worker_requires_explicit_analytical_timeframe_mapping(monkeypatch):
+    monkeypatch.delenv("HATS_LAYER1_TIMEFRAME_MAPPING", raising=False)
+    with pytest.raises(RuntimeError, match="is required"):
+        _timeframe_mapping_from_environment()
+
+    monkeypatch.setenv(
+        "HATS_LAYER1_TIMEFRAME_MAPPING",
+        '{"macro":"1d","intermediate":"4h","micro":"1h"}',
+    )
+    assert _timeframe_mapping_from_environment() == {
+        Layer1Timeframe.MACRO: "1d",
+        Layer1Timeframe.INTERMEDIATE: "4h",
+        Layer1Timeframe.MICRO: "1h",
+    }
+
+    monkeypatch.setenv("HATS_LAYER1_TIMEFRAME_MAPPING", "{invalid")
+    with pytest.raises(RuntimeError, match="valid JSON"):
+        _timeframe_mapping_from_environment()
