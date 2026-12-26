@@ -111,11 +111,11 @@ class Layer4RiskEngine:
 
         if not account.broker_connected:
             reasons.append("broker_disconnected")
-        if account.reconciliation_status is not AccountReconciliationStatus.RECONCILED:
+        if account.reconciliation_status != AccountReconciliationStatus.RECONCILED:
             reasons.append("account_not_reconciled")
         if account_age < 0 or account_age > self.policy.max_account_state_age_seconds:
             reasons.append("account_snapshot_stale")
-        if account.equity <= 0 or account.session_start_equity <= 0:
+        if account.balance <= 0 or account.equity <= 0 or account.session_start_equity <= 0:
             reasons.append("account_equity_invalid")
         if account.available_margin <= 0:
             reasons.append("available_margin_exhausted")
@@ -279,6 +279,7 @@ class Layer4RiskEngine:
             "account_id": account.account_id,
             "symbol": proposal.symbol,
             "source": proposal.source,
+            "side": proposal.side.value,
             "authorized_quantity": str(quantity),
             "entry_price": str(proposal.limit_price),
             "stop_loss_price": str(stop_price),
@@ -302,6 +303,7 @@ class Layer4RiskEngine:
             account_id=account.account_id,
             symbol=proposal.symbol,
             source=proposal.source,
+            side=proposal.side,
             authorized_quantity=quantity,
             entry_price=proposal.limit_price,
             stop_loss_price=stop_price,
