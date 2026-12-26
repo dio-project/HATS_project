@@ -67,7 +67,7 @@ class Layer2ForwardOutcome(BaseModel):
         if isinstance(value, str):
             value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
-            raise ValueError("forward outcome metrics must be Decimal")
+            raise ValueError("forward outcome metrics must be Decimal")  # noqa: TRY004
         if not value.is_finite():
             raise ValueError("forward outcome metrics must be finite")
         return value
@@ -76,17 +76,13 @@ class Layer2ForwardOutcome(BaseModel):
     @classmethod
     def validate_confirmation_flags(cls, value: bool) -> bool:
         if not isinstance(value, bool):
-            raise ValueError("confirmation flags must be boolean")
+            raise ValueError("confirmation flags must be boolean")  # noqa: TRY004
         return value
 
     @model_validator(mode="after")
     def validate_outcome(self) -> Layer2ForwardOutcome:
         if self.target_end_time_utc <= self.reference_time_utc:
             raise ValueError("forward outcome must end after its reference time")
-        if not isinstance(self.breakout_confirmed, bool) or not isinstance(
-            self.reversal_confirmed, bool
-        ):
-            raise ValueError("confirmation flags must be boolean")
         return self
 
 
@@ -135,7 +131,7 @@ class Layer2ForwardLabelPolicy(BaseModel):
         if isinstance(value, str):
             value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
-            raise ValueError("label thresholds must be Decimal")
+            raise ValueError("label thresholds must be Decimal")  # noqa: TRY004
         if not value.is_finite():
             raise ValueError("label thresholds must be finite")
         return value
