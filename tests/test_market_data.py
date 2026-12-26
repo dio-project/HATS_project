@@ -721,3 +721,21 @@ def test_outbox_dispatch_filters_source_timeframes():
         timeframes=("4h",),
     ) == 1
     assert [item.timeframe for item in handled] == ["1h", "4h"]
+
+
+
+def test_completed_candle_outbox_status_reports_backlog_and_delivery():
+    service = MarketDataService(store)
+    service.ingest(candle(is_closed=True))
+
+    pending = service.completed_candle_outbox_status()
+    assert pending["pending"] == 1
+    assert pending["processing"] == 0
+    assert pending["delivered"] == 0
+    assert pending["oldest_pending_age_seconds"] is not None
+
+    service.dispatch_completed_candles(lambda _: None)
+    delivered = service.completed_candle_outbox_status()
+    assert delivered["pending"] == 0
+    assert delivered["delivered"] == 1
+    assert delivered["oldest_pending_age_seconds"] is None
