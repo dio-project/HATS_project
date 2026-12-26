@@ -189,7 +189,7 @@ def quote_observations_from_records(
                     available_at_utc=available,
                 )
             )
-        except (KeyError, TypeError, ValueError, DecimalException, MarketPrimitiveError) as exc:
+        except (KeyError, TypeError, ValueError, DecimalException) as exc:
             raise QuoteAggregationError("invalid persisted quote record") from exc
     return tuple(observations)
 
