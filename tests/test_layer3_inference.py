@@ -1,8 +1,8 @@
+import hashlib
+import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-import hashlib
-import json
 
 import pytest
 
@@ -31,7 +31,6 @@ from hats_api.layer3.inference import (
     Layer3ProposalPolicy,
     Layer3Quote,
 )
-from hats_api.layer3.model_contract import ENTRY_FEATURES, build_layer3_model_contract
 from hats_api.layer3.lifecycle import (
     ExecutionFill,
     Layer3LifecycleError,
@@ -40,6 +39,7 @@ from hats_api.layer3.lifecycle import (
     OrderLifecycleStatus,
     evaluate_pending_order_cancellation,
 )
+from hats_api.layer3.model_contract import ENTRY_FEATURES, build_layer3_model_contract
 
 
 REFERENCE = datetime(2026, 1, 5, 9, tzinfo=UTC)
