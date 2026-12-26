@@ -152,10 +152,9 @@ def test_midpoint_bar_and_price_observation_must_match():
         open_time_utc=bars[-1].open_time_utc,
         close_time_utc=bars[-1].close_time_utc,
         open=bars[-1].open,
-        high=bars[-1].high,
+        high=Decimal("114"),
         low=bars[-1].low,
         close=Decimal("113"),
-        high=Decimal("114"),
         observation_count=bars[-1].observation_count,
     )
     with pytest.raises(Layer1FeaturePipelineError, match="must match"):
