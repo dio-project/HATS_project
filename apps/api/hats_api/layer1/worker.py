@@ -106,7 +106,7 @@ def _timeframe_mapping_from_environment() -> dict[Layer1Timeframe, str]:
     try:
         for key, value in payload.items():
             if not isinstance(value, str):
-                raise ValueError("source timeframe values must be strings")
+                raise TypeError("source timeframe values must be strings")
             mapping[Layer1Timeframe(key)] = value
     except (TypeError, ValueError) as exc:
         raise RuntimeError(
