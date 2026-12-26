@@ -113,13 +113,14 @@ orders, cancel orders or close positions.
 
 The exit-order policy is explicit:
 
-- Routine session-close and daily-loss exits use reduce-only marketable limit
-  orders with IOC time-in-force and a configured maximum price collar.
-  Partial fills are reconciled and the remaining position quantity is retried
-  against a fresh quote.
+- Routine session-close exits use reduce-only marketable limit orders with
+  IOC time-in-force and a configured maximum price collar. Partial fills are
+  reconciled and the remaining position quantity is retried against a fresh
+  quote.
+- A hard daily-drawdown breach or emergency risk trigger immediately uses a
+  reduce-only market IOC order; the loss limit has priority over slippage.
 - At the configured emergency deadline before session close, any remaining
-  position is closed with a reduce-only market IOC order. An emergency risk
-  trigger uses this path immediately.
+  position is closed with a reduce-only market IOC order.
 - Broker support for market IOC exits is mandatory for live activation. If
   unsupported, the planner emits a manual-intervention requirement instead
   of pretending the position was closed.
