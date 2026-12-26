@@ -197,6 +197,7 @@ def test_invalid_batch_metadata_is_rejected():
             reference_time_utc=result.reference_time_utc,
             available_at_utc=result.available_at_utc,
             feature_values=result.feature_values,
+            feature_config_digest=result.feature_config_digest,
             swing_count=result.swing_count,
             input_bar_count=result.input_bar_count,
             input_spread_count=result.input_spread_count,
