@@ -558,3 +558,19 @@ the quote query is truncated, a required interval has no quotes, the source
 timeframe is unmapped, or evaluation time precedes the candle close. A clock
 can be injected for deterministic replay. Feature outputs remain candidate
 features and are not model predictions or trade authorization.
+
+
+### Running the Layer 1 worker
+
+Run the worker as a separate process against the same database used by the API:
+
+`python -m hats_api.layer1.worker`
+
+The process requires `HATS_LAYER1_TIMEFRAME_MAPPING`, a JSON object whose
+keys are exactly `macro`, `intermediate`, and/or `micro`, and whose values
+are supported source candle intervals. There is deliberately no default
+mapping. Optional bounded settings are `HATS_LAYER1_HISTORY_BARS`,
+`HATS_LAYER1_MAX_QUOTES`, `HATS_LAYER1_WORKER_BATCH_SIZE`, and
+`HATS_LAYER1_POLL_INTERVAL_SECONDS`. The worker handles SIGINT/SIGTERM,
+logs dispatch failures, and retries through the durable outbox. Keep it under
+a process supervisor and monitor pending outbox age and worker logs.
