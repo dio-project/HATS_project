@@ -71,12 +71,19 @@ class Layer1ChronologicalValidationReport:
     chronological: bool
     maximum_availability_lag_seconds: Decimal
     maximum_evaluation_lag_seconds: Decimal
+    feature_config_digest: str
+    feature_versions_by_id: Mapping[str, str]
     feature_coverage_by_id: Mapping[str, Decimal]
-    unavailable_counts_by_feature: Mapping[str, int]
+    unavailable_counts_by_feature: Mapping[str, int>
     missing_reason_counts_by_feature: Mapping[str, Mapping[str, int]]
     reasons: tuple[str, ...]
 
     def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "feature_versions_by_id",
+            MappingProxyType(dict(self.feature_versions_by_id)),
+        )
         object.__setattr__(
             self,
             "feature_coverage_by_id",
@@ -146,15 +153,30 @@ def validate_layer1_feature_history(
     maximum_availability_lag = max(availability_lags)
     maximum_evaluation_lag = max(evaluation_lags)
 
-    feature_ids = tuple(item.feature_id for item in history[0].feature_values)
-    expected_feature_ids = set(feature_ids)
+    config_digests = {item.feature_config_digest for item in history}
+    if len(config_digests) != 1:
+        raise Layer1ValidationError(
+            "feature history must use one feature configuration"
+        )
+    feature_versions = {
+        item.feature_id: item.feature_version
+        for item in history[0].feature_values
+    }
+    expected_feature_ids = set(feature_versions)
     values_by_batch = tuple(
         {item.feature_id: item for item in batch.feature_values}
         for batch in history
     )
-    if any(set(values) != expected_feature_ids for values in values_by_batch):
+    if any(
+        set(values) != expected_feature_ids
+        or {
+            feature_id: value.feature_version
+            for feature_id, value in values.items()
+        } != feature_versions
+        for values in values_by_batch
+    ):
         raise Layer1ValidationError(
-            "feature history must use one consistent feature schema"
+            "feature history must use one consistent versioned feature schema"
         )
 
     coverage: dict[str, Decimal] = {}
@@ -222,6 +244,8 @@ def validate_layer1_feature_history(
         chronological=chronological,
         maximum_availability_lag_seconds=maximum_availability_lag,
         maximum_evaluation_lag_seconds=maximum_evaluation_lag,
+        feature_config_digest=next(iter(config_digests)),
+        feature_versions_by_id=feature_versions,
         feature_coverage_by_id=coverage,
         unavailable_counts_by_feature=unavailable,
         missing_reason_counts_by_feature=missing_reasons,
