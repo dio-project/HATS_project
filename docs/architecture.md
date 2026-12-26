@@ -33,6 +33,8 @@ The shared feature pipeline consumes source-specific, closed canonical candles a
 
 Layer 1 feature computation is dispatched through a durable completed-candle outbox and a separately supervised, idempotent worker. Delivery is at-least-once; duplicate processing is handled by deterministic job identity and immutable feature persistence. Layer 2 now exposes the causal Layer 1 projection, forward-outcome labels, calibrated phase decision contract, probability-aware evaluation, append-only decision and model-manifest registries, artifact compatibility checks, and leakage-resistant dataset splits. A trained and validated model artifact plus supervised inference deployment remain prerequisites for publishing live phase decisions.
 
+Layer 3 now exposes the 1H execution-context feature vector, phase-gated passive limit proposal builder, model compatibility contract, signal-decay cancellation evaluator, append-only proposal persistence, and a pure OMS state reducer with durable partial-fill history. It does not set quantity or protective orders and cannot submit broker commands. A trained entry model, broker adapter/reconciliation worker, and Layer 4 authorization are still required before live execution.
+
 
 ## Layer 2 market-phase taxonomy
 
