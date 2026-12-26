@@ -6,9 +6,9 @@ import json
 import math
 from decimal import Decimal
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Any
 
-from hats_api.layer2.contracts import MarketPhase
 from hats_api.layer2.inference import PhaseInferenceError
 from hats_api.layer2.model_contract import PHASE_FEATURES
 from hats_api.layer2.training import PHASE_LABELS
@@ -101,7 +101,7 @@ class CatBoostPhaseModelAdapter:
 
     def predict_calibrated_proba(
         self,
-        features: dict[str, Decimal],
+        features: Mapping[str, Decimal],
     ) -> dict[str, Decimal]:
         if set(features) != set(PHASE_FEATURES):
             raise PhaseInferenceError("phase feature vector does not match the artifact schema")
