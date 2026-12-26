@@ -4,13 +4,13 @@ Layer 1 predicts environment/regime. Layer 2 predicts market phase. Layer 3 prod
 
 ## Explicit scope exclusions
 
-HATS has no news/events subsystem. Do not add news-feed ingestion, economic-event calendars, event-impact scoring, news sentiment, news-derived model features, event-window trade restrictions, or news-driven position liquidation to the architecture. Predictive and risk decisions use validated market, account, and execution data only. Market-derived volatility and environmental instability remain in scope.
+HATS has no external news/events intelligence subsystem. Do not add news-feed ingestion, economic-event calendars, event-impact scoring, news sentiment, or news-derived model features. Layer 4 still enforces manually configured blackout windows as deterministic policy; these are not populated by external calendars or news feeds. Invalid or unavailable required blackout configuration fails closed for new entries. A news blackout cancels pending entries but does not independently force-close existing positions. Predictive and risk decisions use validated market, account, and execution data only. Market-derived volatility and environmental instability remain in scope.
 
 This exclusion applies to external news and scheduled economic events. It does not prohibit internal software events, market-data quality records, configuration audit records, or replayable processing messages; those are operational infrastructure, not a trading news/events layer.
 
 ## Execution boundary
 
-The broker adapter must accept only an authorized command produced after Layer 4 checks. This scaffold has no broker execution implementation. Paper mode is the default. Unfilled limit entries expire; market-order fallback is prohibited. Protective exits are separate from entry-order type and should use supported broker protection mechanisms where possible.
+The broker adapter must accept only an authorized command produced after Layer 4 checks. This scaffold has no broker execution implementation. Paper mode is the default. HATS executes on completed 1H candles and is a day-trading system: no position may remain open into the next broker trading day. Layer 4 uses broker/instrument-specific schedules and a 90-minute pre-close cutoff, stops new entries, cancels pending entries, closes open positions, and verifies flat state by broker reconciliation. Unfilled limit entries expire; market-order fallback is prohibited for entries. Protective exits are separate from entry-order type and should use supported broker protection mechanisms where possible. The exact daily-close exit order and emergency fallback policy remains an explicit design decision; it must not weaken the no-overnight invariant.
 
 ## Frontend configuration lifecycle
 
