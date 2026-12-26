@@ -99,6 +99,7 @@ class OrderExecution(ImmutableOrderModel):
     max_slippage_ticks: int = Field(ge=1)
     policy_version: str = Field(min_length=1, max_length=100)
     account_snapshot_id: str = Field(min_length=1, max_length=150)
+    risk_evidence_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     authorization_expires_at_utc: datetime
     broker_order_id: str | None = Field(default=None, max_length=150)
     state: OrderExecutionState
@@ -279,6 +280,7 @@ def create_authorized_execution(
         max_slippage_ticks=authorization.max_slippage_ticks,
         policy_version=authorization.policy_version,
         account_snapshot_id=authorization.account_snapshot_id,
+        risk_evidence_digest=authorization.risk_evidence_digest,
         authorization_expires_at_utc=authorization.expires_at_utc,
         state=OrderExecutionState.AUTHORIZED,
         created_at_utc=now,
