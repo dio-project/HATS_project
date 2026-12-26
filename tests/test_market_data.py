@@ -74,7 +74,6 @@ def test_ingest_is_idempotent_and_conflicting_duplicate_is_not_overwritten():
 
     assert first.status == "accepted"
     assert duplicate.status == "duplicate"
-    assert duplicate.quality_events == []
     assert conflict.status == "conflict"
     rows = service.get_candles("EURUSD", "1h")
     assert len(rows) == 1
@@ -257,6 +256,7 @@ def test_quote_ingestion_is_idempotent_and_conflicting_identity_is_not_overwritt
 
     assert first.status == "accepted"
     assert duplicate.status == "duplicate"
+    assert duplicate.quality_events == []
     assert conflict.status == "conflict"
     rows = service.get_quotes(
         "EURUSD",
