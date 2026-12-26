@@ -12,6 +12,7 @@ import hats_api.layer2.persistence  # noqa: F401
 import hats_api.layer2.manifest_store  # noqa: F401
 import hats_api.layer3.feature_persistence  # noqa: F401
 import hats_api.layer3.persistence  # noqa: F401
+import hats_api.layer4.persistence  # noqa: F401
 import hats_api.oms.persistence  # noqa: F401
 
 config = context.config
