@@ -1,6 +1,6 @@
 """Validated configuration schemas for the HATS API."""
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -40,6 +40,7 @@ class RiskRules(BaseModel):
 class SystemConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     schema_version: int = 1
+    execution_timeframe: Literal["1h"] = "1h"
     version: int = Field(default=1, ge=1)
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC))
