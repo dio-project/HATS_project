@@ -4,7 +4,11 @@ from decimal import Decimal
 import pytest
 
 from hats_api.inference import ValidatedModelInput
-from hats_api.layer1.contracts import DirectionClass
+from hats_api.layer1.contracts import (
+    DirectionClass,
+    EnvironmentalStabilityClass,
+    VolatilityConditionClass,
+)
 from hats_api.layer2.classification import (
     PhaseClassificationError,
     PhaseDecisionPolicy,
