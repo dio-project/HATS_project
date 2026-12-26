@@ -785,3 +785,32 @@ def test_forward_path_measurement_rejects_gaps_and_future_boundary_leakage():
             expected_interval=timedelta(hours=1),
             atr_at_reference=Decimal(1),
         )
+
+
+
+def test_forward_path_measurement_uses_bearish_trend_relative_excursions():
+    bars = (
+        make_bar(0, 100, 100.5, 99.5, 100.2),
+        make_bar(1, 100.2, 101, 100, 100.8),
+        make_bar(2, 100.8, 100.9, 99.5, 99.8),
+        make_bar(3, 99.8, 100, 98.5, 98.8),
+    )
+    outcome = measure_forward_outcome(
+        symbol="EURUSD",
+        source_assessment_id="l1-assessment-0",
+        reference_time_utc=START,
+        trend_direction=DirectionClass.BEARISH,
+        future_bars=bars,
+        expected_interval=timedelta(hours=1),
+        atr_at_reference=Decimal(1),
+        prior_range_high=Decimal(102),
+        prior_range_low=Decimal(98),
+    )
+
+    assert outcome.trend_aligned_net_return_atr == Decimal("1.2")
+    assert outcome.pullback_depth_atr == Decimal(1)
+    assert outcome.continuation_after_pullback_atr == Decimal("2.5")
+    assert label_forward_outcome(
+        outcome,
+        policy=make_label_policy(),
+    ).phase is MarketPhase.TREND_PULLBACK
