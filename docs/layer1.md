@@ -10,6 +10,14 @@ deterministic veto authority.
 The news/events intelligence subsystem is out of scope. Layer 1 uses market
 data and market-derived features only.
 
+The execution system trades on the 1H timeframe and is intraday-only: no
+position may remain open into the next broker trading day. This is a hard
+Layer 4 invariant, independent of Layer 1–3 predictions. Layer 4 must use the
+broker/instrument trading schedule, stop new entries before the configured
+pre-close cutoff, cancel pending entries, close open positions, and reconcile
+broker state. The 1H execution constraint does not collapse Layer 1's separate
+Macro, Intermediate, and Micro analytical timeframes.
+
 ## Classification dimensions
 
 Layer 1 maintains six independent tasks on each of three timeframes
@@ -116,7 +124,30 @@ calculating outputs.
   reclaims the prior impulse extreme. It remains explicitly NOT_COMPUTED until
   that reclaim occurs.
 
-## Market Structure features\n\nThe `market_structure_features` module implements eleven candidate features\nfrom the same causal confirmed-swing stream and its exact source observations:\n\n- Latest swing-leg magnitude, elapsed duration, and path efficiency.\n- Higher-high and lower-low frequencies over complete pivot-comparison windows.\n- Confirmed swing-range width and latest-close position within that range.\n- Normalized proximity to the nearest range boundary and the frequency of\n  recent closes interacting with either boundary.\n- Breakout magnitude beyond the confirmed range and persistence of closes\n  outside that range.\n\nRange boundaries are derived only from confirmed pivots in the configured\nswing window. A range is unavailable until the complete pivot window contains\nboth a high and a low. Pivot-comparison frequencies also require their full\ncomparison windows. Breakout persistence uses the configured number of recent\nobservations and does not synthesize missing market intervals. Range position\nand breakout measurements are not clipped, preserving overshoots. The default\nlookbacks and boundary tolerance are provisional research defaults, not\nvalidated strategy thresholds. These are candidate features, not approved\ntraining inputs.\n\n## Environmental Stability features
+## Market Structure features
+
+The `market_structure_features` module implements eleven candidate features
+from the same causal confirmed-swing stream and its exact source observations:
+
+- Latest swing-leg magnitude, elapsed duration, and path efficiency.
+- Higher-high and lower-low frequencies over complete pivot-comparison windows.
+- Confirmed swing-range width and latest-close position within that range.
+- Normalized proximity to the nearest range boundary and the frequency of
+  recent closes interacting with either boundary.
+- Breakout magnitude beyond the confirmed range and persistence of closes
+  outside that range.
+
+Range boundaries are derived only from confirmed pivots in the configured
+swing window. A range is unavailable until the complete pivot window contains
+both a high and a low. Pivot-comparison frequencies also require their full
+comparison windows. Breakout persistence uses the configured number of recent
+observations and does not synthesize missing market intervals. Range position
+and breakout measurements are not clipped, preserving overshoots. The default
+lookbacks and boundary tolerance are provisional research defaults, not
+validated strategy thresholds. These are candidate features, not approved
+training inputs.
+
+## Environmental Stability features
 
 The `environmental_stability_features` module implements six robust candidate
 features:
@@ -165,9 +196,10 @@ features:
 - Persistence: longest uninterrupted same-sign run divided by the number of
   returns, reusing the Direction feature's canonical calculation.
 
-Retracement depth/frequency/duration and recovery magnitude/time are deferred
-until the causal swing detector and structural-leg state machine are available.
-They are not approximated with retrospective extrema.
+The three base features and five causal structural retracement/recovery
+features together form the complete eight-feature Trend Strength family.
+Structural features use confirmed swings and never approximate pivots with
+retrospective extrema.
 
 ## Rolling statistics primitives
 
@@ -236,7 +268,7 @@ not collapse or replace the three Layer 1 analytical timeframes.
 2. Canonical market-data primitives and feature contracts.
 3. All 39 candidate feature calculations and the dependency graph are implemented. Approval of candidate features for training, classification, cross-timeframe assessment, persistence/replay, and monitoring remain pending.
 4. Model adapters, calibration, ensemble health, disagreement, and abstention.
-5. Cross-timeframe assessment and transition propagation.
+5. Transition propagation and cross-timeframe event integration.
 6. Completed-candle orchestration, idempotency, persistence, replay, and monitoring.
 7. Chronological validation and shadow-mode acceptance.
 
