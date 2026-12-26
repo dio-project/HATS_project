@@ -136,7 +136,7 @@ def validate_layer1_feature_history(
         for item in history
     ):
         raise Layer1ValidationError(
-            "feature history must contain one symbol, source, and analytical timeframe"
+            "feature history must contain one symbol and one analytical timeframe, and exactly one source"
         )
     if any(
         item.reference_time_utc is None or item.available_at_utc is None
