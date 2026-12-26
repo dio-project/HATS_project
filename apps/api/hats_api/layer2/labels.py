@@ -12,7 +12,13 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Sequence
 
-from hats_api.layer1.contracts import DirectionClass, MarketStructureClass
+from hats_api.layer1.contracts import (
+    DirectionClass,
+    EnvironmentalStabilityClass,
+    MarketStructureClass,
+    TrendStrengthClass,
+    VolatilityConditionClass,
+)
 from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 
 
@@ -71,6 +77,9 @@ class PhaseLabelContext:
     atr: Decimal
     market_structure: MarketStructureClass
     direction: DirectionClass
+    trend_strength: TrendStrengthClass
+    volatility_condition: VolatilityConditionClass
+    environmental_stability: EnvironmentalStabilityClass
     range_high: Decimal
     range_low: Decimal
     range_position: Decimal
@@ -107,6 +116,12 @@ class PhaseLabelContext:
             raise PhaseLabelError("market_structure must be MarketStructureClass")
         if not isinstance(self.direction, DirectionClass):
             raise PhaseLabelError("direction must be DirectionClass")
+        if not isinstance(self.trend_strength, TrendStrengthClass):
+            raise PhaseLabelError("trend_strength must be TrendStrengthClass")
+        if not isinstance(self.volatility_condition, VolatilityConditionClass):
+            raise PhaseLabelError("volatility_condition must be VolatilityConditionClass")
+        if not isinstance(self.environmental_stability, EnvironmentalStabilityClass):
+            raise PhaseLabelError("environmental_stability must be EnvironmentalStabilityClass")
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,6 +292,47 @@ def label_market_phase(
         return _result(
             context, None, PhaseDirection.NEUTRAL,
             "forward_horizon_crosses_broker_session", bars,
+        )
+
+    if context.environmental_stability in {
+        EnvironmentalStabilityClass.DETERIORATING,
+        EnvironmentalStabilityClass.UNSTABLE,
+    }:
+        return _result(
+            context, MarketPhase.NO_TRADE, PhaseDirection.NEUTRAL,
+            "layer1_environmental_instability", bars,
+        )
+    if context.volatility_condition is VolatilityConditionClass.EXTREME:
+        return _result(
+            context, MarketPhase.NO_TRADE, PhaseDirection.NEUTRAL,
+            "layer1_extreme_volatility", bars,
+        )
+    if (
+        context.environmental_stability is EnvironmentalStabilityClass.TRANSITIONING
+        and context.market_structure is not MarketStructureClass.TRANSITIONAL
+    ):
+        return _result(
+            context, MarketPhase.NO_TRADE, PhaseDirection.NEUTRAL,
+            "layer1_environment_transition_requires_breakout_phase", bars,
+        )
+    if (
+        context.market_structure is MarketStructureClass.TRENDING
+        and context.trend_strength not in {
+            TrendStrengthClass.STRONG,
+            TrendStrengthClass.MODERATE,
+        }
+    ):
+        return _result(
+            context, MarketPhase.NO_TRADE, PhaseDirection.NEUTRAL,
+            "layer1_trend_strength_insufficient", bars,
+        )
+    if (
+        context.market_structure is MarketStructureClass.RANGING
+        and context.volatility_condition is VolatilityConditionClass.HIGH
+    ):
+        return _result(
+            context, MarketPhase.NO_TRADE, PhaseDirection.NEUTRAL,
+            "layer1_range_rotation_high_volatility", bars,
         )
 
     atr = context.atr
