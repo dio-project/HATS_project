@@ -72,6 +72,26 @@ break persistence runs. A fully flat window yields zero for all six numeric
 features. Feature definitions are versioned independently from existing
 core-v1 feature snapshots; those snapshots are not reinterpreted in place.
 
+## Canonical market-data primitives
+
+The hats_api.layer1.market_primitives module provides immutable quote and
+midpoint-OHLC records plus deterministic log-return calculations.
+
+- Quotes require positive finite Decimal-compatible bid/ask values; binary
+  floats are rejected. Locked quotes are valid; crossed quotes are rejected.
+- Quote timestamps must be timezone-aware and are normalized to UTC.
+- Observations must arrive in chronological order. Equal timestamps are
+  preserved only when both events carry strictly increasing source sequence
+  IDs; ambiguous duplicates are rejected rather than silently deduplicated.
+- Midpoint OHLC uses the first, maximum, minimum, and last midpoint in the
+  half-open interval [open, close). Empty intervals are errors, not synthetic
+  flat bars.
+- Log returns are consecutive natural-log price changes at Decimal precision
+  28 and require at least two positive finite prices.
+
+These primitives are Layer 1 calculation inputs. They do not mutate the
+existing shared market-data persistence schema or core-v1 feature snapshots.
+
 ## Implementation sequence
 
 1. Domain contracts and invariant tests.
