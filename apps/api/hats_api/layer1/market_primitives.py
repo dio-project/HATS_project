@@ -5,10 +5,11 @@ missing sides, repair crossed quotes, or synthesize empty bars.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, DecimalException, localcontext
-from collections.abc import Iterable
+from itertools import pairwise
 
 
 class MarketPrimitiveError(ValueError):
@@ -160,7 +161,7 @@ def calculate_log_returns(
             context.prec = 28
             return tuple(
                 (current / previous).ln()
-                for previous, current in zip(values[:-1], values[1:], strict=True)
+                for previous, current in pairwise(values)
             )
     except DecimalException as exc:
         raise MarketPrimitiveError("log-return calculation failed") from exc
