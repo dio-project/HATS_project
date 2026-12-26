@@ -1,3 +1,4 @@
+import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -160,7 +161,7 @@ def test_approved_metadata_also_requires_deployment_digest_allowlist(
 ):
     artifact = tmp_path / "approved.cbm"
     artifact.write_bytes(b"approved-model")
-    digest = __import__("hashlib").sha256(artifact.read_bytes()).hexdigest()
+    digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
     metadata = {
         "status": "approved",
         "model_family": "catboost",
