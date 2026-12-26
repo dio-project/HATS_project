@@ -375,6 +375,7 @@ class Layer4RiskEngine:
 
 def evaluate_open_position_guard(
     account: RiskAccountSnapshot,
+    symbol: str,
     session: TradingSessionWindow | None,
     positions: Sequence[OpenPosition],
     pending_orders: Sequence[PendingOrder],
@@ -400,18 +401,14 @@ def evaluate_open_position_guard(
     )
     account_state = (
         AccountStateStatus.RECONCILED
-        if account.reconciliation_status is AccountReconciliationStatus.RECONCILED
+        if account.reconciliation_status == AccountReconciliationStatus.RECONCILED
         and account.broker_connected
         and 0 <= account_age <= policy.max_account_state_age_seconds
         and not count_mismatch
         else AccountStateStatus.MISMATCH
     )
     close_decision = evaluate_intraday_close(
-        symbol=session.symbol if session is not None else (
-            position_tuple[0].symbol if position_tuple else (
-                order_tuple[0].symbol if order_tuple else "EURUSD"
-            )
-        ),
+        symbol=symbol,
         now_utc=now,
         session=session,
         positions=position_tuple,
