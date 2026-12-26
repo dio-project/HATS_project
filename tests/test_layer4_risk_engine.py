@@ -24,12 +24,6 @@ from hats_api.layer4.engine import (
     Layer4RiskEngine,
     evaluate_open_position_guard,
 )
-from hats_api.layer4.persistence import (
-    Layer4RiskPersistenceConflict,
-    Layer4RiskPersistenceError,
-    Layer4RiskStore,
-)
-from hats_api.storage import ConfigStore
 from hats_api.layer4.intraday_close import (
     IntradayCloseStatus,
     OpenPosition,
@@ -37,6 +31,13 @@ from hats_api.layer4.intraday_close import (
     PendingOrderRole,
     TradingSessionWindow,
 )
+
+from hats_api.layer4.persistence import (
+    Layer4RiskPersistenceConflict,
+    Layer4RiskPersistenceError,
+    Layer4RiskStore,
+)
+from hats_api.storage import ConfigStore
 
 
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
