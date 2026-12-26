@@ -192,9 +192,9 @@ def ingest_market_quote(quote: QuoteTickEvent):
 
 @app.get("/api/market-data/quotes")
 def get_market_quotes(
+    start_time_utc: datetime,
+    end_time_utc: datetime,
     symbol: str = Query(min_length=3, max_length=20),
-    start_time_utc: datetime = Query(...),
-    end_time_utc: datetime = Query(...),
     limit: int = Query(default=100000, ge=1, le=500000),
 ):
     try:
