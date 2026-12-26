@@ -1,14 +1,14 @@
 """Causal Layer 1-to-Layer 2 feature projection."""
 from __future__ import annotations
 
-from decimal import Decimal
 import hashlib
 import json
+from decimal import Decimal
 
 from hats_api.layer1.contracts import (
     AssessmentAvailability,
-    DirectionClass,
     DimensionAssessment,
+    DirectionClass,
     EnvironmentalStabilityClass,
     FeatureEligibility,
     Layer1Assessment,
