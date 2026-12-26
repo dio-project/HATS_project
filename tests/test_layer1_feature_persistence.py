@@ -22,7 +22,6 @@ from hats_api.layer1.swing_detection import PriceObservation
 from hats_api.market_data import CandleEvent
 from hats_api.storage import ConfigStore
 
-
 START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
