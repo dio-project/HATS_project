@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from sqlalchemy import Index, String, Text, select
+from sqlalchemy import Index, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from hats_api.layer3.lifecycle import (
@@ -75,17 +75,19 @@ class Layer3OrderExecutionEventRecord(Base):
     __tablename__ = "layer3_order_execution_events"
     __table_args__ = (
         Index(
-            "ix_layer3_order_events_authorization_time",
+            "ix_layer3_order_events_authorization_sequence",
             "authorization_id",
-            "updated_at_utc",
+            "sequence_id",
         ),
+        UniqueConstraint("event_digest"),
         Index(
             "ix_layer3_order_events_proposal",
             "proposal_id",
         ),
     )
 
-    event_digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    sequence_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_digest: Mapped[str] = mapped_column(String(64), nullable=False)
     authorization_id: Mapped[str] = mapped_column(String(150), nullable=False)
     proposal_id: Mapped[str] = mapped_column(String(64), nullable=False)
     broker_order_id: Mapped[str | None] = mapped_column(String(150), nullable=True)
@@ -157,7 +159,11 @@ class Layer3OrderExecutionStore:
             raise TypeError("order must be an OrderExecution")
         payload_json, digest = _payload(order)
         with self.store.session() as session:
-            existing = session.get(Layer3OrderExecutionEventRecord, digest)
+            existing = session.scalar(
+                select(Layer3OrderExecutionEventRecord).where(
+                    Layer3OrderExecutionEventRecord.event_digest == digest
+                )
+            )
             if existing is not None:
                 if existing.payload_digest != digest:
                     raise Layer3OrderStoreConflict(
@@ -171,8 +177,7 @@ class Layer3OrderExecutionStore:
                     == order.authorization_id
                 )
                 .order_by(
-                    Layer3OrderExecutionEventRecord.updated_at_utc.desc(),
-                    Layer3OrderExecutionEventRecord.event_digest.desc(),
+                    Layer3OrderExecutionEventRecord.sequence_id.desc(),
                 )
                 .limit(1)
             )
@@ -235,8 +240,7 @@ class Layer3OrderExecutionStore:
                     == authorization_id.strip()
                 )
                 .order_by(
-                    Layer3OrderExecutionEventRecord.updated_at_utc.asc(),
-                    Layer3OrderExecutionEventRecord.event_digest.asc(),
+                    Layer3OrderExecutionEventRecord.sequence_id.asc(),
                 )
             ).all()
         return [
