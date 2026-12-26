@@ -227,7 +227,7 @@ def get_market_data_health():
 @app.post("/api/features/compute")
 def compute_latest_features(
     symbol: str = Query(min_length=3, max_length=20),
-    timeframe: str = Query(pattern="^(5m|15m|30m|1h|5h|12h|1d)$"),
+    timeframe: str = Query(pattern="^(5m|15m|30m|1h|4h|5h|12h|1d)$"),
     source: str = Query(min_length=1, max_length=100),
 ):
     try:
@@ -246,7 +246,7 @@ def compute_latest_features(
 @app.get("/api/features/latest")
 def get_latest_features(
     symbol: str = Query(min_length=3, max_length=20),
-    timeframe: str = Query(pattern="^(5m|15m|30m|1h|5h|12h|1d)$"),
+    timeframe: str = Query(pattern="^(5m|15m|30m|1h|4h|5h|12h|1d)$"),
     source: str = Query(min_length=1, max_length=100),
 ):
     result = feature_pipeline.get_latest(symbol, timeframe, source)
