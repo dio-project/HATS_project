@@ -198,12 +198,12 @@ class Layer3EntryContext(ImmutableLayer3Model):
             raise ValueError("quote must be at or after Layer 2 decision availability")
         if self.quote.timestamp_utc > self.now_utc:
             raise ValueError("quote timestamp cannot be in the future")
-        if self.now_utc >= self.session_close_utc:
-            raise ValueError("new entry context cannot start at or after session close")
-        if self.now_utc - self.assessment.reference_time_utc >= timedelta(hours=1):
-            raise ValueError("Layer 1/2 context is stale after the next 1H execution boundary")
+        if self.session_close_utc <= self.assessment.reference_time_utc:
+            raise ValueError("broker session close must follow the reference candle")
         if self.phase_decision.available_at_utc > self.now_utc:
             raise ValueError("Layer 2 decision cannot be available in the future")
+        if self.phase_decision.available_at_utc < self.assessment.available_at_utc:
+            raise ValueError("Layer 2 decision cannot predate Layer 1 assessment availability")
         for price in (self.quote.bid, self.quote.ask):
             if price % self.instrument.tick_size != 0:
                 raise ValueError("quote prices must align to the instrument tick size")
@@ -248,8 +248,38 @@ class Layer3FeatureVector(ImmutableLayer3Model):
 
     @model_validator(mode="after")
     def validate_identity(self) -> Layer3FeatureVector:
-        if len(self.values) != 84:
-            raise ValueError("Layer 3 v1 requires exactly 84 input features")
+        if self.schema_version != "layer3-entry-v1":
+            raise ValueError("unsupported Layer 3 feature schema version")
+        l1_ids = {key for key in self.values if key.startswith("l1.")}
+        expected_extra_ids = {
+            "l2.phase." + phase
+            for phase in (
+                "trend_impulse",
+                "trend_pullback",
+                "range_rotation",
+                "breakout_transition",
+                "reversal_transition",
+                "unresolved",
+            )
+        } | {
+            "l2.confidence",
+            "l2.margin",
+            "l2.entropy",
+            "l2.model_disagreement",
+            "market.spread_ticks",
+            "market.quote_age_seconds",
+            "market.quote_delay_seconds",
+            "market.mid_vs_candle_close_atr",
+            "candle.body_atr",
+            "candle.range_atr",
+            "candle.upper_wick_atr",
+            "candle.lower_wick_atr",
+            "candle.close_location",
+            "instrument.tick_size_atr",
+            "session.seconds_to_close",
+        }
+        if len(l1_ids) != 63 or set(self.values) - l1_ids != expected_extra_ids:
+            raise ValueError("Layer 3 v1 requires the exact 84-feature schema")
         if self.available_at_utc < self.reference_time_utc:
             raise ValueError("feature vector cannot be available before reference time")
         canonical = json.dumps(
@@ -487,6 +517,10 @@ class Layer3OrderProposal(ImmutableLayer3Model):
             raise ValueError("proposal fill probability and signal strength must be positive")
         if self.expected_net_edge_atr <= 0:
             raise ValueError("proposal must have positive expected net edge")
+        if not Decimal(0) < self.estimated_fill_probability <= Decimal(1):
+            raise ValueError("proposal fill probability must be within (0, 1]")
+        if not Decimal(0) < self.signal_strength <= Decimal(1):
+            raise ValueError("proposal signal strength must be within (0, 1]")
         if self.limit_price % self.tick_size != 0:
             raise ValueError("limit price must align to instrument tick size")
         return self
