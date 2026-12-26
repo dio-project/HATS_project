@@ -51,3 +51,13 @@ These APIs are currently development-only and do not implement user authenticati
 Both endpoints are read-only. A missing assessment returns HTTP 404. There is
 no public inference or model-promotion endpoint; those operations require an
 approved model artifact and an independently validated decision policy.
+
+
+## Layer 3 read-only proposal and order state
+
+- `GET /api/layer3/proposals?symbol=EURUSD&source=<source>&limit=100` returns chronological source-scoped proposals.
+- `GET /api/layer3/proposals/{proposal_id}` returns one immutable proposal.
+- `GET /api/layer3/orders/{client_order_id}` returns the persisted OMS order lifecycle and partial-fill aggregate.
+
+These endpoints are read-only. There is no public endpoint for proposal creation,
+risk authorization, broker submission, cancellation, or fill mutation.
