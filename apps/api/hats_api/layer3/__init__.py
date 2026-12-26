@@ -19,6 +19,12 @@ from hats_api.layer3.contracts import (
     Layer3Side,
 )
 from hats_api.layer3.decision import Layer3DecisionError, build_layer3_decision
+from hats_api.layer3.feature_persistence import (
+    Layer3FeaturePersistenceConflict,
+    Layer3FeaturePersistenceError,
+    Layer3FeatureSourceNotFound,
+    Layer3FeatureVectorStore,
+)
 from hats_api.layer3.features import Layer3FeatureError, build_layer3_feature_vector
 from hats_api.layer3.inference import Layer3Predictor, infer_layer3_proposal
 from hats_api.layer3.lifecycle import (
@@ -51,6 +57,11 @@ from hats_api.layer3.manifest import (
     Layer3ModelManifest,
     validate_layer3_model_compatibility,
 )
+from hats_api.layer3.orchestration import (
+    Layer3InferenceResult,
+    Layer3InferenceService,
+    Layer3InferenceServiceError,
+)
 from hats_api.layer3.persistence import (
     Layer3DecisionStore,
     Layer3PersistenceConflict,
@@ -72,7 +83,14 @@ __all__ = [
     "Layer3DecisionStore",
     "Layer3EntryContext",
     "Layer3FeatureError",
+    "Layer3FeaturePersistenceConflict",
+    "Layer3FeaturePersistenceError",
+    "Layer3FeatureSourceNotFound",
     "Layer3FeatureVector",
+    "Layer3FeatureVectorStore",
+    "Layer3InferenceResult",
+    "Layer3InferenceService",
+    "Layer3InferenceServiceError",
     "Layer3InstrumentSpec",
     "Layer3ModelCompatibilityError",
     "Layer3ModelError",
