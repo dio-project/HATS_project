@@ -9,6 +9,7 @@ from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from uuid import uuid4
 
 from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
+from hats_api.layer4.intraday_close import IntradayClosePolicy
 from hats_api.layer4.contracts import (
     AccountReconciliationStatus,
     Layer4RiskAuthorization,
@@ -75,10 +76,17 @@ def _round_target_price(
 class Layer4RiskEngine:
     """Hard-coded veto authority; no predictive model or broker command is invoked."""
 
-    def __init__(self, policy: Layer4RiskPolicy) -> None:
+    def __init__(
+        self,
+        policy: Layer4RiskPolicy,
+        intraday_close_policy: IntradayClosePolicy = IntradayClosePolicy(),
+    ) -> None:
         if not isinstance(policy, Layer4RiskPolicy):
             raise TypeError("policy must be Layer4RiskPolicy")
+        if not isinstance(intraday_close_policy, IntradayClosePolicy):
+            raise TypeError("intraday_close_policy must be IntradayClosePolicy")
         self.policy = policy
+        self.intraday_close_policy = intraday_close_policy
 
     def authorize(
         self,
@@ -150,8 +158,9 @@ class Layer4RiskEngine:
             reasons.append("proposal_expired_or_not_yet_active")
         if proposal.session_close_at_utc != market.session_close_at_utc:
             reasons.append("broker_session_mismatch")
-        close_cutoff = market.session_close_at_utc - timedelta(
-            seconds=self.policy.close_buffer_seconds
+        close_cutoff = (
+            market.session_close_at_utc
+            - self.intraday_close_policy.preclose_cutoff
         )
         if now >= close_cutoff:
             reasons.append("intraday_close_buffer_reached")
@@ -338,6 +347,7 @@ def evaluate_open_position_guard(
     policy: Layer4RiskPolicy,
     *,
     now_utc: datetime,
+    intraday_close_policy: IntradayClosePolicy = IntradayClosePolicy(),
 ) -> Layer4PositionGuardDecision:
     """Raise deterministic flatten requests; broker execution remains OMS-owned."""
     if not isinstance(account, RiskAccountSnapshot):
@@ -346,6 +356,8 @@ def evaluate_open_position_guard(
         raise TypeError("market must be RiskMarketSnapshot")
     if not isinstance(policy, Layer4RiskPolicy):
         raise TypeError("policy must be Layer4RiskPolicy")
+    if not isinstance(intraday_close_policy, IntradayClosePolicy):
+        raise TypeError("intraday_close_policy must be IntradayClosePolicy")
     now = _utc(now_utc, "now_utc")
     reasons: list[str] = []
     account_age = (now - account.as_of_utc).total_seconds()
@@ -372,9 +384,7 @@ def evaluate_open_position_guard(
     if drawdown >= daily_loss_limit:
         reasons.append("daily_drawdown_limit_reached")
         force_flatten = has_positions
-    if now >= market.session_close_at_utc - timedelta(
-        seconds=policy.close_buffer_seconds
-    ):
+    if now >= market.session_close_at_utc - intraday_close_policy.preclose_cutoff:
         reasons.append("intraday_session_close")
         force_flatten = has_positions
 
