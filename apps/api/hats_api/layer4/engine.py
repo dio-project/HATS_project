@@ -14,6 +14,7 @@ from hats_api.layer4.contracts import (
     AccountReconciliationStatus,
     Layer4RiskAuthorization,
     Layer4RiskPolicy,
+    ManualBlackoutConfiguration,
     RiskAccountSnapshot,
     RiskInstrumentMetadata,
     RiskMarketSnapshot,
@@ -119,6 +120,7 @@ class Layer4RiskEngine:
         market: RiskMarketSnapshot,
         *,
         session: TradingSessionWindow | None,
+        blackout_configuration: ManualBlackoutConfiguration | None,
         now_utc: datetime,
     ) -> Layer4RiskDecision:
         if not isinstance(proposal, Layer3LimitOrderProposal):
@@ -129,6 +131,15 @@ class Layer4RiskEngine:
             raise TypeError("instrument must be RiskInstrumentMetadata")
         if not isinstance(market, RiskMarketSnapshot):
             raise TypeError("market must be RiskMarketSnapshot")
+        if blackout_configuration is None:
+            return Layer4RiskDecision(
+                None,
+                ("manual_blackout_configuration_unavailable",),
+            )
+        if not isinstance(blackout_configuration, ManualBlackoutConfiguration):
+            raise TypeError(
+                "blackout_configuration must be ManualBlackoutConfiguration or None"
+            )
         if session is None:
             return Layer4RiskDecision(None, ("broker_session_schedule_unavailable",))
         if not isinstance(session, TradingSessionWindow):
@@ -178,6 +189,8 @@ class Layer4RiskEngine:
 
         if session.symbol != proposal.symbol or session.symbol != market.symbol:
             reasons.append("broker_session_symbol_mismatch")
+        if blackout_configuration.active_windows(proposal.symbol, now):
+            reasons.append("manual_blackout_active")
         if (
             account.session_id != session.session_id
             or account.session_schedule_version != session.schedule_version
@@ -346,6 +359,8 @@ class Layer4RiskEngine:
             "session_close_at_utc": session.session_close_utc.isoformat(),
             "session_id": session.session_id,
             "session_schedule_version": session.schedule_version,
+            "blackout_config_version": blackout_configuration.version,
+            "blackout_config_sha256": blackout_configuration.sha256,
             "policy_sha256": policy_digest,
             "proposal_sha256": proposal_digest,
             "account_snapshot_at_utc": account.as_of_utc.isoformat(),
@@ -372,6 +387,8 @@ class Layer4RiskEngine:
             session_close_at_utc=session.session_close_utc,
             session_id=session.session_id,
             session_schedule_version=session.schedule_version,
+            blackout_config_version=blackout_configuration.version,
+            blackout_config_sha256=blackout_configuration.sha256,
             policy_sha256=policy_digest,
             proposal_sha256=proposal_digest,
             account_snapshot_at_utc=account.as_of_utc,
@@ -389,6 +406,7 @@ def evaluate_open_position_guard(
     policy: Layer4RiskPolicy,
     *,
     now_utc: datetime,
+    blackout_configuration: ManualBlackoutConfiguration | None,
     intraday_close_policy: IntradayClosePolicy = IntradayClosePolicy(),
 ) -> Layer4PositionGuardDecision:
     """Combine account-level loss limits with the existing broker-session guard."""
@@ -396,6 +414,11 @@ def evaluate_open_position_guard(
         raise TypeError("account must be RiskAccountSnapshot")
     if not isinstance(policy, Layer4RiskPolicy):
         raise TypeError("policy must be Layer4RiskPolicy")
+    if (
+        blackout_configuration is not None
+        and not isinstance(blackout_configuration, ManualBlackoutConfiguration)
+    ):
+        raise TypeError("blackout_configuration must be ManualBlackoutConfiguration or None")
     if not isinstance(intraday_close_policy, IntradayClosePolicy):
         raise TypeError("intraday_close_policy must be IntradayClosePolicy")
     now = _utc(now_utc, "now_utc")
@@ -465,6 +488,22 @@ def evaluate_open_position_guard(
             for item in order_tuple
             if item.role is PendingOrderRole.ENTRY
         )
+    if blackout_configuration is None:
+        reasons.append("manual_blackout_configuration_unavailable")
+        cancel_entry_ids.update(
+            item.order_id
+            for item in order_tuple
+            if item.role is PendingOrderRole.ENTRY
+        )
+        manual = True
+    else:
+        if blackout_configuration.active_windows(symbol, now):
+            reasons.append("manual_blackout_active")
+            cancel_entry_ids.update(
+                item.order_id
+                for item in order_tuple
+                if item.role is PendingOrderRole.ENTRY
+            )
     if close_decision.status is not IntradayCloseStatus.NORMAL:
         reasons.append(f"intraday_{close_decision.status.value}")
     if close_decision.escalation.value == "session_schedule_unavailable":
