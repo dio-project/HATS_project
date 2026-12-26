@@ -1,6 +1,8 @@
 """Deterministic Layer 4 risk inputs, policy and authorization contracts."""
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -304,6 +306,111 @@ class RiskMarketSnapshot(BaseModel):
         return self
 
 
+class ManualBlackoutWindow(BaseModel):
+    """Operator-authored UTC blackout; symbols=None applies to every instrument."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    window_id: str = Field(min_length=1, max_length=128)
+    starts_at_utc: datetime
+    ends_at_utc: datetime
+    reason: str = Field(min_length=1, max_length=500)
+    symbols: tuple[str, ...] | None = None
+
+    @field_validator("window_id", "reason")
+    @classmethod
+    def normalize_blackout_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("blackout window identifiers and reason must not be empty")
+        return normalized
+
+    @field_validator("symbols")
+    @classmethod
+    def normalize_blackout_symbols(
+        cls,
+        value: tuple[str, ...] | None,
+    ) -> tuple[str, ...] | None:
+        if value is None:
+            return None
+        normalized = tuple(sorted({item.strip().upper() for item in value if item.strip()}))
+        if not normalized:
+            raise ValueError("symbols must be None or contain at least one symbol")
+        return normalized
+
+    @field_validator("starts_at_utc", "ends_at_utc")
+    @classmethod
+    def normalize_blackout_timestamps(cls, value: datetime, info) -> datetime:
+        return _utc(value, info.field_name)
+
+    @model_validator(mode="after")
+    def validate_blackout_interval(self) -> ManualBlackoutWindow:
+        if self.ends_at_utc <= self.starts_at_utc:
+            raise ValueError("blackout end must follow blackout start")
+        return self
+
+    def applies_to(self, symbol: str, now_utc: datetime) -> bool:
+        now = _utc(now_utc, "now_utc")
+        return (
+            self.starts_at_utc <= now < self.ends_at_utc
+            and (self.symbols is None or symbol.strip().upper() in self.symbols)
+        )
+
+
+class ManualBlackoutConfiguration(BaseModel):
+    """Versioned, manually maintained blackout schedule; no external calendar feed."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = Field(ge=1)
+    windows: tuple[ManualBlackoutWindow, ...]
+    updated_at_utc: datetime
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def reject_boolean_version(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("blackout config version must be an integer")
+        return value
+
+    @field_validator("updated_at_utc")
+    @classmethod
+    def normalize_blackout_config_timestamp(cls, value: datetime) -> datetime:
+        return _utc(value, "updated_at_utc")
+
+    @model_validator(mode="after")
+    def validate_unique_window_ids(self) -> ManualBlackoutConfiguration:
+        ids = [window.window_id for window in self.windows]
+        if len(ids) != len(set(ids)):
+            raise ValueError("blackout window IDs must be unique")
+        return self
+
+    @property
+    def sha256(self) -> str:
+        payload = json.dumps(
+            {
+                "version": self.version,
+                "windows": [
+                    item.model_dump(mode="json") for item in self.windows
+                ],
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+            allow_nan=False,
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    def active_windows(
+        self,
+        symbol: str,
+        now_utc: datetime,
+    ) -> tuple[ManualBlackoutWindow, ...]:
+        return tuple(
+            window for window in self.windows if window.applies_to(symbol, now_utc)
+        )
+
+
 class Layer4RiskAuthorization(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -327,6 +434,8 @@ class Layer4RiskAuthorization(BaseModel):
     session_close_at_utc: datetime
     session_id: str = Field(min_length=1, max_length=128)
     session_schedule_version: str = Field(min_length=1, max_length=128)
+    blackout_config_version: int = Field(ge=1)
+    blackout_config_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     policy_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     proposal_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     account_snapshot_at_utc: datetime
