@@ -8,6 +8,7 @@ from hats_api.layer2.catboost_adapter import CatBoostPhaseModelAdapter
 from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 from hats_api.layer2.dataset import PhaseTrainingExample, split_phase_dataset
 from hats_api.layer2.model_contract import PHASE_FEATURES
+from hats_api.layer2.inference import PhaseInferenceError
 from hats_api.layer2.training import (
     PHASE_LABELS,
     PhaseTrainingConfig,
@@ -128,7 +129,7 @@ def test_catboost_serving_adapter_applies_temperature_and_validates_schema():
     assert adapter.approved is True
     assert set(probabilities) == set(PHASE_LABELS)
     assert abs(sum(probabilities.values(), Decimal(0)) - Decimal(1)) < Decimal("0.000001")
-    with pytest.raises(Exception, match="feature vector"):
+    with pytest.raises(PhaseInferenceError, match="feature vector"):
         adapter.predict_calibrated_proba({"unknown": Decimal("0.1")})
 
 
@@ -144,7 +145,7 @@ def test_serving_adapter_rejects_unapproved_candidate_metadata(tmp_path):
         encoding="utf-8",
     )
 
-    with pytest.raises(Exception, match="not approved"):
+    with pytest.raises(PhaseInferenceError, match="not approved"):
         CatBoostPhaseModelAdapter.load(artifact)
 
 
