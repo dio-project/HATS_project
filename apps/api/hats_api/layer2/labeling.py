@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime
+import re
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -40,7 +41,7 @@ class Layer2ForwardOutcome(BaseModel):
     @classmethod
     def normalize_symbol(cls, value: str) -> str:
         normalized = value.strip().upper()
-        if not normalized or len(normalized) > 20:
+        if not re.fullmatch(r"[A-Z0-9._-]{3,20}", normalized):
             raise ValueError("symbol must be a normalized instrument identifier")
         return normalized
 
@@ -69,6 +70,13 @@ class Layer2ForwardOutcome(BaseModel):
             raise ValueError("forward outcome metrics must be Decimal")
         if not value.is_finite():
             raise ValueError("forward outcome metrics must be finite")
+        return value
+
+    @field_validator("breakout_confirmed", "reversal_confirmed", mode="before")
+    @classmethod
+    def validate_confirmation_flags(cls, value: bool) -> bool:
+        if not isinstance(value, bool):
+            raise ValueError("confirmation flags must be boolean")
         return value
 
     @model_validator(mode="after")
