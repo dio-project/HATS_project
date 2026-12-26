@@ -165,6 +165,7 @@ def classify_phase(
         if candidate in {
             MarketPhase.TREND_CONTINUATION,
             MarketPhase.TREND_PULLBACK,
+            MarketPhase.RANGE_ROTATION,
             MarketPhase.BREAKOUT,
         } and phase_direction is PhaseDirection.NEUTRAL:
             reasons.append("directional_layer1_context_unavailable")
