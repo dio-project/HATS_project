@@ -7,7 +7,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
-from uuid import uuid4
 
 from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
 from hats_api.layer4.contracts import (
@@ -579,7 +578,6 @@ class Layer4RiskEngine:
         if expires_at <= now:
             return Layer4RiskDecision(None, ("authorization_has_no_valid_lifetime",))
 
-        authorization_id = uuid4().hex
         policy_digest = _digest(
             {
                 "risk_policy": self.policy.model_dump(mode="json"),
@@ -589,6 +587,30 @@ class Layer4RiskEngine:
             }
         )
         proposal_digest = _digest(proposal.model_dump(mode="json"))
+        account_digest = _digest(account.model_dump(mode="json"))
+        market_digest = _digest(market.model_dump(mode="json"))
+        instrument_digest = _digest(instrument.model_dump(mode="json"))
+        session_digest = _digest(
+            {
+                "symbol": session.symbol,
+                "session_id": session.session_id,
+                "schedule_version": session.schedule_version,
+                "session_open_utc": session.session_open_utc.isoformat(),
+                "session_close_utc": session.session_close_utc.isoformat(),
+            }
+        )
+        authorization_id = _digest(
+            {
+                "proposal_sha256": proposal_digest,
+                "account_snapshot_sha256": account_digest,
+                "market_snapshot_sha256": market_digest,
+                "instrument_metadata_sha256": instrument_digest,
+                "session_sha256": session_digest,
+                "blackout_config_sha256": blackout_configuration.sha256,
+                "policy_sha256": policy_digest,
+                "issued_at_utc": now.isoformat(),
+            }
+        )[:32]
         authorization = Layer4RiskAuthorization(
             authorization_id=authorization_id,
             authorization_sha256="0" * 64,
@@ -614,6 +636,10 @@ class Layer4RiskEngine:
             blackout_config_sha256=blackout_configuration.sha256,
             policy_sha256=policy_digest,
             proposal_sha256=proposal_digest,
+            account_snapshot_sha256=account_digest,
+            market_snapshot_sha256=market_digest,
+            instrument_metadata_sha256=instrument_digest,
+            session_sha256=session_digest,
             account_snapshot_at_utc=account.as_of_utc,
             market_snapshot_at_utc=market.quote_available_at_utc,
         )
