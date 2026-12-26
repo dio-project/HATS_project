@@ -102,7 +102,7 @@ def test_inference_service_fails_closed_on_invalid_model_output():
     with pytest.raises(PhaseInferenceError, match="invalid prediction"):
         service.predict(
             make_input(),
-            direction=DirectionClass.BULLISH,
+            layer1_assessment=layer1_context(make_input()),
             available_at_utc=NOW,
         )
 
