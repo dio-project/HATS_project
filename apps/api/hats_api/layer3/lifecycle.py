@@ -299,15 +299,15 @@ def evaluate_pending_order_cancellation(
         current_phase is not None
         and current_phase.available_at_utc <= now
         and current_phase.reference_time_utc >= proposal.reference_time_utc
-    ):
-        if (
+        and (
             current_phase.symbol != proposal.symbol
             or current_phase.source != proposal.source
             or current_phase.publication_status != PhasePublicationStatus.PUBLISHED
             or current_phase.published_phase != proposal.phase
             or current_phase.direction != proposal.direction
-        ):
-            return OrderCancellationReason.PHASE_INVALIDATED
+        )
+    ):
+        return OrderCancellationReason.PHASE_INVALIDATED
     if (
         current_quote.symbol.strip().upper() != proposal.symbol
         or current_quote.source.strip() != proposal.source
