@@ -37,6 +37,12 @@ def evaluate_proposal_cancellation(
     reasons: list[Layer3CancelReason] = []
     now = current_context.now_utc
     quote = current_context.quote
+    if proposal.symbol != current_context.assessment.symbol:
+        reasons.append(Layer3CancelReason.CONTEXT_CHANGED)
+    if current_context.instrument.tick_size != proposal.tick_size:
+        reasons.append(Layer3CancelReason.INSTRUMENT_SPEC_CHANGED)
+    if current_context.session_close_utc != proposal.session_close_utc:
+        reasons.append(Layer3CancelReason.SESSION_CLOSE_CHANGED)
     if now >= proposal.expires_at_utc:
         reasons.append(Layer3CancelReason.EXPIRED)
     if policy.cancel_at_session_close and now >= current_context.session_close_utc:
