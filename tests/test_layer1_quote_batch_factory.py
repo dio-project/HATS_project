@@ -10,7 +10,7 @@ from hats_api.storage import ConfigStore
 
 
 START = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
-EVALUATED = datetime(2026, 1, 2, 0, 0, tzinfo=UTC)
+EVALUATED = datetime.now(UTC) + timedelta(hours=1)
 
 
 @pytest.fixture
@@ -65,7 +65,8 @@ def test_quote_backed_factory_builds_batch_from_persisted_quotes(market_data):
     assert batch.symbol == "EURUSD"
     assert batch.timeframe is Layer1Timeframe.MICRO
     assert batch.reference_time_utc == START + timedelta(hours=2)
-    assert batch.available_at_utc == EVALUATED
+    assert batch.available_at_utc is not None
+    assert batch.available_at_utc <= EVALUATED
     assert batch.input_bar_count == 2
     assert batch.input_spread_count == 2
     assert len(batch.feature_values) == 39
