@@ -4,8 +4,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from hats_api.layer1.contracts import Layer1Timeframe, MarketDimension
-from hats_api.layer2.contracts import PhaseDecisionStatus
-from hats_api.layer2.contracts import MarketPhase
+from hats_api.layer2.contracts import MarketPhase, PhaseDecisionStatus
 from hats_api.layer3.contracts import (
     Layer3CancellationDecision,
     Layer3CancellationPolicy,
