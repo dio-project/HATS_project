@@ -108,10 +108,20 @@ validation, per-phase precision/recall and calibration checks, regime-conditiona
 net expectancy, and paper/shadow-mode monitoring. No model artifact or
 profitability claim is implied by the current domain implementation.
 
-## Persistence
+## Persistence and model lifecycle
 
 `Layer2PhaseStore` is append-only and links each decision to an already
 persisted Layer 1 assessment. Identical writes are idempotent; a reused decision
+ID with a different payload is a conflict. Both published and abstained
+decisions are retained.
+
+`Layer2ModelManifestStore` separately records immutable model manifests and
+lifecycle transitions. A model version must begin as a candidate; it can move
+to shadow, approved, or retired only through allowed forward transitions.
+Artifact bytes, training/validation/test digests, feature schema, label version,
+and evaluation provenance cannot change within a model version. Registering a
+new candidate version does not disable the currently approved version. A
+retired version cannot be reactivated; rollback requires a new version record. Identical writes are idempotent; a reused decision
 ID with a different payload is a conflict. Both published and abstained
 decisions are retained. History is chronological and indexed by symbol and
 source assessment.
@@ -128,13 +138,14 @@ Implemented:
   versioned thresholds;
 - outcome-label and training-sample contracts;
 - chronological train/validation/test splitting with forward-window purging;
-- append-only decision persistence and migration;
+- append-only phase-decision and model-manifest registries with migrations;
 - chronological out-of-sample evaluation with per-phase and calibration metrics.
 
 Not implemented yet:
 - empirical calibration of forward-path metrics and label-policy thresholds;
 - LightGBM training, calibration fitting, artifact packaging/loading;
-- durable model-manifest registry and offline experiment tracking;
+- offline experiment tracking, artifact byte storage/loading, and a supervised
+  shadow-inference worker;
 - a supervised production inference worker and operational monitoring;
 - paper/shadow evaluation against net trading outcomes.
 
