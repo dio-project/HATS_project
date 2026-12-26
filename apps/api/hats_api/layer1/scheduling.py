@@ -67,13 +67,10 @@ class CompletedCandle:
 
     @property
     def job_key(self) -> str:
-        identity = "|".join((
-            self.symbol,
-            self.timeframe,
-            self.source,
-            self.open_time_utc.isoformat(),
-            self.close_time_utc.isoformat(),
-        ))
+        identity = (
+            f"{self.symbol}|{self.timeframe}|{self.source}|"
+            f"{self.open_time_utc.isoformat()}|{self.close_time_utc.isoformat()}"
+        )
         return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
