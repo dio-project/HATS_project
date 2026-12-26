@@ -27,7 +27,7 @@ from hats_api.layer1.market_primitives import (
     calculate_log_returns,
     validate_quote_order,
 )
-from hats_api.layer1.swing_detection import (\n    ConfirmedSwing,\n    PriceObservation,\n    SwingDetectionError,\n    SwingType,\n    detect_confirmed_swings,\n)\nfrom hats_api.layer1.trend_features import (\n    TREND_BASE_FEATURE_DEFINITIONS,\n    TrendFeatureDefinition,\n    TrendFeatureError,\n    calculate_trend_base_features,\n)\nfrom hats_api.layer1.rolling_primitives import (
+from hats_api.layer1.rolling_primitives import (
     RollingPrimitiveError,
     median,
     median_absolute_deviation,
@@ -37,11 +37,25 @@ from hats_api.layer1.swing_detection import (\n    ConfirmedSwing,\n    PriceObs
     rolling_stddev,
     rolling_windows,
 )
+from hats_api.layer1.swing_detection import (
+    ConfirmedSwing,
+    PriceObservation,
+    SwingDetectionError,
+    SwingType,
+    detect_confirmed_swings,
+)
+from hats_api.layer1.trend_features import (
+    TREND_BASE_FEATURE_DEFINITIONS,
+    TrendFeatureDefinition,
+    TrendFeatureError,
+    calculate_trend_base_features,
+)
 
 __all__ = [
     "AssessmentAvailability",
+    "ConfirmedSwing",
     "CrossTimeframeAssessment",
-    "CrossTimeframeRelationship",\n    "ConfirmedSwing",
+    "CrossTimeframeRelationship",
     "DIRECTION_FEATURE_DEFINITIONS",
     "DimensionAssessment",
     "DirectionFeatureDefinition",
@@ -55,11 +69,19 @@ __all__ = [
     "MidpointOHLC",
     "MissingReason",
     "ModelArtifactReference",
-    "PriceObservation",\n    "Quote",
-    "RollingPrimitiveError",\n    "TREND_BASE_FEATURE_DEFINITIONS",\n    "TrendFeatureDefinition",\n    "SwingDetectionError",\n    "SwingType",\n    "TrendFeatureError",
+    "PriceObservation",
+    "Quote",
+    "RollingPrimitiveError",
+    "SwingDetectionError",
+    "SwingType",
+    "TREND_BASE_FEATURE_DEFINITIONS",
+    "TrendFeatureDefinition",
+    "TrendFeatureError",
     "build_midpoint_ohlc",
     "calculate_direction_features",
-    "calculate_log_returns",\n    "calculate_trend_base_features",\n    "detect_confirmed_swings",
+    "calculate_log_returns",
+    "calculate_trend_base_features",
+    "detect_confirmed_swings",
     "median",
     "median_absolute_deviation",
     "population_stddev",
