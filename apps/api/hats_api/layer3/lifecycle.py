@@ -257,6 +257,10 @@ def mark_submitted(
     broker_order_id: str,
     now_utc: datetime,
 ) -> OrderExecution:
+    if order.state is OrderExecutionState.SUBMITTED:
+        if order.broker_order_id == broker_order_id:
+            return order
+        raise OrderLifecycleConflict("submitted order cannot change broker order ID")
     if order.state is not OrderExecutionState.AUTHORIZED:
         raise OrderLifecycleError("only an authorized order can be submitted")
     if not broker_order_id.strip():
@@ -270,10 +274,9 @@ def mark_submitted(
 
 
 def mark_working(order: OrderExecution, *, now_utc: datetime) -> OrderExecution:
-    if order.state not in (
-        OrderExecutionState.SUBMITTED,
-        OrderExecutionState.WORKING,
-    ):
+    if order.state is OrderExecutionState.WORKING:
+        return order
+    if order.state is not OrderExecutionState.SUBMITTED:
         raise OrderLifecycleError("only a submitted order can become working")
     return _updated(
         order,
@@ -288,6 +291,11 @@ def apply_fill(
     *,
     received_at_utc: datetime,
 ) -> OrderExecution:
+    existing = next((item for item in order.fills if item.fill_id == fill.fill_id), None)
+    if existing is not None:
+        if existing != fill:
+            raise OrderLifecycleConflict("fill ID was reused with a different payload")
+        return order
     if order.state not in (
         OrderExecutionState.SUBMITTED,
         OrderExecutionState.WORKING,
@@ -296,11 +304,6 @@ def apply_fill(
         OrderExecutionState.UNKNOWN,
     ):
         raise OrderLifecycleError("order is not in a state that can accept fills")
-    existing = next((item for item in order.fills if item.fill_id == fill.fill_id), None)
-    if existing is not None:
-        if existing != fill:
-            raise OrderLifecycleConflict("fill ID was reused with a different payload")
-        return order
     received = _utc(received_at_utc, "fill receipt timestamp")
     if fill.filled_at_utc > received:
         raise OrderLifecycleError("fill cannot be received before its execution timestamp")
@@ -328,6 +331,8 @@ def apply_fill(
 
 
 def request_cancel(order: OrderExecution, *, now_utc: datetime) -> OrderExecution:
+    if order.state is OrderExecutionState.CANCEL_PENDING:
+        return order
     if order.state not in (
         OrderExecutionState.SUBMITTED,
         OrderExecutionState.WORKING,
@@ -342,6 +347,8 @@ def request_cancel(order: OrderExecution, *, now_utc: datetime) -> OrderExecutio
 
 
 def acknowledge_cancel(order: OrderExecution, *, now_utc: datetime) -> OrderExecution:
+    if order.state is OrderExecutionState.CANCELLED:
+        return order
     if order.state is not OrderExecutionState.CANCEL_PENDING:
         raise OrderLifecycleError("cancel acknowledgement requires CANCEL_PENDING")
     return _updated(
@@ -352,6 +359,8 @@ def acknowledge_cancel(order: OrderExecution, *, now_utc: datetime) -> OrderExec
 
 
 def mark_unknown(order: OrderExecution, *, now_utc: datetime) -> OrderExecution:
+    if order.state is OrderExecutionState.UNKNOWN:
+        return order
     if order.state not in (
         OrderExecutionState.SUBMITTED,
         OrderExecutionState.WORKING,
@@ -367,6 +376,8 @@ def mark_unknown(order: OrderExecution, *, now_utc: datetime) -> OrderExecution:
 
 
 def mark_expired(order: OrderExecution, *, now_utc: datetime) -> OrderExecution:
+    if order.state is OrderExecutionState.EXPIRED:
+        return order
     if order.state not in (
         OrderExecutionState.WORKING,
         OrderExecutionState.PARTIALLY_FILLED,
@@ -380,6 +391,8 @@ def mark_expired(order: OrderExecution, *, now_utc: datetime) -> OrderExecution:
 
 
 def mark_rejected(order: OrderExecution, *, now_utc: datetime) -> OrderExecution:
+    if order.state is OrderExecutionState.REJECTED:
+        return order
     if order.state not in (
         OrderExecutionState.AUTHORIZED,
         OrderExecutionState.SUBMITTED,
