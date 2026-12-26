@@ -5,12 +5,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, DecimalException, localcontext
 from enum import StrEnum
-from math import prod
 from types import MappingProxyType
 
 from hats_api.layer1.contracts import (
     AssessmentAvailability,
-    DimensionClass,
     Layer1Timeframe,
     MarketDimension,
     ModelFamily,
