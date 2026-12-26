@@ -67,7 +67,10 @@ def build_layer3_decision(
 
     reasons: list[str] = []
     phase = context.phase_decision.published_phase
-    if phase is None:
+    if (
+        context.phase_decision.status.value != "published"
+        or phase is None
+    ):
         raise Layer3DecisionError("Layer 3 proposal decisions require a published Layer 2 phase")
     if phase not in _ELIGIBLE_PHASES:
         reasons.append("phase_not_eligible_for_limit_entry")
