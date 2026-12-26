@@ -158,6 +158,8 @@ class Layer4ExitPlanner:
             raise TypeError("instrument must be RiskInstrumentMetadata")
         if not isinstance(trigger, ExitTrigger):
             raise TypeError("trigger must be ExitTrigger")
+        if not isinstance(broker_market_ioc_supported, bool):
+            raise TypeError("broker_market_ioc_supported must be bool")
         now = _utc(now_utc, "now_utc")
         if session is None:
             return Layer4ExitPlanDecision(
@@ -261,15 +263,34 @@ class Layer4ExitPlanner:
 
         if position.side is PositionSide.LONG:
             close_side = EntrySide.SELL
-            raw_limit = market.bid - self.exit_policy.maximum_slippage_price
-            rounding = ROUND_FLOOR
+            limit_price = (
+                market.bid / instrument.tick_size
+            ).to_integral_value(rounding=ROUND_FLOOR) * instrument.tick_size
+            minimum_acceptable_price = (
+                market.bid - self.exit_policy.maximum_slippage_price
+            )
+            if limit_price < minimum_acceptable_price:
+                return Layer4ExitPlanDecision(
+                    None,
+                    False,
+                    now + timedelta(seconds=1),
+                    "exit_price_collar_has_no_marketable_tick",
+                )
         else:
             close_side = EntrySide.BUY
-            raw_limit = market.ask + self.exit_policy.maximum_slippage_price
-            rounding = ROUND_CEILING
-        limit_price = (
-            raw_limit / instrument.tick_size
-        ).to_integral_value(rounding=rounding) * instrument.tick_size
+            limit_price = (
+                market.ask / instrument.tick_size
+            ).to_integral_value(rounding=ROUND_CEILING) * instrument.tick_size
+            maximum_acceptable_price = (
+                market.ask + self.exit_policy.maximum_slippage_price
+            )
+            if limit_price > maximum_acceptable_price:
+                return Layer4ExitPlanDecision(
+                    None,
+                    False,
+                    now + timedelta(seconds=1),
+                    "exit_price_collar_has_no_marketable_tick",
+                )
         if limit_price <= 0:
             return Layer4ExitPlanDecision(
                 None,
