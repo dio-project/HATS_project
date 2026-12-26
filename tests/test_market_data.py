@@ -308,7 +308,10 @@ def test_out_of_order_quote_sequence_is_preserved_and_flagged():
 
 
 def test_stale_and_future_quotes_are_explicit_quality_events():
-    service = MarketDataService(store, max_staleness_seconds=30)
+    service = MarketDataService(
+        store,
+        max_quote_staleness_seconds=30,
+    )
     stale = service.ingest_quote(
         quote(timestamp=datetime.now(UTC) - timedelta(minutes=5))
     )
@@ -343,7 +346,7 @@ def test_quote_range_query_is_half_open_and_returns_chronological_order():
 
 
 def test_quote_health_reports_unavailable_then_fresh_quote():
-    service = MarketDataService(store)
+    service = MarketDataService(store, max_quote_staleness_seconds=30)
     assert service.quote_health()["trading_input_eligible"] is False
     service.ingest_quote(quote())
     health = service.quote_health(symbol="EURUSD")
@@ -380,7 +383,8 @@ def test_quote_api_ingests_and_retrieves_bid_ask_ticks():
         params={"symbol": "EURUSD", "source": "test-provider"},
     )
     assert health.status_code == 200
-    assert health.json()["trading_input_eligible"] is True
+    assert health.json()["status"] == "unconfigured"
+    assert health.json()["trading_input_eligible"] is False
 
 
 def test_market_data_api_accepts_four_hour_analysis_candles():
