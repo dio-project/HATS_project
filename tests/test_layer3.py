@@ -1096,3 +1096,39 @@ def test_layer3_inference_service_persists_features_before_decisions():
         assert first.decision == second.decision
     finally:
         config.engine.dispose()
+
+
+
+def test_oms_rejects_execution_without_persisted_layer4_authorization():
+    context = make_context()
+    features = build_layer3_feature_vector(context)
+    decision = build_layer3_decision(
+        make_prediction(features),
+        features=features,
+        context=context,
+        policy=make_policy(),
+    )
+    proposal = decision.proposal
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        Layer1AssessmentStore(config).persist_assessment(context.assessment)
+        Layer2PhaseStore(config).persist(context.phase_decision)
+        Layer3FeatureVectorStore(config).persist(features)
+        Layer3DecisionStore(config).persist(decision)
+        authorization = make_authorization(
+            proposal_id=proposal.proposal_id,
+            limit_price=proposal.limit_price,
+            created_at=proposal.created_at_utc + timedelta(seconds=1),
+            expires_at=proposal.expires_at_utc,
+            session_close=proposal.session_close_utc,
+        )
+        order = create_authorized_execution(
+            authorization,
+            now_utc=authorization.created_at_utc + timedelta(seconds=1),
+        )
+
+        with pytest.raises(OMSOrderStoreConflict, match="Layer 4 authorization"):
+            OMSOrderExecutionStore(config).append(order)
+    finally:
+        config.engine.dispose()
