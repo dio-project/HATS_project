@@ -13,7 +13,7 @@ from hats_api.layer1.contracts import (
     MissingReason,
     ModelArtifactReference,
 )
-from hats_api.layer1.direction_features import (
+from hats_api.layer1.market_primitives import (\n    MarketPrimitiveError,\n    MidpointOHLC,\n    Quote,\n    build_midpoint_ohlc,\n    calculate_log_returns,\n    validate_quote_order,\n)\nfrom hats_api.layer1.direction_features import (
     DIRECTION_FEATURE_DEFINITIONS,
     DirectionFeatureDefinition,
     DirectionFeatureError,
@@ -32,8 +32,8 @@ __all__ = [
     "FeatureValue",
     "Layer1Assessment",
     "Layer1Timeframe",
-    "MarketDimension",
+    "MarketDimension",\n    "MarketPrimitiveError",\n    "MidpointOHLC",
     "MissingReason",
-    "ModelArtifactReference",
+    "ModelArtifactReference",\n    "Quote",\n    "build_midpoint_ohlc",\n    "calculate_log_returns",\n    "validate_quote_order",
     "calculate_direction_features",
 ]
