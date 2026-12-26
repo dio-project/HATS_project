@@ -74,7 +74,7 @@ class Layer1ChronologicalValidationReport:
     feature_config_digest: str
     feature_versions_by_id: Mapping[str, str]
     feature_coverage_by_id: Mapping[str, Decimal]
-    unavailable_counts_by_feature: Mapping[str, int>
+    unavailable_counts_by_feature: Mapping[str, int]
     missing_reason_counts_by_feature: Mapping[str, Mapping[str, int]]
     reasons: tuple[str, ...]
 
