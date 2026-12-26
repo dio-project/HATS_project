@@ -60,9 +60,12 @@ context fails closed.
 Publication requires out-of-sample-selected minimum confidence, minimum
 top-two margin, and maximum normalized entropy. These thresholds have no
 unvalidated defaults. `NO_TRADE` is published whenever it is the most likely
-class; uncertain predictions abstain. The model adapter interface is
-framework-neutral, so the repository does not acquire an unnecessary ML
-runtime dependency before a model family is empirically selected.
+class; uncertain predictions abstain. The initial estimator decision is one CatBoost multiclass model: it is a
+strong fit for the small, nonlinear tabular feature set and avoids the added
+complexity and correlated errors of an ensemble. No neural network or second
+estimator is added unless walk-forward evidence shows a material net-utility
+improvement. CatBoost is an optional training dependency (`pip install -e
+".[ml]" `); the API runtime remains free of that dependency.
 
 ## Forward labels and cost treatment
 
@@ -105,10 +108,18 @@ training/validation rows whose label horizons overlap the next partition.
 This avoids random-shuffle leakage and cross-symbol timestamp leakage.
 
 Training examples retain Decimal feature values and canonical feature names.
-Conversion to estimator-specific numeric arrays belongs in the selected
-training adapter. Model-family selection, hyperparameter search, calibration,
-and decision-threshold selection must use walk-forward folds; the final test
-partition remains untouched until model selection is complete.
+The CatBoost trainer converts to finite estimator floats only at the training
+boundary. It uses a chronological early-stopping slice, a later disjoint
+calibration slice, and an untouched test partition. One scalar temperature is
+fitted by minimizing calibration negative log-likelihood. The saved model and
+metadata are immutable and marked `candidate`; the serving adapter refuses
+to load candidate artifacts and accepts only checksum-verified artifacts
+explicitly marked `approved`. Hyperparameter selection, calibration, and decision-threshold selection must
+use walk-forward folds; the final test partition remains untouched until model
+selection is complete. Test accuracy, macro-F1 and log loss are diagnostics,
+not the optimization objective. Live phase thresholds still require a
+separate Layer 3 execution replay with actual limit-order fill assumptions,
+spread, commission, slippage and drawdown constraints.
 
 ## Persistence and operations
 
@@ -123,9 +134,9 @@ identity with different content is a conflict; published assessments are
 never overwritten. History is source-scoped and returned in chronological
 order.
 
-No model artifact is bundled or promoted by this implementation. Until a
-trained, calibrated, independently validated artifact and policy are supplied,
-Layer 2 must not publish operational phases. The interfaces, labels, dataset
+No trained artifact is bundled or promoted by this implementation. Until a
+trained, calibrated, independently validated artifact and cost-aware
+decision policy are approved, Layer 2 must not publish operational phases. The interfaces, labels, dataset
 builder, inference boundary and persistence are implemented; estimator
 training, model registry/approval, shadow deployment and live monitoring remain
 model-lifecycle tasks.
