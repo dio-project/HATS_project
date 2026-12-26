@@ -16,6 +16,13 @@ from hats_api.layer2.dataset import (
     split_layer2_dataset,
 )
 from hats_api.layer2.decision import Layer2DecisionError, decide_market_phase
+from hats_api.layer2.evaluation import (
+    Layer2EvaluationError,
+    Layer2EvaluationReport,
+    Layer2EvaluationSample,
+    Layer2PhaseMetrics,
+    evaluate_layer2_predictions,
+)
 from hats_api.layer2.features import (
     Layer2FeatureProjectionError,
     build_layer2_feature_vector,
@@ -40,6 +47,9 @@ __all__ = [
     "Layer2DatasetSplit",
     "Layer2DecisionError",
     "Layer2DecisionPolicy",
+    "Layer2EvaluationError",
+    "Layer2EvaluationReport",
+    "Layer2EvaluationSample",
     "Layer2FeatureProjectionError",
     "Layer2FeatureVector",
     "Layer2ForwardLabelPolicy",
@@ -50,6 +60,7 @@ __all__ = [
     "Layer2PhaseDecision",
     "Layer2PhaseLabel",
     "Layer2PhasePrediction",
+    "Layer2PhaseMetrics",
     "Layer2PhaseStore",
     "Layer2Predictor",
     "Layer2SplitPolicy",
@@ -58,6 +69,7 @@ __all__ = [
     "PhaseDecisionStatus",
     "build_layer2_feature_vector",
     "decide_market_phase",
+    "evaluate_layer2_predictions",
     "infer_market_phase",
     "label_forward_outcome",
     "split_layer2_dataset",
