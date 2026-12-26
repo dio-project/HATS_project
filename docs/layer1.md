@@ -515,3 +515,13 @@ data ingestion still needs to invoke the processor after durable candle
 persistence, and deployment still needs worker supervision, replay controls,
 and operational monitoring. No broker orders or Layer 4 risk decisions are
 performed by this component.
+
+
+Market-data ingestion supports an optional completed-candle callback. It
+invokes the callback only after the candle transaction commits, and invokes it
+for both newly accepted and identical duplicate closed candles. This allows
+a failed callback to be retried by replaying the same canonical candle; the
+scheduler deduplicates that delivery. Conflicting candles and open candles do
+not trigger Layer 1. Configure the callback with the feature processor's
+market-candle adapter. The callback is optional, so ingestion remains usable
+without enabling Layer 1 processing.
