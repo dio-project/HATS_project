@@ -1,4 +1,4 @@
-"""Layer 1 environment assessment domain contracts."""
+"""Layer 1 environment assessment contracts and feature primitives."""
 
 from hats_api.layer1.contracts import (
     AssessmentAvailability,
@@ -13,12 +13,21 @@ from hats_api.layer1.contracts import (
     MissingReason,
     ModelArtifactReference,
 )
+from hats_api.layer1.direction_features import (
+    DIRECTION_FEATURE_DEFINITIONS,
+    DirectionFeatureDefinition,
+    DirectionFeatureError,
+    calculate_direction_features,
+)
 
 __all__ = [
     "AssessmentAvailability",
     "CrossTimeframeAssessment",
     "CrossTimeframeRelationship",
+    "DIRECTION_FEATURE_DEFINITIONS",
     "DimensionAssessment",
+    "DirectionFeatureDefinition",
+    "DirectionFeatureError",
     "FeatureEligibility",
     "FeatureValue",
     "Layer1Assessment",
@@ -26,4 +35,5 @@ __all__ = [
     "MarketDimension",
     "MissingReason",
     "ModelArtifactReference",
+    "calculate_direction_features",
 ]
