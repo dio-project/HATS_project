@@ -13,7 +13,7 @@ from hats_api.features import (
     FeatureSnapshotConflict,
     NoClosedCandles,
 )
-from hats_api.market_data import CandleEvent, MarketDataService
+from hats_api.market_data import CandleEvent, MarketDataService, QuoteTickEvent
 from hats_api.storage import (
     ConfigStore,
     DraftNotFound,
@@ -162,10 +162,56 @@ def ingest_market_candle(candle: CandleEvent):
 @app.get("/api/market-data/candles")
 def get_market_candles(
     symbol: str = Query(min_length=3, max_length=20),
-    timeframe: str = Query(pattern="^(5m|15m|30m|1h|5h|12h|1d)$"),
+    timeframe: str = Query(pattern="^(5m|15m|30m|1h|4h|5h|12h|1d)$"),
     limit: int = Query(default=500, ge=1, le=5000),
 ):
     return {"candles": market_data.get_candles(symbol, timeframe, limit)}
+
+
+@app.post("/api/market-data/quotes")
+def ingest_market_quote(quote: QuoteTickEvent):
+    result = market_data.ingest_quote(quote)
+    if result.status == "conflict":
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "A different quote already exists for this source timestamp and sequence.",
+                **result.model_dump(),
+            },
+        )
+    if result.status == "rejected":
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Quote timestamp or sequence is invalid for canonical ordering.",
+                **result.model_dump(),
+            },
+        )
+    return result.model_dump()
+
+
+@app.get("/api/market-data/quotes")
+def get_market_quotes(
+    symbol: str = Query(min_length=3, max_length=20),
+    start_time_utc: datetime,
+    end_time_utc: datetime,
+    limit: int = Query(default=100000, ge=1, le=500000),
+):
+    try:
+        quotes = market_data.get_quotes(
+            symbol,
+            start_time_utc,
+            end_time_utc,
+            limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"quotes": quotes}
+
+
+@app.get("/api/market-data/quotes/health")
+def get_market_quote_health():
+    return market_data.quote_health()
 
 
 @app.get("/api/market-data/quality")
