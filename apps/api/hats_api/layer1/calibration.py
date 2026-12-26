@@ -150,7 +150,7 @@ def _validate_scores(
     if not isinstance(scores, Mapping):
         raise CalibrationError("scores must be a class-to-Decimal mapping")
     values = dict(scores)
-    expected = set(_DIMENSION_LABELS[artifact.dimension])
+    expected = set(DIMENSION_CLASS_LABELS[artifact.dimension])
     if set(values) != expected:
         raise CalibrationError("scores must contain every target class exactly")
     for label, score in values.items():
@@ -170,7 +170,7 @@ def _temperature_scaled_probabilities(
     scores: Mapping[str, Decimal],
     artifact: TemperatureCalibrationArtifact,
 ) -> dict[str, Decimal]:
-    labels = _DIMENSION_LABELS[artifact.dimension]
+    labels = DIMENSION_CLASS_LABELS[artifact.dimension]
     with localcontext() as context:
         context.prec = 28
         logits: dict[str, Decimal | None] = {}
