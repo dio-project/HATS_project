@@ -972,10 +972,10 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
         )
         assert store.append(partial) == "stored"
 
-        assert store.get_latest(authorization_id="layer4-auth-001") == partial
+        assert store.get_latest(authorization_id=authorization.authorization_id) == partial
         assert store.get_latest_by_proposal(proposal_id=proposal.proposal_id) == partial
         assert [item.state for item in store.get_history(
-            authorization_id="layer4-auth-001"
+            authorization_id=authorization.authorization_id
         )] == [
             OrderExecutionState.AUTHORIZED,
             OrderExecutionState.SUBMITTED,
