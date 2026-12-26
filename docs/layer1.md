@@ -587,8 +587,8 @@ pending event.
 `validate_layer1_feature_history` evaluates persisted feature batches against
 an explicit `Layer1ChronologicalValidationPolicy`. It reports strict
 reference-time ordering, maximum input-availability and evaluation lags,
-per-feature version/coverage, unavailable counts, feature-configuration
-consistency, and missing-reason distributions.
+source identity, per-feature version/coverage, unavailable counts,
+feature-configuration consistency, and missing-reason distributions.
 Insufficient sample size, non-chronological references, or excessive temporal
 lags reject the history; feature/input coverage shortfalls mark it degraded.
 All acceptance thresholds are caller-supplied. This is a data-quality and
