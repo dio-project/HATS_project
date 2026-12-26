@@ -28,6 +28,13 @@ from hats_api.layer4.risk import (
     evaluate_layer4_risk,
 )
 
+from hats_api.layer4.persistence import (
+    Layer4PersistenceConflict,
+    Layer4PersistenceError,
+    Layer4ProposalNotFound,
+    Layer4RiskStore,
+)
+
 __all__ = [
     "AccountStateStatus",
     "IntradayCloseDecision",
@@ -39,10 +46,14 @@ __all__ = [
     "Layer4Authorization",
     "Layer4InstrumentSpec",
     "Layer4MarketSnapshot",
+    "Layer4PersistenceConflict",
+    "Layer4PersistenceError",
+    "Layer4ProposalNotFound",
     "Layer4RiskDecision",
     "Layer4RiskError",
     "Layer4RiskPolicy",
     "Layer4RiskStatus",
+    "Layer4RiskStore",
     "Layer4VetoReason",
     "OpenPosition",
     "PendingOrder",
