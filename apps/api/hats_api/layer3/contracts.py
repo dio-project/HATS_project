@@ -667,8 +667,6 @@ class Layer3CancellationPolicy(ImmutableLayer3Model):
     maximum_spread_ticks: Decimal
     minimum_signal_strength: Decimal
     maximum_distance_from_limit_ticks: Decimal
-    cancel_if_phase_changes: bool = True
-    cancel_at_session_close: bool = True
 
     @field_validator(
         "maximum_quote_age_seconds",
@@ -689,13 +687,6 @@ class Layer3CancellationPolicy(ImmutableLayer3Model):
     @classmethod
     def validate_cancel_thresholds(cls, value: Decimal) -> Decimal:
         return _decimal(value, "cancellation threshold")
-
-    @field_validator("cancel_if_phase_changes", "cancel_at_session_close", mode="before")
-    @classmethod
-    def validate_cancel_flags(cls, value: bool) -> bool:
-        if not isinstance(value, bool):
-            raise ValueError("cancellation flags must be boolean")  # noqa: TRY004
-        return value
 
     @model_validator(mode="after")
     def validate_cancel_policy(self) -> Layer3CancellationPolicy:
