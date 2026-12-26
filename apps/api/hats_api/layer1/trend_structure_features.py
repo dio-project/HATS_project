@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal, DecimalException, localcontext
+from decimal import Decimal, localcontext
 from itertools import pairwise
 
 from hats_api.layer1.contracts import FeatureEligibility, FeatureValue, MissingReason
@@ -115,6 +115,10 @@ def _validate_inputs(
     for previous, current in pairwise(swings):
         if current.occurrence_index <= previous.occurrence_index:
             raise TrendStructureFeatureError("swing occurrence indices must increase")
+        if current.occurrence_index < previous.confirmation_index:
+            raise TrendStructureFeatureError(
+                "next swing cannot occur before the previous swing is confirmed"
+            )
         if current.swing_type is previous.swing_type:
             raise TrendStructureFeatureError("confirmed swing types must alternate")
         if current.available_at_utc < previous.available_at_utc:
@@ -156,6 +160,13 @@ def build_retracement_episodes(
     swings: Sequence[ConfirmedSwing],
 ) -> tuple[RetracementEpisode, ...]:
     """Build completed impulse/counter-leg episodes from alternating confirmed swings."""
+    if any(not isinstance(item, ConfirmedSwing) for item in swings):
+        raise TrendStructureFeatureError("all swings must be ConfirmedSwing instances")
+    for previous, current in pairwise(swings):
+        if current.occurrence_index < previous.confirmation_index:
+            raise TrendStructureFeatureError(
+                "next swing cannot occur before the previous swing is confirmed"
+            )
     episodes: list[RetracementEpisode] = []
     with localcontext() as context:
         context.prec = 28
