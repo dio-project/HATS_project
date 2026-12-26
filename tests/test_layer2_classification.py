@@ -147,7 +147,7 @@ def test_classifier_rejects_non_1h_or_wrong_layer_inputs():
         classify_phase(
             model_input(timeframe="15m"),
             probabilities(),
-            direction=DirectionClass.BULLISH,
+            layer1_assessment=layer1_context(model_input()),
             model_artifact_sha256=ARTIFACT,
             policy=policy(),
             available_at_utc=NOW,
@@ -156,7 +156,7 @@ def test_classifier_rejects_non_1h_or_wrong_layer_inputs():
         classify_phase(
             model_input(layer="layer1_environment"),
             probabilities(),
-            direction=DirectionClass.BULLISH,
+            layer1_assessment=layer1_context(model_input()),
             model_artifact_sha256=ARTIFACT,
             policy=policy(),
             available_at_utc=NOW,
