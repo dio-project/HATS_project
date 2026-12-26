@@ -12,12 +12,12 @@ from hats_api.layer1.contracts import (
 )
 from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 from hats_api.layer2.labels import (
+    label_market_phase,
     PhaseLabelBar,
     PhaseLabelConfig,
     PhaseLabelContext,
     PhaseLabelCosts,
     PhaseLabelError,
-    label_market_phase,
 )
 
 
