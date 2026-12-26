@@ -411,9 +411,13 @@ def evaluate_open_position_guard(
         if account.reconciliation_status == AccountReconciliationStatus.RECONCILED
         and account.broker_connected
         and 0 <= account_age <= policy.max_account_state_age_seconds
-        and session is not None
-        and account.session_id == session.session_id
-        and account.session_schedule_version == session.schedule_version
+        and (
+            session is None
+            or (
+                account.session_id == session.session_id
+                and account.session_schedule_version == session.schedule_version
+            )
+        )
         and not count_mismatch
         else AccountStateStatus.MISMATCH
     )
@@ -438,7 +442,7 @@ def evaluate_open_position_guard(
     if count_mismatch:
         reasons.append("account_position_order_count_mismatch")
         manual = True
-    if session is None or (
+    if session is not None and (
         account.session_id != session.session_id
         or account.session_schedule_version != session.schedule_version
     ):
