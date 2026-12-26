@@ -89,6 +89,7 @@ def account(**overrides):
 def instrument(**overrides):
     values = {
         "symbol": SYMBOL,
+        "account_currency": "USD",
         "tick_size": Decimal("0.00001"),
         "quantity_step": Decimal("1000"),
         "minimum_quantity": Decimal("1000"),
