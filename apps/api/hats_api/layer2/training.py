@@ -9,9 +9,10 @@ import hashlib
 import json
 import math
 import os
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from hats_api.features import FEATURE_SCHEMA_VERSION, FEATURE_SET_VERSION
 from hats_api.layer2.contracts import MarketPhase
