@@ -108,7 +108,9 @@ def _dimensions(feature_id: str) -> tuple[MarketDimension, ...]:
     if feature_id.startswith("L1.TREND."):
         return (MarketDimension.TREND_STRENGTH,)
     if feature_id.startswith("L1.VOL."):
-        if feature_id.endswith(("RATIO", "CHANGE", "ACCELERATION")):
+        if feature_id.endswith(("CHANGE", "ACCELERATION")):
+            return (MarketDimension.VOLATILITY_DYNAMICS,)
+        if feature_id.endswith("RATIO"):
             return (
                 MarketDimension.VOLATILITY_CONDITION,
                 MarketDimension.VOLATILITY_DYNAMICS,
