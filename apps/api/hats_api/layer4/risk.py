@@ -492,6 +492,23 @@ class Layer4RiskStatus(StrEnum):
     VETOED = "vetoed"
 
 
+def _close_identity(value: IntradayCloseDecision) -> dict[str, object]:
+    return {
+        "status": value.status.value,
+        "block_new_entries": value.block_new_entries,
+        "cancel_pending_entry_ids": value.cancel_pending_entry_ids,
+        "close_position_ids": value.close_position_ids,
+        "reconcile_required": value.reconcile_required,
+        "close_deadline_utc": (
+            value.close_deadline_utc.isoformat()
+            if value.close_deadline_utc is not None
+            else None
+        ),
+        "escalation": value.escalation.value,
+        "reason": value.reason,
+    }
+
+
 class Layer4RiskDecision(ImmutableLayer4Model):
     decision_id: str = Field(pattern=r"^[0-9a-f]{64}$")
     proposal_id: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -527,6 +544,7 @@ class Layer4RiskDecision(ImmutableLayer4Model):
             ),
             "reasons": tuple(reason.value for reason in self.reasons),
             "evaluated_at_utc": self.evaluated_at_utc.isoformat(),
+            "intraday_close_decision": _close_identity(self.intraday_close_decision),
         }
         expected_id = hashlib.sha256(
             json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -551,6 +569,7 @@ def _decision(
         "authorization_id": authorization.authorization_id if authorization else None,
         "reasons": tuple(reason.value for reason in reasons),
         "evaluated_at_utc": now.isoformat(),
+        "intraday_close_decision": _close_identity(close_decision),
     }
     decision_id = hashlib.sha256(
         json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
