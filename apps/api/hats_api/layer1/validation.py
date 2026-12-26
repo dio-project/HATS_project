@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
@@ -64,8 +65,8 @@ class Layer1ChronologicalValidationReport:
     timeframe: Layer1Timeframe
     disposition: Layer1ValidationDisposition
     batch_count: int
-    first_reference_time_utc: object
-    last_reference_time_utc: object
+    first_reference_time_utc: datetime
+    last_reference_time_utc: datetime
     chronological: bool
     maximum_availability_lag_seconds: Decimal
     maximum_evaluation_lag_seconds: Decimal
