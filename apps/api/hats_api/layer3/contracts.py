@@ -114,7 +114,6 @@ class Layer3LimitOrderProposal(BaseModel):
 
     @field_validator(
         "source",
-        "phase",
         "layer1_assessment_id",
         "model_id",
         "model_version",
