@@ -20,12 +20,12 @@ from hats_api.layer1.contracts import (
 )
 from hats_api.layer1.market_primitives import MidpointOHLC
 from hats_api.layer1.persistence import Layer1AssessmentStore
-from hats_api.layer2.persistence import Layer2PhaseStore
 from hats_api.layer2.contracts import (
     Layer2PhaseDecision,
     MarketPhase,
     PhaseDecisionStatus,
 )
+from hats_api.layer2.persistence import Layer2PhaseStore
 from hats_api.layer3.cancellation import evaluate_proposal_cancellation
 from hats_api.layer3.contracts import (
     Layer3CancelReason,
@@ -46,12 +46,12 @@ from hats_api.layer3.inference import infer_layer3_proposal
 from hats_api.layer3.lifecycle import (
     BrokerOrderSnapshot,
     BrokerOrderState,
+    OrderExecution,
     OrderExecutionState,
     OrderFill,
     OrderLifecycleConflict,
     OrderLifecycleError,
     OrderReconciliationRequired,
-    OrderExecution,
     acknowledge_cancel,
     apply_fill,
     create_authorized_execution,
