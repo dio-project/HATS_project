@@ -739,3 +739,68 @@ def test_completed_candle_outbox_status_reports_backlog_and_delivery():
     assert delivered["pending"] == 0
     assert delivered["delivered"] == 1
     assert delivered["oldest_pending_age_seconds"] is None
+
+
+
+def test_source_scoped_candle_range_is_half_open_and_fails_on_truncation():
+    service = MarketDataService(store, max_staleness_seconds=10**9)
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    for index in range(3):
+        open_time = start + timedelta(hours=index)
+        service.ingest(
+            candle(
+                open_time=open_time,
+                close_time=open_time + timedelta(hours=1),
+                source="feed-a",
+            )
+        )
+    service.ingest(
+        candle(
+            open_time=start,
+            close_time=start + timedelta(hours=1),
+            source="feed-b",
+        )
+    )
+
+    rows = service.get_candles_range(
+        "EURUSD",
+        "1h",
+        "feed-a",
+        start,
+        start + timedelta(hours=2),
+        limit=2,
+    )
+
+    assert len(rows) == 2
+    assert [item["source"] for item in rows] == ["feed-a", "feed-a"]
+    assert rows[0]["open_time_utc"] == start.isoformat()
+    with pytest.raises(ValueError, match="exceeds"):
+        service.get_candles_range(
+            "EURUSD",
+            "1h",
+            "feed-a",
+            start,
+            start + timedelta(hours=3),
+            limit=2,
+        )
+
+
+def test_source_scoped_candle_range_rejects_naive_or_invalid_bounds():
+    service = MarketDataService(store)
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    with pytest.raises(ValueError, match="timezone-aware"):
+        service.get_candles_range(
+            "EURUSD",
+            "1h",
+            "feed-a",
+            datetime(2026, 1, 1),
+            start + timedelta(hours=1),
+        )
+    with pytest.raises(ValueError, match="must follow"):
+        service.get_candles_range(
+            "EURUSD",
+            "1h",
+            "feed-a",
+            start,
+            start,
+        )
