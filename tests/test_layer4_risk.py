@@ -6,7 +6,13 @@ import pytest
 from hats_api.layer1.contracts import DirectionClass
 from hats_api.layer2.contracts import MarketPhase
 from hats_api.layer3.contracts import Layer3OrderProposal, Layer3QuoteSnapshot, Layer3Side
-from hats_api.layer4.intraday_close import AccountStateStatus, TradingSessionWindow
+from hats_api.layer4.intraday_close import (
+    AccountStateStatus,
+    OpenPosition,
+    PendingOrder,
+    PendingOrderRole,
+    TradingSessionWindow,
+)
 from hats_api.layer4.risk import (
     Layer4AccountSnapshot,
     Layer4InstrumentSpec,
@@ -225,7 +231,7 @@ def test_layer4_vetoes_daily_position_and_pending_entry_limits():
     result = evaluate(
         account=make_account(
             positions=tuple(
-                __import__("hats_api.layer4.intraday_close", fromlist=["OpenPosition"]).OpenPosition(
+                OpenPosition(
                     position_id=f"position-{index}",
                     symbol="USDJPY",
                     opened_at_utc=OPEN + timedelta(hours=1),
@@ -234,13 +240,10 @@ def test_layer4_vetoes_daily_position_and_pending_entry_limits():
                 for index in range(5)
             ),
             pending_orders=tuple(
-                __import__("hats_api.layer4.intraday_close", fromlist=["PendingOrder"]).PendingOrder(
+                PendingOrder(
                     order_id=f"entry-{index}",
                     symbol="USDJPY",
-                    role=__import__(
-                        "hats_api.layer4.intraday_close",
-                        fromlist=["PendingOrderRole"],
-                    ).PendingOrderRole.ENTRY,
+                    role=PendingOrderRole.ENTRY,
                     submitted_at_utc=OPEN + timedelta(hours=1),
                 )
                 for index in range(3)
@@ -250,7 +253,6 @@ def test_layer4_vetoes_daily_position_and_pending_entry_limits():
 
     assert Layer4VetoReason.OPEN_POSITION_LIMIT in result.reasons
     assert Layer4VetoReason.PENDING_ENTRY_LIMIT in result.reasons
-
 
 def test_layer4_fails_closed_on_stale_quote_conversion_and_account_snapshots():
     stale_quote = make_market(quote_time=NOW - timedelta(seconds=30))
