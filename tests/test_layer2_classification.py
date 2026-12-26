@@ -81,7 +81,7 @@ def test_phase_classifier_publishes_confident_directional_phase():
 def test_no_trade_class_is_published_even_when_other_gates_are_not_met():
     result = classify_phase(
         model_input(),
-        probabilities(MarketPhase.NO_TRADE, Decimal("0.30")),
+        probabilities=probabilities(MarketPhase.NO_TRADE, Decimal("0.30")),
         layer1_assessment=layer1_context(model_input(), DirectionClass.NEUTRAL),
         model_artifact_sha256=ARTIFACT,
         policy=policy(),
@@ -95,7 +95,7 @@ def test_no_trade_class_is_published_even_when_other_gates_are_not_met():
 def test_low_confidence_and_low_margin_abstain():
     result = classify_phase(
         model_input(),
-        probabilities(confidence=Decimal("0.30")),
+        probabilities=probabilities(confidence=Decimal("0.30")),
         layer1_assessment=layer1_context(model_input()),
         model_artifact_sha256=ARTIFACT,
         policy=policy(),
@@ -111,7 +111,7 @@ def test_low_confidence_and_low_margin_abstain():
 def test_directional_phase_abstains_without_directional_layer1_context():
     result = classify_phase(
         model_input(),
-        probabilities(),
+        probabilities=probabilities(),
         layer1_assessment=layer1_context(model_input(), DirectionClass.NEUTRAL),
         model_artifact_sha256=ARTIFACT,
         policy=policy(),
@@ -134,7 +134,7 @@ def test_classifier_rejects_incomplete_nonfinite_or_unnormalized_probabilities(v
     with pytest.raises(PhaseClassificationError):
         classify_phase(
             model_input(),
-            values,
+            probabilities=values,
             layer1_assessment=layer1_context(model_input()),
             model_artifact_sha256=ARTIFACT,
             policy=policy(),
@@ -146,7 +146,7 @@ def test_classifier_rejects_non_1h_or_wrong_layer_inputs():
     with pytest.raises(PhaseClassificationError, match="1H"):
         classify_phase(
             model_input(timeframe="15m"),
-            probabilities(),
+            probabilities=probabilities(),
             layer1_assessment=layer1_context(model_input()),
             model_artifact_sha256=ARTIFACT,
             policy=policy(),
@@ -155,7 +155,7 @@ def test_classifier_rejects_non_1h_or_wrong_layer_inputs():
     with pytest.raises(PhaseClassificationError, match="Layer 2"):
         classify_phase(
             model_input(layer="layer1_environment"),
-            probabilities(),
+            probabilities=probabilities(),
             layer1_assessment=layer1_context(model_input()),
             model_artifact_sha256=ARTIFACT,
             policy=policy(),
@@ -215,7 +215,7 @@ def test_layer1_assessment_must_be_aligned_and_available():
     with pytest.raises(PhaseClassificationError, match="reference timestamp"):
         classify_phase(
             snapshot,
-            probabilities(),
+            probabilities=probabilities(),
             layer1_assessment=mismatched,
             model_artifact_sha256=ARTIFACT,
             policy=policy(),
@@ -228,7 +228,7 @@ def test_layer1_assessment_must_be_aligned_and_available():
     with pytest.raises(PhaseClassificationError, match="not yet available"):
         classify_phase(
             snapshot,
-            probabilities(),
+            probabilities=probabilities(),
             layer1_assessment=future_layer1,
             model_artifact_sha256=ARTIFACT,
             policy=policy(),
@@ -241,7 +241,7 @@ def test_classifier_rejects_noncanonical_feature_names():
     with pytest.raises(PhaseClassificationError, match="canonical Layer 2 feature schema"):
         classify_phase(
             snapshot,
-            probabilities(),
+            probabilities=probabilities(),
             layer1_assessment=layer1_context(snapshot),
             model_artifact_sha256=ARTIFACT,
             policy=policy(),
