@@ -214,11 +214,27 @@ spread, state-history, and elapsed-time primitives. A deterministic
 dependency-first topological order is generated, and catalog validation rejects
 duplicate feature IDs, undeclared dependencies, and dependency cycles.
 
+## Feature batch orchestration
+
+The `feature_pipeline` module calculates the complete 39-feature candidate
+batch for one Layer 1 analytical timeframe. It computes the causal swing stream
+once and shares it between Trend Strength and Market Structure calculations.
+Completed midpoint bars must align one-to-one with their price observations;
+spread summaries, when supplied, must also align one-to-one. Future or
+unavailable inputs are rejected, while absent optional bar/spread sources leave
+only their dependent features explicitly unavailable. The output is immutable
+and ordered exactly as the feature catalog. This stage performs no persistence,
+classification, model inference, or trading authorization.
+
+Macro, Intermediate, and Micro feature batches are evaluated independently.
+The 1H execution timeframe remains a separate downstream constraint; it does
+not collapse or replace the three Layer 1 analytical timeframes.
+
 ## Implementation sequence
 
 1. Domain contracts and invariant tests.
 2. Canonical market-data primitives and feature contracts.
-3. All 39 candidate feature calculations and the dependency graph are implemented. The shared calculation orchestrator and approval of candidate features for training remain pending.
+3. All 39 candidate feature calculations and the dependency graph are implemented. Approval of candidate features for training, classification, cross-timeframe assessment, persistence/replay, and monitoring remain pending.
 4. Model adapters, calibration, ensemble health, disagreement, and abstention.
 5. Cross-timeframe assessment and transition propagation.
 6. Completed-candle orchestration, idempotency, persistence, replay, and monitoring.
