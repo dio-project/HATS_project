@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
 from sqlalchemy import Index, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.exc import IntegrityError
