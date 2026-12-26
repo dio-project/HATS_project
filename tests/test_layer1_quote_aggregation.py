@@ -213,7 +213,7 @@ def test_bar_intervals_must_be_complete_and_non_overlapping():
         )
     with pytest.raises(QuoteAggregationError, match="complete at evaluation"):
         build_layer1_quote_inputs(
-            quotes,
+            quotes[:2],
             intervals,
             evaluated_at_utc=START + timedelta(hours=1),
         )
