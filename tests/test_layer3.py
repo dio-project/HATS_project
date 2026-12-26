@@ -968,7 +968,7 @@ def test_layer3_cancels_trend_pullback_when_intermediate_direction_reverses():
 
 
 
-def test_layer3_inference_service_persists_features_and_decision_atomically_in_order():
+def test_layer3_inference_service_persists_features_before_decisions():
     context = make_context()
     config = ConfigStore("sqlite:///:memory:")
     config.initialize()
