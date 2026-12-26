@@ -7,12 +7,9 @@ import json
 from sqlalchemy import Index, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, mapped_column
 
-from hats_api.layer3.lifecycle import (
-    OrderExecution,
-    OrderExecutionState,
-)
-from hats_api.layer3.persistence import Layer3DecisionRecord
 from hats_api.layer3.contracts import Layer3Decision, Layer3DecisionStatus
+from hats_api.layer3.lifecycle import OrderExecution, OrderExecutionState
+from hats_api.layer3.persistence import Layer3DecisionRecord
 from hats_api.storage import Base, ConfigStore, utc_now
 
 
