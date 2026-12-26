@@ -757,7 +757,7 @@ def test_exit_planner_uses_marketable_ioc_limit_with_price_collar():
     assert long_exit.plan is not None
     assert long_exit.plan.order_type is ExitOrderType.MARKETABLE_LIMIT_IOC
     assert long_exit.plan.side is EntrySide.SELL
-    assert long_exit.plan.limit_price == Decimal("1.09980")
+    assert long_exit.plan.limit_price == Decimal("1.10000")
     assert long_exit.plan.time_in_force == "IOC"
     assert long_exit.plan.reduce_only is True
     assert long_exit.plan.retain_protective_orders_until_flat is True
@@ -773,7 +773,7 @@ def test_exit_planner_uses_marketable_ioc_limit_with_price_collar():
     )
     assert short_exit.plan is not None
     assert short_exit.plan.side is EntrySide.BUY
-    assert short_exit.plan.limit_price == Decimal("1.10040")
+    assert short_exit.plan.limit_price == Decimal("1.10020")
 
 
 def test_exit_planner_uses_market_ioc_at_emergency_deadline():
@@ -869,3 +869,52 @@ def test_exit_policy_requires_explicit_slippage_and_emergency_fallback(monkeypat
     monkeypatch.setenv("HATS_L4_EXIT_EMERGENCY_MARKET_EXIT_ENABLED", "false")
     with pytest.raises(ValueError, match="explicitly enabled"):
         Layer4ExitPolicy.from_env()
+
+
+
+def test_exit_planner_never_rounds_beyond_slippage_collar():
+    tight_policy = Layer4ExitPolicy(
+        maximum_slippage_price=Decimal("0.00001"),
+        emergency_market_exit_lead_seconds=300,
+        emergency_market_exit_enabled=True,
+    )
+    planner = Layer4ExitPlanner(tight_policy, policy())
+    coarse_tick = instrument(tick_size=Decimal("0.0001"))
+    long_exit = planner.plan(
+        open_position(PositionSide.LONG),
+        market(bid=Decimal("1.10009"), ask=Decimal("1.10019")),
+        coarse_tick,
+        SESSION,
+        trigger=ExitTrigger.SESSION_CLOSE,
+        now_utc=NOW,
+        broker_market_ioc_supported=True,
+    )
+    assert long_exit.plan is None
+    assert long_exit.reason == "exit_price_collar_has_no_marketable_tick"
+    assert long_exit.retry_after_utc == NOW + timedelta(seconds=1)
+
+    short_exit = planner.plan(
+        open_position(PositionSide.SHORT),
+        market(bid=Decimal("1.10001"), ask=Decimal("1.10011")),
+        coarse_tick,
+        SESSION,
+        trigger=ExitTrigger.SESSION_CLOSE,
+        now_utc=NOW,
+        broker_market_ioc_supported=True,
+    )
+    assert short_exit.plan is None
+    assert short_exit.reason == "exit_price_collar_has_no_marketable_tick"
+
+
+def test_exit_planner_rejects_non_boolean_broker_capability():
+    planner = Layer4ExitPlanner(exit_policy(), policy())
+    with pytest.raises(TypeError, match="must be bool"):
+        planner.plan(
+            open_position(),
+            market(),
+            instrument(),
+            SESSION,
+            trigger=ExitTrigger.SESSION_CLOSE,
+            now_utc=NOW,
+            broker_market_ioc_supported=1,
+        )
