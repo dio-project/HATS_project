@@ -33,11 +33,11 @@ The model has five mutually exclusive classes:
 | `breakout` | Price has crossed a prior structural boundary and follow-through is confirmed. |
 | `no_trade` | No setup has sufficient evidence of a cost-adjusted forward edge. |
 
-Direction is not duplicated into phase labels. Directional phases inherit the
-eligible Layer 1 Micro direction; breakout direction is still constrained by
-that context at publication time. Range rotation derives its direction from
-the range edge and mean-reversion side. The model never has a separate
-unconstrained direction head.
+Direction is not duplicated into phase labels. All directional phases,
+including range rotation, must align with the eligible Layer 1 Micro direction.
+The labeler infers the expected side from the breakout boundary or range edge
+and emits `no_trade` when that side conflicts with Layer 1. The model never
+has a separate unconstrained direction head.
 
 ## Features and serving
 
@@ -81,9 +81,9 @@ If both barriers are touched in one OHLC bar, the label is conservatively
 `no_trade`; intrabar ordering is unknowable from OHLC data. If neither barrier
 is reached within the horizon, the label is `no_trade`.
 
-The entire label horizon must remain inside the same broker session as the
-reference candle. Incomplete or cross-session horizons are excluded rather
-than converted into `no_trade`. This prevents overnight/weekend gaps from
+The entire label horizon must contain four contiguous 1H bars inside the same
+broker session as the reference candle. Incomplete, missing-bar, misaligned,
+or cross-session horizons are excluded rather than converted into `no_trade`. This prevents overnight/weekend gaps from
 contaminating intraday targets. The broker session identifier must come from
 the canonical broker/instrument schedule, not from a guessed UTC date.
 
