@@ -25,7 +25,7 @@ class CalibrationStatus(StrEnum):
     FAILED = "failed"
 
 
-_DIMENSION_LABELS: dict[MarketDimension, tuple[str, ...]] = {
+DIMENSION_CLASS_LABELS: Mapping[MarketDimension, tuple[str, ...]] = MappingProxyType({
     MarketDimension.DIRECTION: ("bullish", "bearish", "neutral"),
     MarketDimension.TREND_STRENGTH: ("strong", "moderate", "weak", "absent"),
     MarketDimension.VOLATILITY_CONDITION: ("low", "normal", "high", "extreme"),
@@ -37,7 +37,7 @@ _DIMENSION_LABELS: dict[MarketDimension, tuple[str, ...]] = {
         "unstable",
         "transitioning",
     ),
-}
+})
 _ALL_MODEL_FAMILIES = frozenset(ModelFamily)
 _PROBABILITY_TOLERANCE = Decimal("0.000001")
 
@@ -86,7 +86,7 @@ class ModelPrediction:
                 raise EnsembleError("healthy calibrated model output requires probabilities")
             return
 
-        expected = set(_DIMENSION_LABELS[self.dimension])
+        expected = set(DIMENSION_CLASS_LABELS[self.dimension])
         values = dict(self.probabilities)
         if set(values) != expected:
             raise EnsembleError("model probabilities must contain every target class exactly")
@@ -181,7 +181,7 @@ class EnsemblePrediction:
             if values or self.model_disagreement is not None:
                 raise EnsembleError("unavailable ensemble cannot publish probabilities")
         else:
-            if set(values) != set(_DIMENSION_LABELS[self.dimension]):
+            if set(values) != set(DIMENSION_CLASS_LABELS[self.dimension]):
                 raise EnsembleError("available ensemble must publish every target class")
             for label, probability in values.items():
                 if not isinstance(probability, Decimal) or not probability.is_finite():
@@ -360,7 +360,7 @@ def calculate_probability_ensemble(
         reasons.append("model_subset_not_validated")
         return _unavailable(dimension, timeframe, ordered, reasons)
 
-    labels = _DIMENSION_LABELS[dimension]
+    labels = DIMENSION_CLASS_LABELS[dimension]
     try:
         with localcontext() as context:
             context.prec = 28
