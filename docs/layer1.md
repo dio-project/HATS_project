@@ -72,6 +72,29 @@ break persistence runs. A fully flat window yields zero for all six numeric
 features. Feature definitions are versioned independently from existing
 core-v1 feature snapshots; those snapshots are not reinterpreted in place.
 
+## Volatility feature family
+
+The volatility module calculates eight continuous features from midpoint OHLC:
+
+- Realized volatility: square root of the sum of squared log close returns.
+- Range-based volatility: Parkinson estimator over midpoint high/low ranges.
+- True range: mean logarithmic true range, including gaps from the previous
+  midpoint close.
+- Relative volatility: current realized volatility divided by the median of a
+  strictly prior rolling realized-volatility distribution.
+- Volatility percentile: midrank empirical percentile against that same prior
+  distribution; ties receive half weight.
+- Volatility ratio: short-window realized volatility divided by long-window
+  realized volatility using the same estimator.
+- Volatility change: logarithmic change from the preceding realized-volatility
+  window.
+- Volatility acceleration: difference between consecutive logarithmic changes.
+
+Reference windows end strictly before the current window. Missing history is
+not shortened or filled. Zero-denominator ratios and undefined log changes are
+explicitly marked NOT_COMPUTED. Values are neither annualized nor clipped.
+Spread widening remains a separate market-quality measure, not price volatility.
+
 ## Trend Strength structural retracement and recovery features
 
 The structural feature module consumes confirmed swings and the exact source
