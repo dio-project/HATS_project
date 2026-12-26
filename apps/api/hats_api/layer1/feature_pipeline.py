@@ -146,7 +146,7 @@ def _feature_config_digest(config: Layer1FeatureConfig) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Layer1FeatureBatch:
-    """Immutable feature output for one instrument, analytical timeframe, and reference."""
+    """Immutable feature output for one instrument, source, timeframe, and reference."""
 
     symbol: str
     source: str
@@ -312,8 +312,9 @@ def calculate_layer1_feature_batch(
 ) -> Layer1FeatureBatch:
     """Calculate all 39 candidate features without persistence or model inference.
 
-    Inputs are one analytical timeframe at a time. Macro, Intermediate, and
-    Micro batches are calculated independently; the 1H execution timeframe is
+    Source identity is retained with the batch. Inputs are one analytical
+    timeframe at a time. Macro, Intermediate, and Micro batches are calculated
+    independently; the 1H execution timeframe is
     enforced by the downstream execution/risk architecture, not inferred here.
     """
     if not isinstance(timeframe, Layer1Timeframe):
