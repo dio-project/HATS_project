@@ -69,15 +69,12 @@ def evaluate_proposal_cancellation(
         reasons.append(Layer3CancelReason.SESSION_CLOSE_CHANGED)
     if now >= proposal.expires_at_utc:
         reasons.append(Layer3CancelReason.EXPIRED)
-    if policy.cancel_at_session_close and now >= current_context.session_close_utc:
+    if now >= current_context.session_close_utc:
         reasons.append(Layer3CancelReason.SESSION_CLOSED)
     if (
         current_context.phase_decision.status is not PhaseDecisionStatus.PUBLISHED
         or current_context.phase_decision.published_phase is None
-        or (
-            policy.cancel_if_phase_changes
-            and current_context.phase_decision.published_phase is not proposal.phase
-        )
+        or current_context.phase_decision.published_phase is not proposal.phase
     ):
         reasons.append(Layer3CancelReason.PHASE_CHANGED)
     if current_signal_strength < policy.minimum_signal_strength:
