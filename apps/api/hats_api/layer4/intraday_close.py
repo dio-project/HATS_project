@@ -52,8 +52,10 @@ class IntradayEscalation(StrEnum):
 class TradingSessionWindow:
     """Exact broker/instrument session interval supplied by the schedule adapter.
 
-    The schedule adapter owns timezone, DST, weekend, holiday, and maintenance
-    break interpretation. The guard consumes UTC boundaries only.
+    The supplied interval must represent one broker trading day, not a weekly
+    or continuously open market window. The schedule adapter owns timezone,
+    DST, weekend, holiday, and maintenance-break interpretation. The guard
+    consumes UTC boundaries only.
     """
 
     symbol: str
