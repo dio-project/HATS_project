@@ -7,6 +7,7 @@ from hats_api.inference import ValidatedModelInput
 from hats_api.layer1.contracts import DirectionClass
 from hats_api.layer2.classification import PhaseDecisionPolicy, classify_phase
 from hats_api.layer2.contracts import MarketPhase
+from hats_api.layer2.model_contract import PHASE_FEATURES
 from hats_api.layer2.persistence import (
     Layer2PersistenceConflict,
     Layer2PhaseStore,
@@ -33,7 +34,7 @@ def make_prediction(confidence=Decimal("0.80")):
         candle_close_time_utc=NOW - timedelta(hours=1),
         input_digest="a" * 64,
         feature_digest="b" * 64,
-        features={f"feature_{index}": Decimal("0.1") for index in range(10)},
+        features={name: Decimal("0.1") for name in PHASE_FEATURES},
     )
     return classify_phase(
         model_input,
