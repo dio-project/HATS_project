@@ -35,7 +35,7 @@ def stores():
     config_store.engine.dispose()
 
 
-def make_batch(symbol="EURUSD", start=START):
+def make_batch(symbol="EURUSD", start=START, source="dukascopy"):
     observations = tuple(
         PriceObservation(
             timestamp_utc=start + timedelta(hours=index + 1),
@@ -46,7 +46,7 @@ def make_batch(symbol="EURUSD", start=START):
     )
     return calculate_layer1_feature_batch(
         symbol=symbol,
-        source="dukascopy",
+        source=source,
         timeframe=Layer1Timeframe.MICRO,
         evaluated_at_utc=observations[-1].timestamp_utc,
         price_observations=observations,
@@ -131,6 +131,8 @@ def test_feature_batch_history_is_chronological_and_scoped(stores):
         ),
     )
     feature_store.persist(later)
+    other_source = make_batch(start=START + timedelta(days=2), source="oanda")
+    feature_store.persist(other_source)
 
     history = feature_store.get_history(
         symbol="eurusd",
@@ -215,6 +217,7 @@ def test_market_candle_adapter_runs_from_post_commit_ingestion_callback(stores):
     assert feature_store.get_history(
         symbol="EURUSD",
         timeframe=Layer1Timeframe.MICRO,
+        source="dukascopy",
     ) == [batch]
 
 
@@ -231,7 +234,23 @@ def test_feature_batch_history_limit_returns_latest_window_in_chronological_orde
     history = feature_store.get_history(
         symbol="EURUSD",
         timeframe=Layer1Timeframe.MICRO,
+        source="dukascopy",
         limit=2,
     )
 
     assert history == batches[1:]
+
+
+
+def test_completed_candle_processor_rejects_mismatched_source(stores):
+    _, feature_store, scheduler = stores
+    wrong_batch = make_batch(source="oanda")
+    processor = CompletedCandleFeatureProcessor(
+        scheduler,
+        feature_store,
+        lambda _: wrong_batch,
+    )
+    candle = make_candle()
+
+    with pytest.raises(Layer1FeatureProcessingError, match="source must match"):
+        processor.process(candle, now_utc=candle.close_time_utc)
