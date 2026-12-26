@@ -216,7 +216,6 @@ class RiskMarketSnapshot(BaseModel):
     bid: Decimal = Field(gt=0)
     ask: Decimal = Field(gt=0)
     quote_available_at_utc: datetime
-    session_close_at_utc: datetime
 
     @field_validator("bid", "ask")
     @classmethod
@@ -236,7 +235,7 @@ class RiskMarketSnapshot(BaseModel):
             raise ValueError("source must not be empty")
         return normalized
 
-    @field_validator("quote_available_at_utc", "session_close_at_utc")
+    @field_validator("quote_available_at_utc")
     @classmethod
     def normalize_market_timestamps(cls, value: datetime, info) -> datetime:
         return _utc(value, info.field_name)
@@ -269,6 +268,8 @@ class Layer4RiskAuthorization(BaseModel):
     issued_at_utc: datetime
     expires_at_utc: datetime
     session_close_at_utc: datetime
+    session_id: str = Field(min_length=1, max_length=128)
+    session_schedule_version: str = Field(min_length=1, max_length=128)
     policy_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     proposal_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     account_snapshot_at_utc: datetime
