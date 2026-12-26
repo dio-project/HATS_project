@@ -19,6 +19,7 @@ from hats_api.layer1.quote_aggregation import (
 from hats_api.layer1.scheduling import CompletedCandle
 from hats_api.market_data import MarketDataService
 
+_DEFAULT_FEATURE_CONFIG = Layer1FeatureConfig()
 
 _TIMEFRAME_SECONDS = {
     "5m": 5 * 60,
@@ -47,7 +48,7 @@ class QuoteBackedLayer1BatchFactory:
         timeframe_mapping: Mapping[Layer1Timeframe, str],
         history_bars: int = 250,
         max_quotes: int = 100_000,
-        feature_config: Layer1FeatureConfig = Layer1FeatureConfig(),
+        feature_config: Layer1FeatureConfig = _DEFAULT_FEATURE_CONFIG,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         if not isinstance(market_data, MarketDataService):
