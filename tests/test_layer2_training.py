@@ -151,3 +151,31 @@ def test_training_config_rejects_invalid_hyperparameters():
         PhaseTrainingConfig(depth=10)
     with pytest.raises(PhaseTrainingError, match="learning_rate"):
         PhaseTrainingConfig(learning_rate=float("nan"))
+
+
+
+def test_approved_metadata_also_requires_deployment_digest_allowlist(
+    tmp_path,
+    monkeypatch,
+):
+    artifact = tmp_path / "approved.cbm"
+    artifact.write_bytes(b"approved-model")
+    digest = __import__("hashlib").sha256(artifact.read_bytes()).hexdigest()
+    metadata = {
+        "status": "approved",
+        "model_family": "catboost",
+        "schema_version": 1,
+        "feature_names": list(PHASE_FEATURES),
+        "phase_labels": list(PHASE_LABELS),
+        "feature_set_version": "core-v1",
+        "feature_schema_version": 1,
+        "artifact_sha256": digest,
+    }
+    artifact.with_suffix(".cbm.json").write_text(
+        json.dumps(metadata),
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("HATS_LAYER2_APPROVED_ARTIFACT_SHA256", raising=False)
+
+    with pytest.raises(PhaseInferenceError, match="approval allowlist"):
+        CatBoostPhaseModelAdapter.load(artifact)
