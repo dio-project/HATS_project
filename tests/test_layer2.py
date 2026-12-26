@@ -21,6 +21,7 @@ from hats_api.layer1.contracts import (
 from hats_api.layer1.persistence import Layer1AssessmentStore
 from hats_api.layer2.contracts import (
     Layer2DecisionPolicy,
+    Layer2FeatureVector,
     Layer2PhaseLabel,
     Layer2PhasePrediction,
     Layer2TrainingSample,
@@ -590,3 +591,27 @@ def test_layer2_evaluation_rejects_mixed_model_artifacts():
     )
     with pytest.raises(Layer2EvaluationError, match="one symbol, model artifact"):
         evaluate_layer2_predictions(samples, calibration_bins=10)
+
+
+
+def test_layer2_feature_and_prediction_contracts_round_trip_json():
+    features = build_layer2_feature_vector(make_assessment())
+    prediction = make_prediction(features)
+
+    assert Layer2FeatureVector.model_validate_json(features.model_dump_json()) == features
+    assert Layer2PhasePrediction.model_validate_json(
+        prediction.model_dump_json()
+    ) == prediction
+
+
+def test_layer2_decision_policy_rejects_float_thresholds():
+    with pytest.raises(ValueError, match="must be Decimal"):
+        Layer2DecisionPolicy(
+            entry_min_confidence=0.65,
+            exit_min_confidence=Decimal("0.45"),
+            entry_min_margin=Decimal("0.25"),
+            exit_min_margin=Decimal("-0.05"),
+            entry_max_entropy=Decimal("0.75"),
+            exit_max_entropy=Decimal("0.90"),
+            max_model_disagreement=Decimal("0.20"),
+        )
