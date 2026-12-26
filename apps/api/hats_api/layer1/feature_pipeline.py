@@ -212,6 +212,10 @@ def calculate_layer1_feature_batch(
     Micro batches are calculated independently; the 1H execution timeframe is
     enforced by the downstream execution/risk architecture, not inferred here.
     """
+    if not isinstance(timeframe, Layer1Timeframe):
+        raise Layer1FeaturePipelineError("timeframe must be a Layer1Timeframe")
+    if not isinstance(config, Layer1FeatureConfig):
+        raise Layer1FeaturePipelineError("config must be a Layer1FeatureConfig")
     evaluated = _utc(evaluated_at_utc, "evaluated_at_utc")
     observations = tuple(price_observations)
     bars = tuple(midpoint_bars)
