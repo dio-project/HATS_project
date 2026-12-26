@@ -28,9 +28,9 @@ from hats_api.layer2.contracts import (
 from hats_api.layer2.persistence import Layer2PhaseStore
 from hats_api.layer3.cancellation import evaluate_proposal_cancellation
 from hats_api.layer3.contracts import (
-    Layer3CancelReason,
     Layer3CancellationPolicy,
     Layer3CancellationStatus,
+    Layer3CancelReason,
     Layer3DecisionPolicy,
     Layer3DecisionStatus,
     Layer3EntryContext,
@@ -204,7 +204,7 @@ def make_policy():
         minimum_fill_probability=Decimal("0.50"),
         minimum_signal_strength=Decimal("0.60"),
         maximum_model_disagreement=Decimal("0.20"),
-        maximum_spread_ticks=Decimal("3"),
+        maximum_spread_ticks=Decimal(3),
         maximum_quote_age_seconds=15,
         maximum_limit_offset_ticks=5,
         maximum_order_lifetime_seconds=900,
