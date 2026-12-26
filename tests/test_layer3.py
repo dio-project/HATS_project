@@ -931,6 +931,9 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
             evaluated_at=authorization.created_at_utc,
         )
         assert risk_store.persist(risk_decision) == "stored"
+        assert risk_store.persist(risk_decision) == "existing"
+        assert risk_store.get_authorization(authorization.authorization_id) == authorization
+        assert risk_store.get_decision(risk_decision.decision_id) == risk_decision
         store = OMSOrderExecutionStore(config)
         order = create_authorized_execution(
             authorization,
