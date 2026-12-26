@@ -37,6 +37,12 @@ from hats_api.layer2.features import (
     Layer2FeatureProjectionError,
     build_layer2_feature_vector,
 )
+from hats_api.layer2.labeling import (
+    Layer2ForwardLabelPolicy,
+    Layer2ForwardOutcome,
+    Layer2LabelingError,
+    label_forward_outcome,
+)
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
@@ -353,3 +359,138 @@ def test_layer2_persistence_rejects_missing_layer1_assessment():
             Layer2PhaseStore(config).persist(decision)
     finally:
         config.engine.dispose()
+
+
+
+def make_label_policy():
+    return Layer2ForwardLabelPolicy(
+        version="forward-outcome-v1",
+        reversal_min_move_atr=Decimal("1.0"),
+        reversal_min_efficiency=Decimal("0.55"),
+        breakout_min_move_atr=Decimal("1.2"),
+        breakout_min_expansion_ratio=Decimal("1.5"),
+        pullback_min_depth_atr=Decimal("0.3"),
+        pullback_max_depth_atr=Decimal("1.5"),
+        pullback_min_continuation_atr=Decimal("0.8"),
+        pullback_max_adverse_atr=Decimal("1.0"),
+        impulse_min_move_atr=Decimal("1.5"),
+        impulse_min_efficiency=Decimal("0.7"),
+        impulse_max_adverse_atr=Decimal("0.5"),
+        impulse_max_pullback_depth_atr=Decimal("0.25"),
+        range_max_net_move_atr=Decimal("0.5"),
+        range_min_excursion_atr=Decimal("0.4"),
+        range_max_expansion_ratio=Decimal("1.2"),
+    )
+
+
+def make_forward_outcome(**overrides):
+    values = {
+        "symbol": "EURUSD",
+        "source_assessment_id": "l1-assessment-0",
+        "reference_time_utc": START,
+        "target_end_time_utc": START + timedelta(hours=8),
+        "trend_direction": DirectionClass.BULLISH,
+        "trend_aligned_net_return_atr": Decimal("1.0"),
+        "max_favorable_excursion_atr": Decimal("1.4"),
+        "max_adverse_excursion_atr": Decimal("0.7"),
+        "path_efficiency": Decimal("0.65"),
+        "range_expansion_ratio": Decimal("1.0"),
+        "pullback_depth_atr": Decimal("0.8"),
+        "continuation_after_pullback_atr": Decimal("1.0"),
+        "breakout_confirmed": False,
+        "reversal_confirmed": False,
+    }
+    values.update(overrides)
+    return Layer2ForwardOutcome(**values)
+
+
+def test_forward_labeler_identifies_trend_pullback():
+    label = label_forward_outcome(
+        make_forward_outcome(),
+        policy=make_label_policy(),
+    )
+
+    assert label.phase is MarketPhase.TREND_PULLBACK
+    assert label.method == "forward-outcome"
+    assert label.version == "forward-outcome-v1"
+
+
+def test_forward_labeler_prioritizes_confirmed_reversal():
+    label = label_forward_outcome(
+        make_forward_outcome(
+            trend_aligned_net_return_atr=Decimal("-1.4"),
+            path_efficiency=Decimal("0.8"),
+            reversal_confirmed=True,
+            breakout_confirmed=True,
+            range_expansion_ratio=Decimal("2.0"),
+        ),
+        policy=make_label_policy(),
+    )
+
+    assert label.phase is MarketPhase.REVERSAL_TRANSITION
+
+
+def test_forward_labeler_identifies_breakout_transition():
+    label = label_forward_outcome(
+        make_forward_outcome(
+            trend_aligned_net_return_atr=Decimal("1.4"),
+            range_expansion_ratio=Decimal("1.8"),
+            breakout_confirmed=True,
+        ),
+        policy=make_label_policy(),
+    )
+
+    assert label.phase is MarketPhase.BREAKOUT_TRANSITION
+
+
+def test_forward_labeler_identifies_trend_impulse():
+    label = label_forward_outcome(
+        make_forward_outcome(
+            trend_aligned_net_return_atr=Decimal("2.0"),
+            max_adverse_excursion_atr=Decimal("0.2"),
+            path_efficiency=Decimal("0.9"),
+            pullback_depth_atr=Decimal("0.1"),
+            continuation_after_pullback_atr=Decimal("0.1"),
+        ),
+        policy=make_label_policy(),
+    )
+
+    assert label.phase is MarketPhase.TREND_IMPULSE
+
+
+def test_forward_labeler_identifies_range_rotation():
+    label = label_forward_outcome(
+        make_forward_outcome(
+            trend_aligned_net_return_atr=Decimal("0.1"),
+            max_favorable_excursion_atr=Decimal("0.8"),
+            max_adverse_excursion_atr=Decimal("0.7"),
+            range_expansion_ratio=Decimal("0.9"),
+            pullback_depth_atr=Decimal("0.1"),
+        ),
+        policy=make_label_policy(),
+    )
+
+    assert label.phase is MarketPhase.RANGE_ROTATION
+
+
+def test_forward_labeler_abstains_on_ambiguous_path():
+    label = label_forward_outcome(
+        make_forward_outcome(
+            trend_aligned_net_return_atr=Decimal("0.6"),
+            max_favorable_excursion_atr=Decimal("0.2"),
+            max_adverse_excursion_atr=Decimal("0.2"),
+            path_efficiency=Decimal("0.2"),
+            pullback_depth_atr=Decimal("0.1"),
+            continuation_after_pullback_atr=Decimal("0.1"),
+        ),
+        policy=make_label_policy(),
+    )
+
+    assert label.phase is MarketPhase.UNRESOLVED
+
+
+def test_forward_labeler_rejects_non_decimal_thresholds():
+    with pytest.raises(ValueError, match="must be Decimal"):
+        make_label_policy().model_copy(
+            update={"impulse_min_move_atr": 1.5}
+        )
