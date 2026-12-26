@@ -216,6 +216,9 @@ class BrokerOrderSnapshot(ImmutableOrderModel):
 
 
 def _updated(order: OrderExecution, **changes) -> OrderExecution:
+    updated_at = changes.get("updated_at_utc")
+    if updated_at is not None and _utc(updated_at, "order update timestamp") < order.updated_at_utc:
+        raise OrderLifecycleError("order lifecycle timestamps must be monotonic")
     values = order.model_dump()
     values.update(changes)
     return OrderExecution.model_validate(values)
@@ -285,18 +288,22 @@ def apply_fill(
     *,
     received_at_utc: datetime,
 ) -> OrderExecution:
-    if order.state in (
-        OrderExecutionState.FILLED,
-        OrderExecutionState.CANCELLED,
-        OrderExecutionState.REJECTED,
-        OrderExecutionState.EXPIRED,
+    if order.state not in (
+        OrderExecutionState.SUBMITTED,
+        OrderExecutionState.WORKING,
+        OrderExecutionState.PARTIALLY_FILLED,
+        OrderExecutionState.CANCEL_PENDING,
+        OrderExecutionState.UNKNOWN,
     ):
-        raise OrderLifecycleError("terminal order cannot accept additional fills")
+        raise OrderLifecycleError("order is not in a state that can accept fills")
     existing = next((item for item in order.fills if item.fill_id == fill.fill_id), None)
     if existing is not None:
         if existing != fill:
             raise OrderLifecycleConflict("fill ID was reused with a different payload")
         return order
+    received = _utc(received_at_utc, "fill receipt timestamp")
+    if fill.filled_at_utc > received:
+        raise OrderLifecycleError("fill cannot be received before its execution timestamp")
     if order.filled_quantity + fill.quantity > order.authorized_quantity:
         raise OrderLifecycleError("fill would exceed authorized quantity")
     fills = tuple(
@@ -312,7 +319,6 @@ def apply_fill(
         state = order.state
     else:
         state = OrderExecutionState.PARTIALLY_FILLED
-    received = _utc(received_at_utc, "fill receipt timestamp")
     return _updated(
         order,
         fills=fills,
@@ -397,6 +403,8 @@ def reconcile_order(
         raise TypeError("snapshot must be a BrokerOrderSnapshot")
     if order.broker_order_id != snapshot.broker_order_id:
         raise OrderLifecycleConflict("broker order ID does not match local execution")
+    if snapshot.observed_at_utc < order.updated_at_utc:
+        raise OrderLifecycleConflict("stale broker snapshot cannot update local order state")
     if snapshot.cumulative_filled_quantity != order.filled_quantity:
         raise OrderReconciliationRequired(
             "broker cumulative fill quantity differs from local fill ledger"
@@ -416,6 +424,19 @@ def reconcile_order(
         )
 
     filled = order.filled_quantity
+    terminal_states = {
+        OrderExecutionState.FILLED: BrokerOrderState.FILLED,
+        OrderExecutionState.CANCELLED: BrokerOrderState.CANCELLED,
+        OrderExecutionState.REJECTED: BrokerOrderState.REJECTED,
+    }
+    if order.state in terminal_states:
+        if snapshot.state is not terminal_states[order.state]:
+            raise OrderLifecycleConflict("broker snapshot conflicts with terminal local state")
+        return order
+    if order.state is OrderExecutionState.EXPIRED:
+        if snapshot.state is not BrokerOrderState.CANCELLED:
+            raise OrderLifecycleConflict("expired local order must remain broker-cancelled")
+        return order
     if snapshot.state is BrokerOrderState.FILLED:
         if filled != order.authorized_quantity:
             raise OrderReconciliationRequired("broker reports FILLED before full local quantity")
