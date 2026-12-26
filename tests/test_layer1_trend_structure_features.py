@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 import pytest
 
@@ -79,6 +79,16 @@ def test_retracement_frequency_uses_depth_below_one():
 
 
 @pytest.mark.parametrize("lookback", [0, -1, True, 1.5])
+def test_structural_outputs_are_independent_of_caller_decimal_context():
+    baseline = calculate(["100", "103", "99", "104", "101", "105"], lookback=3)
+    with localcontext() as context:
+        context.prec = 6
+        constrained = calculate(
+            ["100", "103", "99", "104", "101", "105"], lookback=3
+        )
+    assert constrained == baseline
+
+
 def test_invalid_episode_lookback_is_rejected(lookback):
     observations = make_observations(["100", "103", "99", "104", "101", "105"])
     swings = detect_confirmed_swings(observations, reversal_threshold="0.02")
