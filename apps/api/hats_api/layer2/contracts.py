@@ -35,7 +35,12 @@ class PhasePublicationStatus(StrEnum):
 
 _PHASE_LABELS = frozenset(item.value for item in MarketPhase)
 _DIRECTIONAL_PHASES = frozenset(
-    {MarketPhase.TREND_CONTINUATION, MarketPhase.TREND_PULLBACK, MarketPhase.BREAKOUT}
+    {
+        MarketPhase.TREND_CONTINUATION,
+        MarketPhase.TREND_PULLBACK,
+        MarketPhase.RANGE_ROTATION,
+        MarketPhase.BREAKOUT,
+    }
 )
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -64,12 +69,12 @@ class Layer2PhasePrediction(BaseModel):
     model_version: str = Field(min_length=1, max_length=100)
     model_artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     direction: PhaseDirection
-    candidate_phase: MarketPhase | None = None
+    candidate_phase: MarketPhase
     published_phase: MarketPhase | None = None
-    probabilities: dict[str, Decimal] = Field(default_factory=dict)
-    confidence: Decimal | None = Field(default=None, ge=0, le=1)
-    margin: Decimal | None = Field(default=None, ge=0, le=1)
-    normalized_entropy: Decimal | None = Field(default=None, ge=0, le=1)
+    probabilities: dict[str, Decimal]
+    confidence: Decimal = Field(ge=0, le=1)
+    margin: Decimal = Field(ge=0, le=1)
+    normalized_entropy: Decimal = Field(ge=0, le=1)
     publication_status: PhasePublicationStatus
     abstention_reasons: tuple[str, ...] = ()
 
@@ -119,22 +124,18 @@ class Layer2PhasePrediction(BaseModel):
     def validate_publication(self) -> Layer2PhasePrediction:
         if self.available_at_utc < self.reference_time_utc:
             raise ValueError("phase prediction cannot precede its reference time")
-        if self.candidate_phase is None:
-            if self.confidence is not None or self.margin is not None:
-                raise ValueError("candidate metrics require a candidate phase")
-        else:
-            if self.probabilities.get(self.candidate_phase.value) != max(
-                self.probabilities.values()
-            ):
-                raise ValueError("candidate phase must have the maximum probability")
-            if self.confidence != self.probabilities[self.candidate_phase.value]:
-                raise ValueError("confidence must equal candidate probability")
-            ordered = sorted(self.probabilities.values(), reverse=True)
-            if len(ordered) < 2 or self.margin != ordered[0] - ordered[1]:
-                raise ValueError("margin must equal the top-two probability gap")
+        if self.probabilities.get(self.candidate_phase.value) != max(
+            self.probabilities.values()
+        ):
+            raise ValueError("candidate phase must have the maximum probability")
+        if self.confidence != self.probabilities[self.candidate_phase.value]:
+            raise ValueError("confidence must equal candidate probability")
+        ordered = sorted(self.probabilities.values(), reverse=True)
+        if len(ordered) < 2 or self.margin != ordered[0] - ordered[1]:
+            raise ValueError("margin must equal the top-two probability gap")
         if self.publication_status is PhasePublicationStatus.PUBLISHED:
-            if self.published_phase is None or self.abstention_reasons:
-                raise ValueError("published predictions require a phase and no abstention reasons")
+            if self.published_phase is not self.candidate_phase or self.abstention_reasons:
+                raise ValueError("published phase must equal the candidate and have no abstention reasons")
             if self.published_phase in _DIRECTIONAL_PHASES and self.direction is PhaseDirection.NEUTRAL:
                 raise ValueError("directional phases require a non-neutral Layer 1 direction")
         else:
@@ -142,6 +143,6 @@ class Layer2PhasePrediction(BaseModel):
                 raise ValueError("abstained predictions require reasons and no published phase")
         if len(self.abstention_reasons) != len(set(self.abstention_reasons)):
             raise ValueError("abstention reasons must be unique")
-        if self.normalized_entropy is not None and not Decimal(0) <= self.normalized_entropy <= Decimal(1):
-            raise ValueError("normalized entropy must be within [0, 1]")
+        if not self.normalized_entropy.is_finite():
+            raise ValueError("normalized entropy must be finite")
         return self
