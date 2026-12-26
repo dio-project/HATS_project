@@ -68,7 +68,7 @@ class Layer4RiskPolicy(BaseModel):
     @classmethod
     def reject_boolean_limits(cls, value):
         if isinstance(value, bool):
-            raise ValueError("risk policy counts and durations must be integers, not booleans")
+            raise TypeError("risk policy counts and durations must be integers, not booleans")
         return value
 
     @field_validator(
@@ -171,7 +171,7 @@ class RiskAccountSnapshot(BaseModel):
     @classmethod
     def reject_boolean_counters(cls, value):
         if isinstance(value, bool):
-            raise ValueError("account counters must be integers, not booleans")
+            raise TypeError("account counters must be integers, not booleans")
         return value
 
     @field_validator(
@@ -373,7 +373,7 @@ class Layer4ExitPolicy(BaseModel):
     @classmethod
     def reject_boolean_exit_deadline(cls, value):
         if isinstance(value, bool):
-            raise ValueError("emergency market exit lead must be an integer")
+            raise TypeError("emergency market exit lead must be an integer")
         return value
 
     @field_validator("emergency_market_exit_enabled")
@@ -516,7 +516,7 @@ class ManualBlackoutConfiguration(BaseModel):
     @classmethod
     def reject_boolean_version(cls, value):
         if isinstance(value, bool):
-            raise ValueError("blackout config version must be an integer")
+            raise TypeError("blackout config version must be an integer")
         return value
 
     @field_validator("updated_at_utc")
