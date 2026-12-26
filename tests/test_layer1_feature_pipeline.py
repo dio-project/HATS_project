@@ -92,6 +92,7 @@ def calculate(
     default_observations, default_bars, default_spreads = make_inputs()
     return calculate_layer1_feature_batch(
         symbol=symbol,
+        source=source,
         timeframe=Layer1Timeframe.MICRO,
         evaluated_at_utc=evaluated_at_utc,
         price_observations=default_observations if observations is None else observations,
