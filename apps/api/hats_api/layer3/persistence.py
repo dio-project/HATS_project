@@ -441,6 +441,35 @@ class Layer3Store:
             lambda lifecycle: lifecycle.mark_rejected(rejected_at_utc=rejected_at_utc),
         )
 
+    def get_history(
+        self,
+        symbol: str,
+        source: str,
+        *,
+        limit: int = 100,
+    ) -> list[Layer3LimitOrderProposal]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10_000:
+            raise ValueError("limit must be an integer between 1 and 10000")
+        normalized_symbol = symbol.strip().upper()
+        normalized_source = source.strip()
+        with self.store.session() as session:
+            records = session.scalars(
+                select(Layer3ProposalRecord)
+                .where(
+                    Layer3ProposalRecord.symbol == normalized_symbol,
+                    Layer3ProposalRecord.source == normalized_source,
+                )
+                .order_by(
+                    Layer3ProposalRecord.reference_time_utc.desc(),
+                    Layer3ProposalRecord.id.desc(),
+                )
+                .limit(limit)
+            ).all()
+            return [
+                Layer3LimitOrderProposal.model_validate(json.loads(item.payload_json))
+                for item in reversed(records)
+            ]
+
     def get_order(self, client_order_id: str) -> OrderLifecycle | None:
         with self.store.session() as session:
             record = session.scalar(
