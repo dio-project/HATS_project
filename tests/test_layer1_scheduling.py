@@ -70,12 +70,6 @@ def test_failed_job_can_be_retried(scheduler):
 
 def test_expired_lease_can_be_reclaimed(scheduler):
     item = candle()
-    scheduler.process(
-        item,
-        lambda _: (_ for _ in ()).throw(RuntimeError("simulate failed worker")),
-        now_utc=NOW,
-    ) if False else None
-
     with scheduler.store.session() as session:
         session.add(
             CompletedCandleJob(
