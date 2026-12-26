@@ -85,10 +85,12 @@ def calculate(
     bars=None,
     spreads=None,
     *,
+    symbol="EURUSD",
     evaluated_at_utc=START + timedelta(hours=20),
 ):
     default_observations, default_bars, default_spreads = make_inputs()
     return calculate_layer1_feature_batch(
+        symbol=symbol,
         timeframe=Layer1Timeframe.MICRO,
         evaluated_at_utc=evaluated_at_utc,
         price_observations=default_observations if observations is None else observations,
@@ -103,6 +105,7 @@ def test_orchestrator_returns_all_39_features_in_catalog_order():
     result = calculate(observations, bars, spreads)
 
     assert isinstance(result, Layer1FeatureBatch)
+    assert result.symbol == "EURUSD"
     assert result.timeframe is Layer1Timeframe.MICRO
     assert len(result.feature_values) == 39
     assert tuple(item.feature_id for item in result.feature_values) == tuple(
@@ -188,6 +191,7 @@ def test_invalid_batch_metadata_is_rejected():
     result = calculate()
     with pytest.raises(Layer1FeaturePipelineError, match="timeframe"):
         Layer1FeatureBatch(
+            symbol="EURUSD",
             timeframe="micro",
             evaluated_at_utc=result.evaluated_at_utc,
             reference_time_utc=result.reference_time_utc,
@@ -203,11 +207,61 @@ def test_feature_batch_rejects_mutable_or_incomplete_feature_payloads():
     result = calculate()
     with pytest.raises(Layer1FeaturePipelineError, match="canonical order"):
         Layer1FeatureBatch(
+            symbol=result.symbol,
             timeframe=result.timeframe,
             evaluated_at_utc=result.evaluated_at_utc,
             reference_time_utc=result.reference_time_utc,
             available_at_utc=result.available_at_utc,
             feature_values=result.feature_values[:-1],
+            swing_count=result.swing_count,
+            input_bar_count=result.input_bar_count,
+            input_spread_count=result.input_spread_count,
+        )
+
+
+
+def test_spread_availability_is_included_in_feature_batch_availability():
+    observations, bars, spreads = make_inputs()
+    delayed_spreads = (
+        *spreads[:-1],
+        SpreadObservation(
+            timestamp_utc=spreads[-1].timestamp_utc,
+            median_spread=spreads[-1].median_spread,
+            available_at_utc=spreads[-1].available_at_utc + timedelta(minutes=2),
+            quote_count=spreads[-1].quote_count,
+        ),
+    )
+    result = calculate(
+        observations,
+        bars,
+        delayed_spreads,
+        evaluated_at_utc=START + timedelta(hours=20),
+    )
+    assert result.available_at_utc == delayed_spreads[-1].available_at_utc
+
+
+def test_spread_timestamp_must_match_its_price_observation():
+    observations, bars, spreads = make_inputs()
+    shifted = SpreadObservation(
+        timestamp_utc=spreads[-1].timestamp_utc + timedelta(seconds=1),
+        median_spread=spreads[-1].median_spread,
+        available_at_utc=spreads[-1].available_at_utc + timedelta(seconds=1),
+        quote_count=spreads[-1].quote_count,
+    )
+    with pytest.raises(Layer1FeaturePipelineError, match="align with price observation"):
+        calculate(observations, bars, (*spreads[:-1], shifted))
+
+
+def test_feature_batch_requires_a_normalized_instrument_symbol():
+    result = calculate()
+    with pytest.raises(Layer1FeaturePipelineError, match="instrument identifier"):
+        Layer1FeatureBatch(
+            symbol="",
+            timeframe=result.timeframe,
+            evaluated_at_utc=result.evaluated_at_utc,
+            reference_time_utc=result.reference_time_utc,
+            available_at_utc=result.available_at_utc,
+            feature_values=result.feature_values,
             swing_count=result.swing_count,
             input_bar_count=result.input_bar_count,
             input_spread_count=result.input_spread_count,
