@@ -156,6 +156,18 @@ class RiskAccountSnapshot(BaseModel):
     as_of_utc: datetime
 
     @field_validator(
+        "daily_trade_count",
+        "open_position_count",
+        "open_order_count",
+        mode="before",
+    )
+    @classmethod
+    def reject_boolean_counters(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("account counters must be integers, not booleans")
+        return value
+
+    @field_validator(
         "balance",
         "equity",
         "session_start_equity",
