@@ -109,7 +109,6 @@ class CandleIngestResult(BaseModel):
     quality_events: list[str] = Field(default_factory=list)
 
 
-
 class QuoteTickEvent(BaseModel):
     """Canonical bid/ask quote tick; locked quotes are valid, crossed quotes are not."""
 
@@ -206,9 +205,6 @@ class MarketCandle(Base):
     source_timestamp: Mapped[str | None] = mapped_column(String(100), nullable=True)
     source_timezone: Mapped[str | None] = mapped_column(String(100), nullable=True)
     ingested_at: Mapped[str] = mapped_column(String(40), nullable=False)
-
-
-
 
 
 class MarketQuote(Base):
