@@ -321,6 +321,21 @@ def test_layer4_authorization_identity_is_content_addressed():
     authorization = evaluate().authorization
     values = authorization.model_dump()
     values["quantity"] = Decimal("0.46")
+    values["risk_amount_account"] = (
+        Decimal("0.46")
+        * abs(authorization.limit_price - authorization.stop_loss_price)
+        * authorization.contract_size
+        * authorization.quote_to_account_rate
+    )
+    values["notional_amount_account"] = (
+        Decimal("0.46")
+        * authorization.limit_price
+        * authorization.contract_size
+        * authorization.quote_to_account_rate
+    )
+    values["margin_required_account"] = (
+        values["notional_amount_account"] * authorization.margin_rate
+    )
 
     with pytest.raises(ValueError, match="authorization ID"):
         type(authorization)(**values)
