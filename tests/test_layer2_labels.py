@@ -1,0 +1,203 @@
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+
+from hats_api.layer1.contracts import DirectionClass, MarketStructureClass
+from hats_api.layer2.contracts import MarketPhase, PhaseDirection
+from hats_api.layer2.labels import (
+    PhaseLabelBar,
+    PhaseLabelConfig,
+    PhaseLabelContext,
+    PhaseLabelCosts,
+    PhaseLabelError,
+    label_market_phase,
+)
+
+
+REFERENCE = datetime(2026, 1, 5, 9, tzinfo=UTC)
+SESSION = "broker-session-2026-01-05"
+COSTS = PhaseLabelCosts(
+    spread=Decimal("0.00005"),
+    commission=Decimal("0.00001"),
+    slippage=Decimal("0.00004"),
+)
+
+
+def context(**overrides):
+    payload = {
+        "symbol": "EURUSD",
+        "source": "test-feed",
+        "reference_time_utc": REFERENCE,
+        "session_id": SESSION,
+        "close": Decimal("1.10000"),
+        "atr": Decimal("0.00100"),
+        "market_structure": MarketStructureClass.TRENDING,
+        "direction": DirectionClass.BULLISH,
+        "range_high": Decimal("1.10500"),
+        "range_low": Decimal("1.09500"),
+        "range_position": Decimal("0.50"),
+        "pullback_depth_atr": Decimal("0.10"),
+    }
+    payload.update(overrides)
+    return PhaseLabelContext(**payload)
+
+
+def bars(*, highs, lows, session_id=SESSION):
+    return tuple(
+        PhaseLabelBar(
+            close_time_utc=REFERENCE + timedelta(hours=index + 1),
+            high=Decimal(high),
+            low=Decimal(low),
+            close=Decimal(high),
+            session_id=session_id,
+        )
+        for index, (high, low) in enumerate(zip(highs, lows, strict=True))
+    )
+
+
+def test_trend_continuation_label_requires_cost_adjusted_target_before_stop():
+    future = bars(
+        highs=["1.10030", "1.10110", "1.10120", "1.10130"],
+        lows=["1.09980", "1.10000", "1.10020", "1.10030"],
+    )
+
+    result = label_market_phase(context(), future, costs=COSTS)
+
+    assert result.phase is MarketPhase.TREND_CONTINUATION
+    assert result.direction is PhaseDirection.BULLISH
+    assert result.reason == "net_edge_target_reached_before_adverse_barrier"
+
+
+def test_trend_pullback_uses_only_reference_time_pullback_depth():
+    future = bars(
+        highs=["1.10030", "1.10110", "1.10120", "1.10130"],
+        lows=["1.09980", "1.10000", "1.10020", "1.10030"],
+    )
+
+    result = label_market_phase(
+        context(pullback_depth_atr=Decimal("0.50")),
+        future,
+        costs=COSTS,
+    )
+
+    assert result.phase is MarketPhase.TREND_PULLBACK
+
+
+def test_breakout_label_requires_follow_through():
+    future = bars(
+        highs=["1.10100", "1.10200", "1.10210", "1.10220"],
+        lows=["1.10020", "1.10050", "1.10060", "1.10070"],
+    )
+
+    result = label_market_phase(
+        context(
+            close=Decimal("1.10600"),
+            market_structure=MarketStructureClass.TRANSITIONAL,
+            direction=DirectionClass.NEUTRAL,
+            range_high=Decimal("1.10500"),
+            range_low=Decimal("1.09500"),
+        ),
+        future,
+        costs=COSTS,
+    )
+
+    assert result.phase is MarketPhase.BREAKOUT
+    assert result.direction is PhaseDirection.BULLISH
+
+
+def test_range_rotation_requires_edge_location_and_cost_adjusted_reversion():
+    future = bars(
+        highs=["1.09950", "1.10010", "1.10020", "1.10030"],
+        lows=["1.09820", "1.09850", "1.09900", "1.09920"],
+    )
+
+    result = label_market_phase(
+        context(
+            close=Decimal("1.09850"),
+            market_structure=MarketStructureClass.RANGING,
+            direction=DirectionClass.NEUTRAL,
+            range_high=Decimal("1.10200"),
+            range_low=Decimal("1.09800"),
+            range_position=Decimal("0.125"),
+        ),
+        future,
+        costs=COSTS,
+    )
+
+    assert result.phase is MarketPhase.RANGE_ROTATION
+    assert result.direction is PhaseDirection.BULLISH
+
+
+def test_mid_range_is_explicit_no_trade():
+    future = bars(
+        highs=["1.10020", "1.10030", "1.10040", "1.10050"],
+        lows=["1.09980", "1.09970", "1.09960", "1.09950"],
+    )
+
+    result = label_market_phase(
+        context(
+            market_structure=MarketStructureClass.RANGING,
+            direction=DirectionClass.NEUTRAL,
+        ),
+        future,
+        costs=COSTS,
+    )
+
+    assert result.phase is MarketPhase.NO_TRADE
+    assert result.reason == "range_midpoint_has_no_clear_rotation_edge"
+
+
+def test_same_bar_target_stop_ambiguity_is_conservatively_no_trade():
+    future = bars(
+        highs=["1.10100", "1.10020", "1.10020", "1.10020"],
+        lows=["1.09900", "1.09980", "1.09980", "1.09980"],
+    )
+
+    result = label_market_phase(context(), future, costs=COSTS)
+
+    assert result.phase is MarketPhase.NO_TRADE
+    assert result.reason == "ambiguous_same_bar_barrier"
+
+
+def test_incomplete_or_cross_session_horizons_are_excluded():
+    incomplete = label_market_phase(
+        context(),
+        bars(highs=["1.10010"], lows=["1.09990"]),
+        costs=COSTS,
+    )
+    assert incomplete.phase is None
+    assert incomplete.reason == "incomplete_forward_horizon"
+
+    cross_session = label_market_phase(
+        context(),
+        bars(
+            highs=["1.10010", "1.10020", "1.10030", "1.10040"],
+            lows=["1.09990", "1.09980", "1.09970", "1.09960"],
+            session_id="next-broker-session",
+        ),
+        costs=COSTS,
+    )
+    assert cross_session.phase is None
+    assert cross_session.reason == "forward_horizon_crosses_broker_session"
+
+
+def test_future_bars_must_be_strictly_ordered_after_reference():
+    invalid = (
+        PhaseLabelBar(
+            close_time_utc=REFERENCE,
+            high=Decimal("1.10100"),
+            low=Decimal("1.09900"),
+            close=Decimal("1.10000"),
+            session_id=SESSION,
+        ),
+    ) * 4
+    with pytest.raises(PhaseLabelError, match="strictly after"):
+        label_market_phase(context(), invalid, costs=COSTS)
+
+
+def test_phase_label_config_rejects_invalid_thresholds():
+    with pytest.raises(PhaseLabelError, match="horizon_bars"):
+        PhaseLabelConfig(horizon_bars=0)
+    with pytest.raises(PhaseLabelError, match="range_edge_fraction"):
+        PhaseLabelConfig(range_edge_fraction=Decimal("0.5"))
