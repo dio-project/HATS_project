@@ -25,6 +25,12 @@ from hats_api.layer2.inference import (
     PhaseInferenceError,
     PhaseModelAdapter,
 )
+from hats_api.layer2.labeling import (
+    BrokerSessionResolver,
+    PhaseLabelBuildResult,
+    PhaseLabelingError,
+    PhaseLabelingService,
+)
 from hats_api.layer2.labels import (
     PhaseLabelBar,
     PhaseLabelConfig,
@@ -53,6 +59,7 @@ from hats_api.layer2.persistence import (
 
 __all__ = [
     "PHASE_FEATURES",
+    "BrokerSessionResolver",
     "CatBoostPhaseModelAdapter",
     "Layer2InferenceService",
     "Layer2PersistenceConflict",
@@ -67,6 +74,9 @@ __all__ = [
     "PhaseDecisionPolicy",
     "PhaseDirection",
     "PhaseInferenceError",
+    "PhaseLabelBuildResult",
+    "PhaseLabelingError",
+    "PhaseLabelingService",
     "PhaseLabelBar",
     "PhaseLabelConfig",
     "PhaseLabelContext",
