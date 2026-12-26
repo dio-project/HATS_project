@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from fastapi.testclient import TestClient
 
-import hats_api.main as main
+from hats_api import main
 from hats_api.inference import ValidatedModelInput
 from hats_api.layer1.contracts import (
     AssessmentAvailability,
