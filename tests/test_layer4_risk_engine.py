@@ -210,6 +210,10 @@ def test_layer4_authorizes_bounded_quantity_and_owns_protective_prices():
             {"equity": Decimal("9700")},
             "daily_drawdown_limit_reached",
         ),
+        (
+            {"aggregate_open_risk_account_currency": Decimal(300)},
+            "daily_drawdown_limit_reached",
+        ),
         ({"current_leverage": Decimal(3)}, "maximum_leverage_reached"),
     ],
 )
