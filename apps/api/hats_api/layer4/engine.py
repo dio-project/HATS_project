@@ -170,6 +170,13 @@ class Layer4ExitPlanner:
                 None,
                 "position_quantity_not_aligned_to_broker_step",
             )
+        if now < session.session_open_utc:
+            return Layer4ExitPlanDecision(
+                None,
+                False,
+                session.session_open_utc,
+                "wait_for_session_open_to_close_carried_position",
+            )
         if now >= session.session_close_utc:
             return Layer4ExitPlanDecision(
                 None,
