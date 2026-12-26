@@ -210,6 +210,10 @@ def _validate_inputs(
             raise Layer1FeaturePipelineError(
                 "spread summaries must align with price observation timestamps"
             )
+        if spread.available_at_utc > observation.available_at_utc:
+            raise Layer1FeaturePipelineError(
+                "price observation cannot be available before its spread summary"
+            )
         if spread.available_at_utc > evaluated_at_utc:
             raise Layer1FeaturePipelineError(
                 "spread summary is not available at evaluation time"
