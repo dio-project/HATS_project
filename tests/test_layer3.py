@@ -914,3 +914,22 @@ def test_layer3_cancels_working_proposal_when_layer2_abstains():
 
     assert cancellation.status is Layer3CancellationStatus.CANCEL_REMAINDER
     assert Layer3CancelReason.PHASE_CHANGED in cancellation.reasons
+
+
+
+def test_layer3_shadow_model_can_only_emit_non_executable_abstention():
+    context = make_context()
+    shadow_manifest = make_model_manifest(
+        state=Layer3ModelState.SHADOW,
+        approved_at_utc=None,
+    )
+    decision = infer_layer3_proposal(
+        context,
+        predictor=FakeLayer3Predictor(shadow_manifest),
+        policy=make_policy(),
+        allow_shadow=True,
+    )
+
+    assert decision.status is Layer3DecisionStatus.ABSTAINED
+    assert decision.proposal is None
+    assert "shadow_model_non_executable" in decision.reasons
