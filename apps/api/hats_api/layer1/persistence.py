@@ -272,6 +272,10 @@ class Layer1AssessmentStore:
                 raise Layer1PersistenceError(
                     "transition event assessments must be chronologically ordered"
                 )
+            if previous_record.available_at_utc > current_record.available_at_utc:
+                raise Layer1PersistenceError(
+                    "transition event assessment availability must be monotonic"
+                )
             if (
                 current_record.reference_time_utc != event.reference_time_utc.isoformat()
                 or current_record.available_at_utc != event.available_at_utc.isoformat()
