@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Protocol
@@ -55,6 +56,9 @@ class CandleRangeSource(Protocol):
     ) -> list[dict]: ...
 
 
+DEFAULT_PHASE_LABEL_CONFIG = PhaseLabelConfig()
+
+
 class PhaseLabelingError(RuntimeError):
     """Raised when canonical market data cannot safely produce a phase label."""
 
@@ -87,7 +91,7 @@ def _datetime(value: object, name: str) -> datetime:
         result = value
     elif isinstance(value, str):
         try:
-            result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            result = datetime.fromisoformat(value)
         except ValueError as exc:
             raise PhaseLabelingError(f"{name} is not a valid ISO timestamp") from exc
     else:
@@ -129,7 +133,7 @@ class PhaseLabelingService:
         model_contract: ModelInputContract,
         session_resolver: BrokerSessionResolver,
         *,
-        label_config: PhaseLabelConfig = PhaseLabelConfig(),
+        label_config: PhaseLabelConfig = DEFAULT_PHASE_LABEL_CONFIG,
         prior_lookback_bars: int = 20,
     ) -> None:
         if not callable(getattr(market_data, "get_candles_range", None)):
@@ -245,7 +249,7 @@ class PhaseLabelingService:
             prior_closes.append(closed)
         if any(
             current - previous != timedelta(hours=1)
-            for previous, current in zip(prior_closes, prior_closes[1:])
+            for previous, current in pairwise(prior_closes)
         ) or prior_closes[-1] != reference:
             return PhaseLabelBuildResult(None, None, "prior_20_bar_context_is_not_contiguous")
 
