@@ -522,8 +522,8 @@ def _close_identity(value: IntradayCloseDecision) -> dict[str, object]:
 class Layer4RiskDecision(ImmutableLayer4Model):
     decision_id: str = Field(pattern=r"^[0-9a-f]{64}$")
     proposal_id: str = Field(pattern=r"^[0-9a-f]{64}$")
-    account_snapshot_id: str
-    policy_version: str
+    account_snapshot_id: str = Field(min_length=1, max_length=150)
+    policy_version: str = Field(min_length=1, max_length=100)
     status: Layer4RiskStatus Layer4Authorization | None
     reasons: tuple[Layer4VetoReason, ...]
     evaluated_at_utc: datetime
