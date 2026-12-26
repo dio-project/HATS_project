@@ -130,6 +130,10 @@ class Layer2FeatureVector(ImmutableLayer2Model):
             {
                 "schema_version": self.schema_version,
                 "assessment_id": self.source_assessment_id,
+                "symbol": self.symbol,
+                "reference_time_utc": self.reference_time_utc.isoformat(),
+                "available_at_utc": self.available_at_utc.isoformat(),
+                "feature_set_version": self.layer1_feature_set_version,
                 "values": {
                     key: format(value, "f")
                     for key, value in sorted(self.values.items())
