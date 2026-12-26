@@ -136,7 +136,6 @@ def test_feature_batch_history_is_chronological_and_scoped(stores):
         symbol="eurusd",
         source="dukascopy",
         timeframe=Layer1Timeframe.MICRO,
-        source="dukascopy",
     )
     assert history == [first, later]
 
@@ -164,6 +163,7 @@ def test_completed_candle_processor_persists_once(stores):
     assert feature_store.get_history(
         symbol="EURUSD",
         timeframe=Layer1Timeframe.MICRO,
+        source="dukascopy",
     ) == [batch]
 
 
@@ -183,6 +183,7 @@ def test_completed_candle_processor_rejects_mismatched_reference(stores):
     assert feature_store.get_history(
         symbol="EURUSD",
         timeframe=Layer1Timeframe.MICRO,
+        source="dukascopy",
     ) == []
 
 
