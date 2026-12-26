@@ -626,6 +626,16 @@ def make_layer4_authorized_decision(authorization, *, evaluated_at):
         "authorization_id": authorization.authorization_id,
         "reasons": (),
         "evaluated_at_utc": evaluated_at.isoformat(),
+        "intraday_close_decision": {
+            "status": close_decision.status.value,
+            "block_new_entries": close_decision.block_new_entries,
+            "cancel_pending_entry_ids": close_decision.cancel_pending_entry_ids,
+            "close_position_ids": close_decision.close_position_ids,
+            "reconcile_required": close_decision.reconcile_required,
+            "close_deadline_utc": None,
+            "escalation": close_decision.escalation.value,
+            "reason": close_decision.reason,
+        },
     }
     decision_id = hashlib.sha256(
         json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
