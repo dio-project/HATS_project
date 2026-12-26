@@ -108,6 +108,7 @@ def test_orchestrator_returns_all_39_features_in_catalog_order():
 
     assert isinstance(result, Layer1FeatureBatch)
     assert result.symbol == "EURUSD"
+    assert result.source == "test-source"
     assert result.timeframe is Layer1Timeframe.MICRO
     assert len(result.feature_values) == 39
     assert tuple(item.feature_id for item in result.feature_values) == tuple(
