@@ -88,7 +88,7 @@ class MidpointOHLC:
             raise MarketPrimitiveError("bar high must be >= open, close, and low")
         if self.low > min(self.open, self.close, self.high):
             raise MarketPrimitiveError("bar low must be <= open, close, and high")
-        if isinstance(self.observation_count, bool) or self.observation_count < 1:
+        if (\n            isinstance(self.observation_count, bool)\n            or not isinstance(self.observation_count, int)\n            or self.observation_count < 1\n        ):
             raise MarketPrimitiveError("bar observation_count must be positive")
 
 
