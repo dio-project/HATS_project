@@ -72,6 +72,20 @@ break persistence runs. A fully flat window yields zero for all six numeric
 features. Feature definitions are versioned independently from existing
 core-v1 feature snapshots; those snapshots are not reinterpreted in place.
 
+## Rolling statistics primitives
+
+The hats_api.layer1.rolling_primitives module provides exact-window Decimal
+statistics for causal feature calculations:
+
+- Complete trailing windows only; insufficient history raises an explicit
+  error and no shortened window is emitted.
+- Median uses the middle order statistic or the arithmetic mean of the middle
+  pair.
+- Median absolute deviation is the unscaled MAD about the sample median.
+- Population standard deviation uses ddof=0.
+- Rolling median, MAD, and standard deviation return one value per complete
+  trailing window. Inputs reject binary floats and non-finite values.
+
 ## Canonical market-data primitives
 
 The hats_api.layer1.market_primitives module provides immutable quote and
