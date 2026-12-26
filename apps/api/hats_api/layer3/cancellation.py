@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from hats_api.layer2.contracts import PhaseDecisionStatus
 from hats_api.layer3.contracts import (
     Layer3CancellationDecision,
     Layer3CancellationPolicy,
@@ -48,7 +49,7 @@ def evaluate_proposal_cancellation(
     if policy.cancel_at_session_close and now >= current_context.session_close_utc:
         reasons.append(Layer3CancelReason.SESSION_CLOSED)
     if (
-        current_context.phase_decision.status.value != "published"
+        current_context.phase_decision.status is not PhaseDecisionStatus.PUBLISHED
         or current_context.phase_decision.published_phase is None
         or (
             policy.cancel_if_phase_changes
