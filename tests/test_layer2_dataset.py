@@ -37,6 +37,9 @@ def model_input(reference):
 
 def label(reference, *, phase=MarketPhase.TREND_CONTINUATION, horizon_hours=4):
     return PhaseLabelResult(
+        symbol="EURUSD",
+        source="feed-a",
+        session_id="broker-session",
         phase=phase,
         direction=PhaseDirection.BULLISH,
         reason="test_label",
@@ -52,6 +55,7 @@ def example(reference, *, label_end=None, phase=MarketPhase.TREND_CONTINUATION):
     return PhaseTrainingExample(
         symbol="EURUSD",
         source="feed-a",
+        session_id="broker-session",
         reference_time_utc=reference,
         label_end_utc=label_end or reference + timedelta(hours=4),
         features={name: Decimal("0.1") for name in PHASE_FEATURES},
@@ -118,9 +122,31 @@ def test_training_example_rejects_noncanonical_features():
         PhaseTrainingExample(
             symbol="EURUSD",
             source="feed-a",
+            session_id="broker-session",
             reference_time_utc=BASE,
             label_end_utc=BASE + timedelta(hours=4),
             features={"return_1": Decimal("0.1")},
             label=MarketPhase.NO_TRADE,
             direction=PhaseDirection.NEUTRAL,
         )
+
+
+
+def test_builder_rejects_cross_symbol_or_source_label_join():
+    reference = BASE + timedelta(days=1)
+    foreign = label(reference)
+    foreign = PhaseLabelResult(
+        symbol="GBPUSD",
+        source=foreign.source,
+        session_id=foreign.session_id,
+        phase=foreign.phase,
+        direction=foreign.direction,
+        reason=foreign.reason,
+        reference_time_utc=foreign.reference_time_utc,
+        horizon_end_utc=foreign.horizon_end_utc,
+        evaluated_future_bars=foreign.evaluated_future_bars,
+        gross_target_distance=foreign.gross_target_distance,
+        maximum_adverse_distance=foreign.maximum_adverse_distance,
+    )
+    with pytest.raises(PhaseDatasetError, match="symbol, source"):
+        build_phase_training_example(model_input(reference), foreign)
