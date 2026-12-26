@@ -17,8 +17,12 @@ The pipeline remains strictly hierarchical:
    phase and must still evaluate its own execution conditions.
 4. Layer 4 independently authorizes or vetoes every order.
 
-A missing, stale, misaligned, neutral, or degraded Layer 1 directional result
-cannot support a directional Layer 2 phase. Such a prediction abstains.
+A missing, stale, misaligned, neutral, or degraded required Layer 1 Micro
+dimension cannot support a directional Layer 2 phase. Trend phases require a
+trending structure and at least moderate trend strength; range rotation
+requires a ranging structure and non-high volatility; breakout requires a
+transitional structure. Deteriorating/unstable environments and extreme
+volatility veto every directional phase. Such predictions abstain.
 Abstention is never permission to trade.
 
 ## Phase taxonomy
@@ -36,7 +40,8 @@ The model has five mutually exclusive classes:
 Direction is not duplicated into phase labels. All directional phases,
 including range rotation, must align with the eligible Layer 1 Micro direction.
 The labeler infers the expected side from the breakout boundary or range edge
-and emits `no_trade` when that side conflicts with Layer 1. The model never
+and emits `no_trade` when that side conflicts with Layer 1 or the required
+environmental filters are not satisfied. The model never
 has a separate unconstrained direction head.
 
 ## Features and serving
