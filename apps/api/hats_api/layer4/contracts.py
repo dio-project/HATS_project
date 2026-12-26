@@ -52,6 +52,7 @@ class Layer4RiskPolicy(BaseModel):
     take_profit_atr: Decimal = Field(gt=0)
     minimum_reward_risk_ratio: Decimal = Field(gt=0)
     max_entry_drift_atr: Decimal = Field(gt=0)
+    max_limit_offset_atr: Decimal = Field(gt=0)
 
     @field_validator(
         "max_daily_trades",
@@ -79,6 +80,7 @@ class Layer4RiskPolicy(BaseModel):
         "take_profit_atr",
         "minimum_reward_risk_ratio",
         "max_entry_drift_atr",
+        "max_limit_offset_atr",
     )
     @classmethod
     def finite_policy_decimals(cls, value: Decimal, info) -> Decimal:
@@ -105,6 +107,7 @@ class Layer4RiskPolicy(BaseModel):
             "take_profit_atr",
             "minimum_reward_risk_ratio",
             "max_entry_drift_atr",
+            "max_limit_offset_atr",
         )
         integer_fields = (
             "max_daily_trades",
