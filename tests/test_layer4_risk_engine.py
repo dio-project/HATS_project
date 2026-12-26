@@ -848,3 +848,15 @@ def test_layer4_independently_caps_limit_offset():
     )
     assert decision.authorized is False
     assert "maximum_limit_offset_exceeded" in decision.veto_reasons
+
+
+
+def test_exit_policy_requires_explicit_slippage_and_emergency_fallback(monkeypatch):
+    monkeypatch.setenv("HATS_L4_EXIT_MAXIMUM_SLIPPAGE_PRICE", "0.00020")
+    monkeypatch.setenv("HATS_L4_EXIT_EMERGENCY_MARKET_EXIT_LEAD_SECONDS", "300")
+    monkeypatch.setenv("HATS_L4_EXIT_EMERGENCY_MARKET_EXIT_ENABLED", "true")
+    assert Layer4ExitPolicy.from_env() == exit_policy()
+
+    monkeypatch.setenv("HATS_L4_EXIT_EMERGENCY_MARKET_EXIT_ENABLED", "false")
+    with pytest.raises(ValueError, match="explicitly enabled"):
+        Layer4ExitPolicy.from_env()
