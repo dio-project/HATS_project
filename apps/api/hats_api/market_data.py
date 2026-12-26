@@ -259,7 +259,7 @@ class CompletedCandleOutboxRecord(Base):
 
     __tablename__ = "completed_candle_outbox"
     __table_args__ = (
-        Index("ix_completed_candle_outbox_status_created", "status", "created_at_utc"),
+        Index("ix_completed_candle_outbox_status_available", "status", "available_at_utc", "created_at_utc"),
     )
 
     event_key: Mapped[str] = mapped_column(String(64), primary_key=True)
