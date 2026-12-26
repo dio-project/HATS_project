@@ -402,11 +402,16 @@ idempotent, while conflicting payloads are rejected. Out-of-order and stale
 quotes are retained with explicit quality events; future timestamps beyond
 the allowed clock-skew window are rejected.
 
-The quote API exposes source-specific bounded half-open time-range retrieval
-and per-instrument/per-source freshness health. Retrieval probes one row beyond
-the requested limit and raises an explicit error instead of returning a
-silently truncated quote sequence; callers must split oversized ranges until
-a paginated reader is implemented. Quote freshness has a separate
+The quote API exposes source-specific bounded half-open time-range retrieval,
+stable keyset pagination, and per-instrument/per-source freshness health. The
+original bounded retrieval endpoint probes one row beyond its limit and fails
+rather than silently truncating. The paginated endpoint uses an immutable
+quote-key cursor and deterministic timestamp/sequence/key ordering;
+`iter_quotes` consumes bounded pages without offset drift. A multi-page read
+is not a transactionally consistent snapshot if late-arriving quotes are
+inserted into an already-read range, so replay/backfill callers should use a
+fixed ingestion watermark or pause ingestion when snapshot consistency is
+required. Quote freshness has a separate
 threshold from candle staleness; until that threshold is explicitly configured,
 quote health reports UNCONFIGURED and is not trading-input eligible. Volume is
 intentionally not inferred or stored as traded Forex volume.
