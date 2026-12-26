@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+import re
 from typing import Sequence
 
 from hats_api.layer1.contracts import DirectionClass, MarketStructureClass
@@ -76,10 +77,15 @@ class PhaseLabelContext:
     pullback_depth_atr: Decimal
 
     def __post_init__(self) -> None:
-        symbol = self.symbol.strip().upper()
-        source = self.source.strip()
+        symbol = self.symbol.strip().upper() if isinstance(self.symbol, str) else ""
+        source = self.source.strip() if isinstance(self.source, str) else ""
         session = self.session_id.strip() if isinstance(self.session_id, str) else ""
-        if len(symbol) < 3 or len(symbol) > 20 or not source or not session:
+        if (
+            not re.fullmatch(r"[A-Z0-9._-]{3,20}", symbol)
+            or not source
+            or len(source) > 100
+            or not session
+        ):
             raise PhaseLabelError("context requires a valid symbol, source, and session")
         object.__setattr__(self, "symbol", symbol)
         object.__setattr__(self, "source", source)
