@@ -38,7 +38,7 @@ def make_prediction(confidence=Decimal("0.80")):
     return classify_phase(
         model_input,
         probabilities=probabilities,
-        direction=DirectionClass.BULLISH,
+        layer1_assessment=layer1_context(model_input),
         model_artifact_sha256="c" * 64,
         policy=PhaseDecisionPolicy(
             minimum_confidence=Decimal("0.60"),
@@ -78,3 +78,41 @@ def test_phase_store_rejects_same_model_identity_with_changed_payload(phase_stor
 def test_phase_history_limit_is_validated(phase_store):
     with pytest.raises(ValueError, match="limit"):
         phase_store.get_history("EURUSD", "feed-a", limit=0)
+
+
+
+def layer1_context(model_snapshot, direction=DirectionClass.BULLISH):
+    from hats_api.layer1.contracts import (
+        AssessmentAvailability,
+        DimensionAssessment,
+        FeatureEligibility,
+        Layer1Assessment,
+        Layer1Timeframe,
+        MarketDimension,
+    )
+
+    confidence = Decimal("0.80")
+    remainder = Decimal("0.10")
+    values = {item.value: remainder for item in DirectionClass}
+    values[direction.value] = confidence
+    return Layer1Assessment(
+        assessment_id=f"layer1-{model_snapshot.symbol}-{model_snapshot.candle_close_time_utc.isoformat()}",
+        symbol=model_snapshot.symbol,
+        reference_time_utc=model_snapshot.candle_close_time_utc,
+        available_at_utc=NOW,
+        feature_set_version="layer1-candidate-v1",
+        model_bundle_version="layer1-bundle-1",
+        availability=AssessmentAvailability.DEGRADED,
+        dimensions=(
+            DimensionAssessment(
+                dimension=MarketDimension.DIRECTION,
+                timeframe=Layer1Timeframe.MICRO,
+                candidate_class=direction,
+                published_class=direction,
+                class_probabilities=values,
+                confidence=confidence,
+                candidate_margin=Decimal("0.70"),
+                input_quality=FeatureEligibility.ELIGIBLE,
+            ),
+        ),
+    )
