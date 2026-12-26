@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from types import MappingProxyType
@@ -215,6 +215,7 @@ class Layer3FeatureVector(ImmutableLayer3Model):
     schema_version: str = "layer3-entry-v1"
     symbol: str
     source_assessment_id: str
+    layer1_feature_set_version: str
     layer2_decision_id: str
     reference_time_utc: datetime
     available_at_utc: datetime
@@ -287,6 +288,7 @@ class Layer3FeatureVector(ImmutableLayer3Model):
                 "schema_version": self.schema_version,
                 "symbol": self.symbol,
                 "source_assessment_id": self.source_assessment_id,
+                "layer1_feature_set_version": self.layer1_feature_set_version,
                 "layer2_decision_id": self.layer2_decision_id,
                 "reference_time_utc": self.reference_time_utc.isoformat(),
                 "available_at_utc": self.available_at_utc.isoformat(),
