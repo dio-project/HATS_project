@@ -181,7 +181,7 @@ def label_forward_outcome(
         phase = MarketPhase.REVERSAL_TRANSITION
     elif (
         outcome.breakout_confirmed
-        and abs(outcome.net_return_atr) >= policy.breakout_min_move_atr
+        and abs(outcome.trend_aligned_net_return_atr) >= policy.breakout_min_move_atr
         and outcome.range_expansion_ratio >= policy.breakout_min_expansion_ratio
     ):
         phase = MarketPhase.BREAKOUT_TRANSITION
