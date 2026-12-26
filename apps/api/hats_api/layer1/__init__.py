@@ -13,7 +13,6 @@ from hats_api.layer1.classification import (
     ClassificationThresholds,
     classify_dimension,
 )
-
 from hats_api.layer1.contracts import (
     AssessmentAvailability,
     CrossTimeframeAssessment,
