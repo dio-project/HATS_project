@@ -114,7 +114,7 @@ def calculate_direction_features(
             context.prec = 28
             returns = tuple(
                 (current / previous).ln()
-                for previous, current in zip(prices, prices[1:], strict=True)
+                for previous, current in zip(prices[:-1], prices[1:], strict=True)
             )
             net = sum(returns, Decimal(0))
             path = sum((abs(value) for value in returns), Decimal(0))
