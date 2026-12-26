@@ -1,4 +1,5 @@
 """HATS configuration, health, and market-data API."""
+import os
 from datetime import UTC, datetime
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -32,7 +33,28 @@ app.add_middleware(
 
 store = ConfigStore()
 store.initialize()
-market_data = MarketDataService(store)
+def configured_quote_staleness_seconds() -> int | None:
+    """Read the operator-supplied quote freshness threshold without guessing."""
+    raw_value = os.getenv("HATS_MAX_QUOTE_STALENESS_SECONDS")
+    if raw_value is None:
+        return None
+    try:
+        value = int(raw_value)
+    except ValueError as exc:
+        raise RuntimeError(
+            "HATS_MAX_QUOTE_STALENESS_SECONDS must be a positive integer"
+        ) from exc
+    if value <= 0 or str(value) != raw_value.strip():
+        raise RuntimeError(
+            "HATS_MAX_QUOTE_STALENESS_SECONDS must be a positive integer"
+        )
+    return value
+
+
+market_data = MarketDataService(
+    store,
+    max_quote_staleness_seconds=configured_quote_staleness_seconds(),
+)
 feature_pipeline = FeaturePipeline(store)
 
 
