@@ -11,9 +11,9 @@ from hats_api.layer4.contracts import (
     Layer4RiskPolicy,
     ManualBlackoutConfiguration,
     ManualBlackoutWindow,
+    PositionSide,
     RiskAccountSnapshot,
     RiskInstrumentMetadata,
-    PositionSide,
     RiskMarketSnapshot,
 )
 from hats_api.layer4.engine import (
