@@ -580,3 +580,34 @@ def test_quote_staleness_configuration_requires_explicit_positive_integer(monkey
         monkeypatch.setenv("HATS_MAX_QUOTE_STALENESS_SECONDS", invalid)
         with pytest.raises(RuntimeError, match="positive integer"):
             configured_quote_staleness_seconds()
+
+
+def test_completed_candle_handler_runs_after_acceptance_and_on_duplicate_retry():
+    handled = []
+    service = MarketDataService(store, completed_candle_handler=handled.append)
+    item = candle(is_closed=True)
+
+    accepted = service.ingest(item)
+    duplicate = service.ingest(item)
+
+    assert accepted.status == "accepted"
+    assert duplicate.status == "duplicate"
+    assert handled == [item, item]
+
+
+def test_completed_candle_handler_ignores_open_candles_and_conflicts():
+    handled = []
+    service = MarketDataService(store, completed_candle_handler=handled.append)
+    open_item = candle(is_closed=False)
+    service.ingest(open_item)
+    closed_item = candle(is_closed=True)
+    service.ingest(closed_item)
+    conflicting = candle(
+        open_time=closed_item.open_time_utc,
+        close_time=closed_item.close_time_utc,
+        close="1.1005",
+    )
+    result = service.ingest(conflicting)
+
+    assert result.status == "conflict"
+    assert handled == [closed_item]
