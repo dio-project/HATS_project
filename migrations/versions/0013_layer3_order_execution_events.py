@@ -23,6 +23,10 @@ def upgrade() -> None:
         sa.Column("payload_json", sa.Text(), nullable=False),
         sa.Column("payload_digest", sa.String(length=64), nullable=False),
         sa.Column("persisted_at_utc", sa.String(length=40), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["proposal_id"],
+            ["layer3_entry_decisions.proposal_id"],
+        ),
         sa.PrimaryKeyConstraint("sequence_id"),
         sa.UniqueConstraint("event_digest"),
     )
