@@ -241,7 +241,7 @@ def test_invalid_model_probability_distribution_is_rejected():
     with pytest.raises(EnsembleError, match="every target class"):
         prediction(
             ModelFamily.CATBOOST,
-            {"bullish": Decimal("1")},
+            {"bullish": Decimal(1)},
         )
     with pytest.raises(EnsembleError, match="must be Decimal"):
         prediction(
@@ -308,8 +308,8 @@ def test_ensemble_policy_rejects_invalid_weights_and_subsets():
         EnsemblePolicy(
             weights_by_member_set={
                 PAIR: {
-                    ModelFamily.CATBOOST: Decimal("1"),
-                    ModelFamily.LIGHTGBM: Decimal("0"),
+                    ModelFamily.CATBOOST: Decimal(1),
+                    ModelFamily.LIGHTGBM: Decimal(0),
                 }
             }
         )
