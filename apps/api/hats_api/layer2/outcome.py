@@ -27,7 +27,7 @@ def measure_forward_outcome(
     *,
     symbol: str,
     source_assessment_id: str,
-    reference_time_utc,
+    reference_time_utc: datetime,
     trend_direction: DirectionClass,
     future_bars: Sequence[MidpointOHLC],
     expected_interval: timedelta,
@@ -84,6 +84,21 @@ def measure_forward_outcome(
     with localcontext() as context:
         context.prec = 28
         entry = bars[0].open
+        if prior_range_high is not None and not prior_range_low < entry < prior_range_high:
+            raise Layer2OutcomeError("reference entry must lie inside the prior range")
+        if prior_structure_invalidation is not None:
+            if trend_direction is DirectionClass.BULLISH and prior_structure_invalidation >= entry:
+                raise Layer2OutcomeError(
+                    "bullish structure invalidation must be below the reference entry"
+                )
+            if trend_direction is DirectionClass.BEARISH and prior_structure_invalidation <= entry:
+                raise Layer2OutcomeError(
+                    "bearish structure invalidation must be above the reference entry"
+                )
+            if trend_direction is DirectionClass.NEUTRAL:
+                raise Layer2OutcomeError(
+                    "neutral trend cannot define a directional structure invalidation"
+                )
         last_close = bars[-1].close
         highest = max(bar.high for bar in bars)
         lowest = min(bar.low for bar in bars)
