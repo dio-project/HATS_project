@@ -10,9 +10,7 @@ from hats_api.layer2.contracts import MarketPhase, PhasePublicationStatus
 from hats_api.layer2.inference import Layer2InferenceService, PhaseInferenceError
 from hats_api.layer2.model_contract import PHASE_FEATURES, build_phase_model_contract
 
-
 NOW = datetime(2026, 1, 5, 12, tzinfo=UTC)
-
 
 class FakePhaseModel:
     model_id = "phase-model"
