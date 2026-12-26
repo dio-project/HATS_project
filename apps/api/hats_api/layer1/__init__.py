@@ -93,6 +93,14 @@ from hats_api.layer1.persistence import (
     Layer1PersistenceError,
     Layer1PersistenceResult,
 )
+from hats_api.layer1.quote_aggregation import (
+    AvailableQuote,
+    BarInterval,
+    Layer1QuoteInputs,
+    QuoteAggregationError,
+    build_layer1_quote_inputs,
+    quote_observations_from_records,
+)
 from hats_api.layer1.rolling_primitives import (
     RollingPrimitiveError,
     median,
@@ -148,6 +156,8 @@ __all__ = [
     "TREND_STRUCTURE_FEATURE_DEFINITIONS",
     "VOLATILITY_FEATURE_DEFINITIONS",
     "AssessmentAvailability",
+    "AvailableQuote",
+    "BarInterval",
     "CalibrationArtifactStatus",
     "CalibrationError",
     "CalibrationInputKind",
@@ -184,6 +194,7 @@ __all__ = [
     "Layer1PersistenceConflict",
     "Layer1PersistenceError",
     "Layer1PersistenceResult",
+    "Layer1QuoteInputs",
     "Layer1Timeframe",
     "Layer1TransitionError",
     "Layer1TransitionEvent",
@@ -198,6 +209,7 @@ __all__ = [
     "ModelPrediction",
     "PriceObservation",
     "Quote",
+    "QuoteAggregationError",
     "RetracementEpisode",
     "RollingPrimitiveError",
     "SpreadObservation",
