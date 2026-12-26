@@ -190,7 +190,7 @@ class Layer4ExitPlanner:
             - timedelta(seconds=self.exit_policy.emergency_market_exit_lead_seconds)
         )
         emergency = (
-            trigger is ExitTrigger.EMERGENCY_RISK
+            trigger in {ExitTrigger.DAILY_DRAWDOWN, ExitTrigger.EMERGENCY_RISK}
             or now >= emergency_cutoff
         )
         if emergency:
