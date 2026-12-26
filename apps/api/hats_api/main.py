@@ -15,6 +15,7 @@ from hats_api.features import (
     NoClosedCandles,
 )
 from hats_api.layer2.persistence import Layer2PhaseStore
+from hats_api.layer3.persistence import Layer3Store
 from hats_api.market_data import CandleEvent, MarketDataService, QuoteTickEvent
 from hats_api.storage import (
     ConfigStore,
@@ -58,6 +59,7 @@ market_data = MarketDataService(
 )
 feature_pipeline = FeaturePipeline(store)
 layer2_phase_store = Layer2PhaseStore(store)
+layer3_store = Layer3Store(store)
 
 
 def utc_now():
@@ -349,4 +351,50 @@ def get_layer2_phase_history(
             item.model_dump(mode="json")
             for item in layer2_phase_store.get_history(symbol, source, limit=limit)
         ]
+    }
+
+
+
+@app.get("/api/layer3/proposals")
+def get_layer3_proposal_history(
+    symbol: str = Query(min_length=3, max_length=20),
+    source: str = Query(min_length=1, max_length=100),
+    limit: int = Query(default=100, ge=1, le=1000),
+):
+    return {
+        "proposals": [
+            item.model_dump(mode="json")
+            for item in layer3_store.get_history(symbol, source, limit=limit)
+        ]
+    }
+
+
+@app.get("/api/layer3/proposals/{proposal_id}")
+def get_layer3_proposal(proposal_id: str):
+    proposal = layer3_store.get_proposal(proposal_id)
+    if proposal is None:
+        raise HTTPException(status_code=404, detail="Layer 3 proposal not found")
+    return proposal.model_dump(mode="json")
+
+
+@app.get("/api/layer3/orders/{client_order_id}")
+def get_layer3_order(client_order_id: str):
+    order = layer3_store.get_order(client_order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Layer 3 order lifecycle not found")
+    return {
+        "client_order_id": order.client_order_id,
+        "proposal_id": order.proposal_id,
+        "risk_authorization_id": order.risk_authorization_id,
+        "risk_authorization_sha256": order.risk_authorization_sha256,
+        "requested_quantity": str(order.requested_quantity),
+        "filled_quantity": str(order.filled_quantity),
+        "average_fill_price": (
+            str(order.average_fill_price)
+            if order.average_fill_price is not None
+            else None
+        ),
+        "status": order.status.value,
+        "execution_ids": sorted(order.execution_ids),
+        "updated_at_utc": order.updated_at_utc.isoformat(),
     }
