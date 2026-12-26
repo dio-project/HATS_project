@@ -16,7 +16,6 @@ from hats_api.layer1.validation import (
     validate_layer1_feature_history,
 )
 
-
 START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
