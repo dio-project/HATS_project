@@ -120,6 +120,7 @@ def classify_phase(
         raise PhaseClassificationError("layer1_assessment must be Layer1Assessment")
     if (
         layer1_assessment.symbol != model_input.symbol.strip().upper()
+        or layer1_assessment.source != model_input.source
         or layer1_assessment.reference_time_utc
         != model_input.candle_close_time_utc.astimezone(UTC)
     ):
