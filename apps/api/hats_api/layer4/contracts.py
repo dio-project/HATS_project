@@ -153,6 +153,7 @@ class RiskAccountSnapshot(BaseModel):
     balance: Decimal
     equity: Decimal
     session_start_equity: Decimal
+    aggregate_open_risk_account_currency: Decimal = Field(ge=0)
     available_margin: Decimal
     current_leverage: Decimal
     daily_trade_count: int = Field(ge=0)
@@ -178,6 +179,7 @@ class RiskAccountSnapshot(BaseModel):
         "balance",
         "equity",
         "session_start_equity",
+        "aggregate_open_risk_account_currency",
         "available_margin",
         "current_leverage",
     )
