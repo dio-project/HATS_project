@@ -11,7 +11,8 @@ from hats_api.layer1.feature_persistence import (
 )
 from hats_api.layer1.feature_pipeline import Layer1FeatureBatch
 from hats_api.market_data import CandleEvent
-from hats_api.market_data import CandleEvent\nfrom hats_api.layer1.scheduling import (
+from hats_api.market_data import CandleEvent
+from hats_api.layer1.scheduling import (
     CandleJobResult,
     CompletedCandle,
     CompletedCandleScheduler,
