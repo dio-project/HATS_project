@@ -578,7 +578,13 @@ class MarketDataService:
         limit: int = 100000,
     ) -> list[dict]:
         """Return ordered quotes from the half-open interval [start, end)."""
+        if not isinstance(symbol, str):
+            raise TypeError("symbol must be a string")
         normalized_symbol = symbol.strip().upper()
+        if not normalized_symbol:
+            raise ValueError("symbol must not be empty")
+        if not isinstance(start_time_utc, datetime) or not isinstance(end_time_utc, datetime):
+            raise TypeError("quote range bounds must be datetimes")
         start = start_time_utc
         end = end_time_utc
         if start.tzinfo is None or start.utcoffset() is None:
@@ -589,7 +595,7 @@ class MarketDataService:
         end_iso = self._iso(end)
         if end <= start:
             raise ValueError("end_time_utc must follow start_time_utc")
-        if not 1 <= limit <= 500000:
+        if isinstance(limit, bool) or not 1 <= limit <= 500000:
             raise ValueError("limit must be between 1 and 500000")
         with self.store.session() as session:
             rows = session.scalars(
@@ -627,7 +633,11 @@ class MarketDataService:
         with self.store.session() as session:
             latest = session.scalar(
                 select(MarketQuote)
-                .order_by(MarketQuote.ingested_at.desc())
+                .order_by(
+                    MarketQuote.timestamp_utc.desc(),
+                    MarketQuote.sequence.desc(),
+                    MarketQuote.quote_key.desc(),
+                )
                 .limit(1)
             )
             if latest is None:
