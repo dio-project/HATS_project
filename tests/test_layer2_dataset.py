@@ -79,7 +79,7 @@ def test_builder_joins_only_matching_matured_labels():
 
 
 def test_builder_rejects_feature_label_timestamp_mismatch():
-    with pytest.raises(PhaseDatasetError, match="timestamps must match"):
+    with pytest.raises(PhaseDatasetError, match="reference timestamp must match"):
         build_phase_training_example(
             model_input(BASE),
             label(BASE + timedelta(hours=1)),
