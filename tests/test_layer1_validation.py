@@ -19,7 +19,14 @@ from hats_api.layer1.validation import (
 START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def make_batch(*, start=START, timeframe=Layer1Timeframe.MICRO, available_delay=0, evaluation_delay=0):
+def make_batch(
+    *,
+    start=START,
+    timeframe=Layer1Timeframe.MICRO,
+    available_delay=0,
+    evaluation_delay=0,
+    config=None,
+):
     observations = tuple(
         PriceObservation(
             timestamp_utc=start + timedelta(hours=index + 1),
@@ -37,7 +44,8 @@ def make_batch(*, start=START, timeframe=Layer1Timeframe.MICRO, available_delay=
         + timedelta(seconds=evaluation_delay),
         price_observations=observations,
         midpoint_bars=(),
-        config=Layer1FeatureConfig(
+        config=config
+        or Layer1FeatureConfig(
             direction_lookback_bars=2,
             trend_lookback_bars=2,
             retracement_lookback_episodes=1,
@@ -78,6 +86,8 @@ def test_chronological_feature_history_passes_explicit_quality_policy():
     assert report.chronological is True
     assert report.batch_count == 2
     assert len(report.feature_coverage_by_id) == 39
+    assert len(report.feature_versions_by_id) == 39
+    assert len(report.feature_config_digest) == 64
     assert report.maximum_availability_lag_seconds == 0
     assert report.maximum_evaluation_lag_seconds == 0
 
@@ -144,3 +154,17 @@ def test_validation_policy_rejects_implicit_or_invalid_thresholds():
         policy(minimum_batch_count=0)
     with pytest.raises(Layer1ValidationError, match="minimum_feature_coverage"):
         policy(minimum_feature_coverage=0.5)
+
+
+
+def test_feature_history_rejects_mixed_feature_configurations():
+    batches = (
+        make_batch(),
+        make_batch(
+            start=START + timedelta(days=1),
+            config=Layer1FeatureConfig(direction_lookback_bars=3),
+        ),
+    )
+
+    with pytest.raises(Layer1ValidationError, match="one feature configuration"):
+        validate_layer1_feature_history(batches, policy=policy())
