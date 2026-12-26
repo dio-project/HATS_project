@@ -173,10 +173,6 @@ class Layer3EntryContext(ImmutableLayer3Model):
 
     @model_validator(mode="after")
     def validate_context(self) -> Layer3EntryContext:
-        if self.phase_decision.status is not PhaseDecisionStatus.PUBLISHED:
-            raise ValueError("Layer 3 requires a published Layer 2 phase")
-        if self.phase_decision.published_phase is None:
-            raise ValueError("Layer 3 requires a resolved Layer 2 phase")
         if (
             self.assessment.symbol != self.phase_decision.symbol
             or self.assessment.assessment_id != self.phase_decision.source_assessment_id
