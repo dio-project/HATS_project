@@ -131,8 +131,8 @@ def test_insufficient_price_history_is_not_shortened_or_filled():
 
 
 def test_spread_history_requires_exact_current_and_prior_windows():
-    source = make_observations()
-    short_spreads = make_spreads(source, ["0.001"] * 8 + ["0.004"])
+    source = make_observations(FACTORS[:2])
+    short_spreads = make_spreads(source, ["0.001"] * len(source))
     result = feature_map(calculate(source, short_spreads))
     assert result["L1.STABILITY.SPREAD_DISPERSION"].missing_reason is MissingReason.INSUFFICIENT_HISTORY
     assert result["L1.STABILITY.SPREAD_SHOCK_FREQUENCY"].missing_reason is MissingReason.INSUFFICIENT_HISTORY
