@@ -195,6 +195,8 @@ class Layer4RiskEngine:
             reasons.append("market_source_mismatch")
         if proposal.tick_size != instrument.tick_size:
             reasons.append("instrument_tick_size_mismatch")
+        if account.account_currency != instrument.account_currency:
+            reasons.append("instrument_account_currency_mismatch")
         if quote_age < 0 or quote_age > self.policy.max_quote_age_seconds:
             reasons.append("market_quote_stale")
         if market.ask <= market.bid:
