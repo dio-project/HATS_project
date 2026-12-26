@@ -85,9 +85,11 @@ result is below minimum quantity, the trade is vetoed.
 
 Layer 4 computes stop-loss and take-profit prices using its own configured ATR
 distances, rounds protective prices conservatively to tick size, and checks
-their geometry. The authorization contains the final quantity, entry, stop,
-target, expected maximum loss, notional, leverage, policy digest, proposal
-digest and broker session identity.
+their geometry. Minimum reward/risk is recalculated after tick rounding and
+round-trip costs; trades that fail the net ratio are vetoed. The authorization
+contains the final quantity, entry, stop, target, expected maximum loss,
+notional, leverage, policy/proposal digests, full account/quote/instrument/
+session snapshot digests and broker session identity.
 
 ## One-time authorization receipt
 
@@ -169,7 +171,9 @@ receipt store and Layer 3 order-lifecycle store.
   digest and the receipt identity, then atomically consumes the receipt.
 - Receipt consumption and lifecycle creation are individually idempotent for
   the same client order ID. If lifecycle persistence fails after receipt
-  consumption, retry with that same ID; a different ID is rejected.
+  consumption, retry with that same ID before the authorization expires; a
+  different ID is rejected. Once a lifecycle exists, later reads/retries
+  return that same lifecycle without creating another one.
 - Layer 3 and Layer 4 stores must share the same `ConfigStore` database
   handle. The service creates an OMS lifecycle only; it does not submit a
   broker command.
@@ -184,8 +188,8 @@ operational components.
 
 The risk policy, deterministic authorization engine, one-time receipt store,
 versioned manual blackout configuration, account/session validation,
-reduce-only IOC exit planner, cost-aware net reward/risk checks, snapshot-auditable deterministic
-authorization receipts, and the idempotent OMS authorization handoff are
-implemented.
+reduce-only IOC exit planner, cost-aware net reward/risk checks,
+snapshot-auditable deterministic authorization receipts, and the idempotent
+OMS authorization handoff are implemented.
 No production policy values are configured, no broker adapter is active, and
 live trading is not enabled.
