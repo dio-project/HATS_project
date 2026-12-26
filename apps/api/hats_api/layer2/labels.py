@@ -7,7 +7,7 @@ trade instructions or proof of profitability.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Sequence
 
@@ -235,12 +235,21 @@ def label_market_phase(
             context, None, PhaseDirection.NEUTRAL,
             "incomplete_forward_horizon", bars,
         )
+    if (
+        context.market_structure is MarketStructureClass.RANGING
+        and not context.range_low <= context.close <= context.range_high
+    ):
+        raise PhaseLabelError("ranging context close must remain inside its prior range")
     previous_time = context.reference_time_utc
     for bar in bars:
         if not isinstance(bar, PhaseLabelBar):
             raise PhaseLabelError("future_bars must contain PhaseLabelBar values")
-        if bar.close_time_utc <= previous_time:
-            raise PhaseLabelError("future bars must be strictly after and ordered from reference")
+        if bar.close_time_utc - previous_time != timedelta(hours=1):
+            return _result(
+                context, None, PhaseDirection.NEUTRAL,
+                "forward_horizon_contains_missing_or_misaligned_1h_bars",
+                bars,
+            )
         previous_time = bar.close_time_utc
     if any(bar.session_id != context.session_id for bar in bars):
         return _result(
