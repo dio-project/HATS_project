@@ -150,10 +150,35 @@ drawdown enforcement and account snapshot freshness. It emits semantic
 flatten/cancel intents only. Operational no-overnight enforcement still
 requires the OMS close dispatcher, broker confirmations and reconciliation.
 
+## OMS authorization handoff
+
+`Layer4OrderAuthorizationService` is the trusted orchestration boundary
+between the persisted Layer 3 proposal, Layer 4 risk engine, one-time risk
+receipt store and Layer 3 order-lifecycle store.
+
+- It loads proposals from the Layer 3 store; callers cannot substitute a
+  different proposal payload at authorization time.
+- It persists only successful Layer 4 authorizations.
+- Before lifecycle creation it reloads and verifies the immutable proposal
+  digest and the receipt identity, then atomically consumes the receipt.
+- Receipt consumption and lifecycle creation are individually idempotent for
+  the same client order ID. If lifecycle persistence fails after receipt
+  consumption, retry with that same ID; a different ID is rejected.
+- Layer 3 and Layer 4 stores must share the same `ConfigStore` database
+  handle. The service creates an OMS lifecycle only; it does not submit a
+  broker command.
+
+Broker account snapshots, instrument conversion metadata, quotes, session
+windows and market-order capabilities must be supplied by trusted broker
+adapters. They must never be accepted as authoritative facts from browser/API
+clients. The broker execution adapter and reconciliation loop remain separate
+operational components.
+
 ## Operational status
 
 The risk policy, deterministic authorization engine, one-time receipt store,
 versioned manual blackout configuration, account/session validation,
-reduce-only IOC exit planner and position-close decision logic are implemented.
+reduce-only IOC exit planner, cost-aware net reward/risk checks, and the
+idempotent OMS authorization handoff are implemented.
 No production policy values are configured, no broker adapter is active, and
 live trading is not enabled.
