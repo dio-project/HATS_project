@@ -3,14 +3,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from hats_api.layer1.feature_persistence import (
     Layer1FeatureBatchStore,
     Layer1FeaturePersistenceResult,
 )
 from hats_api.layer1.feature_pipeline import Layer1FeatureBatch
-from hats_api.layer1.scheduling import (
+from hats_api.market_data import CandleEvent\nfrom hats_api.layer1.scheduling import (
     CandleJobResult,
     CompletedCandle,
     CompletedCandleScheduler,
@@ -50,6 +50,24 @@ class CompletedCandleFeatureProcessor:
         self.scheduler = scheduler
         self.feature_store = feature_store
         self.batch_factory = batch_factory
+
+    def handle_market_candle(self, event: CandleEvent) -> Layer1FeatureProcessingResult:
+        """Adapter suitable for MarketDataService's post-commit candle callback."""
+        if not isinstance(event, CandleEvent):
+            raise TypeError("event must be a CandleEvent")
+        if not event.is_closed:
+            raise Layer1FeatureProcessingError(
+                "only completed market candles may enter Layer 1 processing"
+            )
+        candle = CompletedCandle(
+            symbol=event.symbol,
+            timeframe=event.timeframe,
+            source=event.source,
+            open_time_utc=event.open_time_utc,
+            close_time_utc=event.close_time_utc,
+            is_closed=event.is_closed,
+        )
+        return self.process(candle, now_utc=datetime.now(UTC))
 
     def process(
         self,
