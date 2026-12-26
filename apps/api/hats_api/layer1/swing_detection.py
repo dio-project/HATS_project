@@ -93,7 +93,7 @@ def detect_confirmed_swings(
 ) -> tuple[ConfirmedSwing, ...]:
     """Detect alternating pivots using a fixed log-price reversal threshold.
 
-    The first observation anchors initial direction. A pivot is emitted only
+    The initial running high and low establish direction. A pivot is emitted only
     after a subsequent close reverses by at least the threshold. The final
     unconfirmed extreme is never emitted. Threshold is a natural-log return,
     not a percentage expressed in basis points.
@@ -110,6 +110,8 @@ def detect_confirmed_swings(
 
     swings: list[ConfirmedSwing] = []
     direction: str | None = None
+    initial_low_index = initial_high_index = 0
+    initial_low = initial_high = ordered[0]
     extreme_index = 0
     extreme = ordered[0]
 
