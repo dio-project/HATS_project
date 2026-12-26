@@ -369,6 +369,28 @@ dimension, and timeframe, allowing a downstream event store to enforce
 idempotency during replay. This module validates chronological and availability
 ordering but does not persist events or mutate prior assessments.
 
+## Assessment and event persistence
+
+The `persistence` module stores assessment envelopes and transition events in
+append-only SQLAlchemy tables. Canonical JSON payloads are protected by
+SHA-256 digests. Repeating an identical ID/payload is idempotent; reusing an
+ID with a different payload raises a conflict instead of overwriting history.
+Assessment insertion and its derived transition events can be committed in a
+single transaction. Events reference both source assessments through foreign
+keys.
+
+Historical retrieval filters by symbol, reference time, actual availability,
+assessment availability, and caller-supplied maximum age. It excludes future,
+not-yet-available, stale, and unavailable assessments; the caller still
+selects the latest eligible source independently for each timeframe and
+dimension. Transition events can be read chronologically with an exclusive
+reference-time cursor.
+
+Schema migration `0005_layer1_assessments` creates the append-only tables and
+query indexes. Completed-candle scheduling, automatic event propagation,
+replay orchestration, retention policy, and monitoring are not implemented
+by the persistence store.
+
 ## Implementation sequence
 
 1. Domain contracts and invariant tests.
@@ -376,7 +398,7 @@ ordering but does not persist events or mutate prior assessments.
 3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented.
 4. Approved calibration application, exact-subset probability ensembling, dimension classification, abstention, and publication hysteresis are implemented. Model adapters, training, calibration fitting/validation, and candidate approval remain pending.
 5. Hierarchical cross-timeframe assessment and deterministic transition-event generation are implemented.
-6. Completed-candle orchestration, event persistence, idempotency, replay, and monitoring remain pending.
+6. Append-only assessment/event persistence and idempotency are implemented. Completed-candle scheduling, replay orchestration, retention policy, and monitoring remain pending.
 7. Chronological validation and shadow-mode acceptance.
 
 The existing shared hats_api.features pipeline remains the common
