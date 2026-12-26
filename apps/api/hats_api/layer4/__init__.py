@@ -1,4 +1,4 @@
-"""Layer 4 deterministic risk veto, no-overnight guard and receipts."""
+"""Layer 4 deterministic risk veto, one-time receipts and no-overnight guard."""
 
 from hats_api.layer4.contracts import (
     AccountReconciliationStatus,
