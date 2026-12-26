@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from hats_api.layer1.contracts import Layer1Assessment, ModelFamily
 from hats_api.layer1.market_primitives import MidpointOHLC
-from hats_api.layer2.contracts import Layer2PhaseDecision, MarketPhase, PhaseDecisionStatus
+from hats_api.layer2.contracts import Layer2PhaseDecision, MarketPhase
 
 
 class Layer3Side(StrEnum):
