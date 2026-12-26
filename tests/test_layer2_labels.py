@@ -201,3 +201,78 @@ def test_phase_label_config_rejects_invalid_thresholds():
         PhaseLabelConfig(horizon_bars=0)
     with pytest.raises(PhaseLabelError, match="range_edge_fraction"):
         PhaseLabelConfig(range_edge_fraction=Decimal("0.5"))
+
+
+
+def test_direction_conflicting_with_layer1_is_labelled_no_trade():
+    future = bars(
+        highs=["1.10580", "1.10620", "1.10630", "1.10640"],
+        lows=["1.10520", "1.10550", "1.10560", "1.10570"],
+    )
+    result = label_market_phase(
+        context(
+            close=Decimal("1.10520"),
+            market_structure=MarketStructureClass.TRANSITIONAL,
+            direction=DirectionClass.BEARISH,
+            range_high=Decimal("1.10500"),
+            range_low=Decimal("1.09500"),
+        ),
+        future,
+        costs=COSTS,
+    )
+    assert result.phase is MarketPhase.NO_TRADE
+    assert result.reason == "phase_direction_conflicts_with_layer1_context"
+
+
+def test_missing_future_1h_bar_excludes_the_label():
+    irregular = (
+        PhaseLabelBar(
+            close_time_utc=REFERENCE + timedelta(hours=1),
+            high=Decimal("1.10030"),
+            low=Decimal("1.09980"),
+            close=Decimal("1.10000"),
+            session_id=SESSION,
+        ),
+        PhaseLabelBar(
+            close_time_utc=REFERENCE + timedelta(hours=3),
+            high=Decimal("1.10030"),
+            low=Decimal("1.09980"),
+            close=Decimal("1.10000"),
+            session_id=SESSION,
+        ),
+        PhaseLabelBar(
+            close_time_utc=REFERENCE + timedelta(hours=4),
+            high=Decimal("1.10030"),
+            low=Decimal("1.09980"),
+            close=Decimal("1.10000"),
+            session_id=SESSION,
+        ),
+        PhaseLabelBar(
+            close_time_utc=REFERENCE + timedelta(hours=5),
+            high=Decimal("1.10030"),
+            low=Decimal("1.09980"),
+            close=Decimal("1.10000"),
+            session_id=SESSION,
+        ),
+    )
+    result = label_market_phase(context(), irregular, costs=COSTS)
+    assert result.phase is None
+    assert result.reason == "forward_horizon_contains_missing_or_misaligned_1h_bars"
+
+
+def test_range_context_rejects_inconsistent_position():
+    with pytest.raises(PhaseLabelError, match="range_position"):
+        label_market_phase(
+            context(
+                close=Decimal("1.09850"),
+                market_structure=MarketStructureClass.RANGING,
+                range_high=Decimal("1.10200"),
+                range_low=Decimal("1.09800"),
+                range_position=Decimal("0.50"),
+            ),
+            bars(
+                highs=["1.09950", "1.10010", "1.10020", "1.10030"],
+                lows=["1.09820", "1.09850", "1.09900", "1.09920"],
+            ),
+            costs=COSTS,
+        )
