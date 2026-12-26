@@ -66,6 +66,8 @@ def test_quote_backed_factory_builds_batch_from_persisted_quotes(market_data):
     assert batch.reference_time_utc == START + timedelta(hours=2)
     assert batch.available_at_utc is not None
     assert batch.available_at_utc <= EVALUATED
+    assert batch.evaluated_at_utc == batch.available_at_utc
+    assert factory(completed_candle()) == batch
     assert batch.input_bar_count == 2
     assert batch.input_spread_count == 2
     assert len(batch.feature_values) == 39
