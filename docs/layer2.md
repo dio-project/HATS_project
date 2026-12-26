@@ -12,7 +12,7 @@ The pipeline remains strictly hierarchical:
 1. Layer 1 assesses environment and publishes its Micro direction only when
    that result is eligible.
 2. Layer 2 classifies the tactical phase using the 1H feature snapshot and the
-   same-symbol, same-reference-time Layer 1 assessment.
+   same-symbol, same-source, same-reference-time Layer 1 assessment.
 3. Layer 3 may consider an entry proposal only for a published, non-`NO_TRADE`
    phase and must still evaluate its own execution conditions.
 4. Layer 4 independently authorizes or vetoes every order.
