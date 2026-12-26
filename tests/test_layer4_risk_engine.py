@@ -607,3 +607,67 @@ def test_layer4_policy_loads_only_explicit_deployment_thresholds(monkeypatch):
 
     loaded = Layer4RiskPolicy.from_env()
     assert loaded == policy()
+
+
+
+def test_manual_blackout_vetoes_entries_and_cancels_pending_entries_only():
+    window = ManualBlackoutWindow(
+        window_id="manual-event-1",
+        starts_at_utc=NOW - timedelta(minutes=1),
+        ends_at_utc=NOW + timedelta(minutes=10),
+        reason="Operator-declared high-impact event",
+        symbols=(SYMBOL,),
+    )
+    configuration = blackout_configuration((window,))
+    decision = Layer4RiskEngine(policy()).authorize(
+        proposal(),
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        blackout_configuration=configuration,
+        now_utc=NOW,
+    )
+    assert decision.authorized is False
+    assert "manual_blackout_active" in decision.veto_reasons
+
+    position = OpenPosition(
+        position_id="blackout-position",
+        symbol=SYMBOL,
+        opened_at_utc=SESSION.session_open_utc + timedelta(hours=1),
+        quantity=Decimal("1000"),
+    )
+    entry = PendingOrder(
+        order_id="blackout-entry",
+        symbol=SYMBOL,
+        role=PendingOrderRole.ENTRY,
+        submitted_at_utc=NOW - timedelta(minutes=1),
+    )
+    guard = evaluate_open_position_guard(
+        account(open_position_count=1, open_order_count=1),
+        SYMBOL,
+        SESSION,
+        (position,),
+        (entry,),
+        policy(),
+        now_utc=NOW,
+        blackout_configuration=configuration,
+    )
+    assert guard.halt_new_entries is True
+    assert guard.cancel_pending_entry_ids == ("blackout-entry",)
+    assert guard.force_flatten is False
+    assert guard.close_position_ids == ()
+
+
+def test_missing_manual_blackout_configuration_fails_closed():
+    decision = Layer4RiskEngine(policy()).authorize(
+        proposal(),
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        blackout_configuration=None,
+        now_utc=NOW,
+    )
+    assert decision.authorized is False
+    assert decision.veto_reasons == ("manual_blackout_configuration_unavailable",)
