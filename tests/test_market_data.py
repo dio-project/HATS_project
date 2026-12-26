@@ -401,3 +401,14 @@ def test_quote_staleness_threshold_must_be_an_explicit_positive_integer():
         MarketDataService(store, max_quote_staleness_seconds=0)
     with pytest.raises(ValueError, match="positive integer"):
         MarketDataService(store, max_quote_staleness_seconds=True)
+
+
+
+def test_quote_sequence_rejects_boolean_and_float_values():
+    payload = quote().model_dump()
+    payload["sequence"] = True
+    with pytest.raises(ValidationError, match="must be an integer"):
+        QuoteTickEvent.model_validate(payload)
+    payload["sequence"] = 1.5
+    with pytest.raises(ValidationError, match="must be an integer"):
+        QuoteTickEvent.model_validate(payload)
