@@ -134,7 +134,6 @@ def evaluate_layer2_predictions(
         actual: {predicted: 0 for predicted in phases}
         for actual in phases
     }
-    predicted_phases: list[MarketPhase] = []
     confidences: list[Decimal] = []
     correct_flags: list[bool] = []
     brier_total = Decimal(0)
@@ -150,7 +149,6 @@ def evaluate_layer2_predictions(
             confidence = probabilities[predicted]
             correct = predicted is actual
             confusion[actual][predicted] += 1
-            predicted_phases.append(predicted)
             confidences.append(confidence)
             correct_flags.append(correct)
             brier_total += sum(
