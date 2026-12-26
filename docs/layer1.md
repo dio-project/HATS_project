@@ -530,8 +530,15 @@ the same outbox path. If the handler fails, the event remains pending and a
 duplicate candle delivery or a later worker poll can retry it. This closes the
 process-crash gap between candle commit and callback invocation; deployment
 still needs a supervised worker that polls the outbox when immediate dispatch
-is not configured. The completed-candle scheduler remains the idempotent
-processing layer downstream of this outbox.
+is not configured. The `Layer1OutboxWorker` provides a supervised polling loop for deployments
+that run feature processing separately from API ingestion. Its configured
+source-timeframe allowlist prevents unrelated candle intervals from being
+consumed; the worker invokes the processor's `handle_market_candle` adapter.
+Failed events use bounded exponential retry delay so one poison event does
+not continuously starve later work. Run the worker as a separately supervised
+process, share the same database, and configure its timeframe mapping
+explicitly. The completed-candle scheduler remains the idempotent processing
+layer downstream of this outbox.
 
 
 ## Quote-backed feature-batch factory
