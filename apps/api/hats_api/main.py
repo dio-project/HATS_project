@@ -15,6 +15,7 @@ from hats_api.features import (
     NoClosedCandles,
 )
 from hats_api.market_data import CandleEvent, MarketDataService, QuoteTickEvent
+from hats_api.layer2.persistence import Layer2PhaseStore
 from hats_api.storage import (
     ConfigStore,
     DraftNotFound,
@@ -56,6 +57,7 @@ market_data = MarketDataService(
     max_quote_staleness_seconds=configured_quote_staleness_seconds(),
 )
 feature_pipeline = FeaturePipeline(store)
+layer2_phase_store = Layer2PhaseStore(store)
 
 
 def utc_now():
@@ -318,4 +320,33 @@ def system_status():
         "broker_connected": False,
         "trading_enabled": False,
         "note": "Market-data and feature snapshots are available; features are not wired to model inference, and no provider or broker execution is active.",
+    }
+
+
+
+@app.get("/api/layer2/phase/latest")
+def get_latest_layer2_phase(
+    symbol: str = Query(min_length=3, max_length=20),
+    source: str = Query(min_length=1, max_length=100),
+):
+    prediction = layer2_phase_store.get_latest(symbol, source)
+    if prediction is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No Layer 2 phase assessment exists for this symbol and source",
+        )
+    return prediction.model_dump(mode="json")
+
+
+@app.get("/api/layer2/phase/history")
+def get_layer2_phase_history(
+    symbol: str = Query(min_length=3, max_length=20),
+    source: str = Query(min_length=1, max_length=100),
+    limit: int = Query(default=100, ge=1, le=1000),
+):
+    return {
+        "assessments": [
+            item.model_dump(mode="json")
+            for item in layer2_phase_store.get_history(symbol, source, limit=limit)
+        ]
     }
