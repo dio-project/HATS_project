@@ -107,12 +107,12 @@ class QuoteBackedLayer1BatchFactory:
         if expected_duration != duration:
             raise ValueError("completed candle interval does not match its timeframe")
 
-        evaluated_at = self.clock()
-        if not isinstance(evaluated_at, datetime) or evaluated_at.tzinfo is None:
+        evaluation_cutoff = self.clock()
+        if not isinstance(evaluation_cutoff, datetime) or evaluation_cutoff.tzinfo is None:
             raise ValueError("clock must return a timezone-aware datetime")
-        evaluated_at = evaluated_at.astimezone(UTC)
-        if evaluated_at < candle.close_time_utc:
-            raise ValueError("evaluation time cannot precede the completed candle close")
+        evaluation_cutoff = evaluation_cutoff.astimezone(UTC)
+        if evaluation_cutoff < candle.close_time_utc:
+            raise ValueError("evaluation cutoff cannot precede the completed candle close")
 
         range_start = candle.close_time_utc - duration * self.history_bars
         records = self.market_data.get_quotes(
@@ -123,6 +123,14 @@ class QuoteBackedLayer1BatchFactory:
             limit=self.max_quotes,
         )
         quote_observations = quote_observations_from_records(records)
+        if not quote_observations:
+            raise ValueError("quote history is empty")
+        evaluated_at = max(
+            candle.close_time_utc,
+            max(item.available_at_utc for item in quote_observations),
+        )
+        if evaluated_at > evaluation_cutoff:
+            raise ValueError("quote history contains data after the evaluation cutoff")
         intervals = tuple(
             BarInterval(
                 open_time_utc=range_start + duration * index,
