@@ -178,9 +178,15 @@ def test_quote_availability_must_be_monotonic_in_event_order():
         quotes[0],
         available_quote(
             quotes[1].quote.timestamp_utc,
-            available_at=START + timedelta(minutes=40),
+            available_at=START + timedelta(hours=1, minutes=30),
         ),
-        *quotes[2:],
+        available_quote(
+            quotes[2].quote.timestamp_utc,
+            bid="1.1004",
+            ask="1.1006",
+            available_at=START + timedelta(hours=1, minutes=20),
+        ),
+        quotes[3],
     )
     with pytest.raises(QuoteAggregationError, match="availability must be non-decreasing"):
         build_layer1_quote_inputs(
