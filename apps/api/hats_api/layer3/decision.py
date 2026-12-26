@@ -7,7 +7,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from hats_api.layer1.contracts import DirectionClass, Layer1Timeframe, MarketDimension
-from hats_api.layer2.contracts import MarketPhase
+from hats_api.layer2.contracts import MarketPhase, PhaseDecisionStatus
 from hats_api.layer3.contracts import (
     Layer3Decision,
     Layer3DecisionPolicy,
@@ -68,7 +68,7 @@ def build_layer3_decision(
     reasons: list[str] = []
     phase = context.phase_decision.published_phase
     if (
-        context.phase_decision.status.value != "published"
+        context.phase_decision.status is not PhaseDecisionStatus.PUBLISHED
         or phase is None
     ):
         raise Layer3DecisionError("Layer 3 proposal decisions require a published Layer 2 phase")
