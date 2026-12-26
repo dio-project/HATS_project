@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from uuid import uuid4
 
-from sqlalchemy import Index, Integer, String, Text, and_, or_, select, update
+from sqlalchemy import Index, Integer, String, Text, or_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,6 +30,8 @@ class CandleJobStatus(StrEnum):
     SUCCEEDED = "succeeded"
     IN_PROGRESS = "in_progress"
     PROCESSED = "processed"
+    FAILED = "failed"
+    PENDING = "pending"
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,7 +248,7 @@ class CompletedCandleScheduler:
             status = {
                 "succeeded": CandleJobStatus.SUCCEEDED,
                 "processing": CandleJobStatus.IN_PROGRESS,
-                "pending": CandleJobStatus.IN_PROGRESS,
-                "failed": CandleJobStatus.IN_PROGRESS,
+                "pending": CandleJobStatus.PENDING,
+                "failed": CandleJobStatus.FAILED,
             }[record.status]
             return CandleJobResult(status, job_key, record.attempts)
