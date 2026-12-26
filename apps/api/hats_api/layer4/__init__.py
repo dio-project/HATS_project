@@ -79,3 +79,9 @@ __all__ = [
     "evaluate_intraday_close",
     "evaluate_open_position_guard",
 ]
+
+from hats_api.layer4.service import (
+    Layer4AuthorizationResult,
+    Layer4OrderAuthorizationError,
+    Layer4OrderAuthorizationService,
+)
