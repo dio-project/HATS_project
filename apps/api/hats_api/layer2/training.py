@@ -241,9 +241,21 @@ def train_catboost_phase_model(
     if not isinstance(config, PhaseTrainingConfig):
         raise TypeError("config must be PhaseTrainingConfig")
 
-    train = tuple(split.train)
+    train = tuple(sorted(split.train, key=lambda item: item.reference_time_utc))
     validation = tuple(sorted(split.validation, key=lambda item: item.reference_time_utc))
-    test = tuple(split.test)
+    test = tuple(sorted(split.test, key=lambda item: item.reference_time_utc))
+    if not train or not validation or not test:
+        raise PhaseTrainingError("train, validation, and test partitions must be non-empty")
+    if (
+        max(item.label_end_utc for item in train)
+        >= min(item.reference_time_utc for item in validation)
+    ):
+        raise PhaseTrainingError("training labels overlap the validation partition")
+    if (
+        max(item.label_end_utc for item in validation)
+        >= min(item.reference_time_utc for item in test)
+    ):
+        raise PhaseTrainingError("validation labels overlap the test partition")
     if len(validation) < 4:
         raise PhaseTrainingError("validation partition is too small for temporal calibration split")
     calibration_start = validation[len(validation) // 2].reference_time_utc
@@ -356,6 +368,12 @@ def train_catboost_phase_model(
             "reference_ranges": {
                 "train_start": min(item.reference_time_utc for item in train).isoformat(),
                 "train_end": max(item.reference_time_utc for item in train).isoformat(),
+                "early_stopping_start": min(
+                    item.reference_time_utc for item in early_stop
+                ).isoformat(),
+                "early_stopping_end": max(
+                    item.reference_time_utc for item in early_stop
+                ).isoformat(),
                 "calibration_start": min(
                     item.reference_time_utc for item in calibration
                 ).isoformat(),
