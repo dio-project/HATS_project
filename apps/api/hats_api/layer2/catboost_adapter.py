@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from collections.abc import Mapping
 from decimal import Decimal
 from pathlib import Path
@@ -29,7 +30,9 @@ class CatBoostPhaseModelAdapter:
     ) -> None:
         if not model_id or not model_version:
             raise PhaseInferenceError("CatBoost artifact identity is incomplete")
-        if len(artifact_sha256) != 64:
+        if not isinstance(artifact_sha256, str) or not re.fullmatch(
+            r"[0-9a-f]{64}", artifact_sha256
+        ):
             raise PhaseInferenceError("CatBoost artifact digest is invalid")
         if not math.isfinite(temperature) or temperature <= 0:
             raise PhaseInferenceError("CatBoost calibration temperature is invalid")
@@ -65,6 +68,8 @@ class CatBoostPhaseModelAdapter:
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             if metadata.get("status") != "approved":
                 raise PhaseInferenceError("CatBoost candidate artifact is not approved for serving")
+            if metadata.get("model_family") != "catboost":
+                raise PhaseInferenceError("artifact model family is not CatBoost")
             if metadata.get("schema_version") != 1:
                 raise PhaseInferenceError("unsupported CatBoost artifact metadata schema")
             if metadata.get("feature_names") != list(PHASE_FEATURES):
@@ -112,7 +117,10 @@ class CatBoostPhaseModelAdapter:
                 raise PhaseInferenceError(f"feature {name} must be Decimal")
             if not value.is_finite():
                 raise PhaseInferenceError(f"feature {name} must be finite")
-            values.append(float(value))
+            converted = float(value)
+            if not math.isfinite(converted):
+                raise PhaseInferenceError(f"feature {name} overflows estimator float range")
+            values.append(converted)
         try:
             raw_rows = self._model.predict_proba([values])
             raw = raw_rows[0]
