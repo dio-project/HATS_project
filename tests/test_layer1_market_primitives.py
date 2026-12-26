@@ -39,18 +39,19 @@ def test_float_prices_are_rejected():
 
 
 def test_quote_timestamp_is_normalized_to_utc():
-    local = datetime(2026, 1, 1, 1, tzinfo=__import__("datetime").timezone(
-        timedelta(hours=1)
-    ))
+    local = datetime(2026, 1, 1, 1, tzinfo=timezone(timedelta(hours=1)))
     assert Quote(local, Decimal("1"), Decimal("1")).timestamp_utc == T0
 
 
 def test_same_timestamp_events_are_preserved_in_sequence_order():
     events = (quote(0, "1.0", "1.2", 4), quote(0, "1.2", "1.4", 5))
     assert validate_quote_order(events) == events
-    assert len(build_midpoint_ohlc(
+    bar = build_midpoint_ohlc(
         events, open_time_utc=T0, close_time_utc=T0 + timedelta(minutes=1)
-    ).observation_count.__str__()) > 0
+    )
+    assert bar.observation_count == 2
+    assert bar.open == Decimal("1.1")
+    assert bar.close == Decimal("1.3")
 
 
 @pytest.mark.parametrize(
