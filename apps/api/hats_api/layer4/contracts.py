@@ -44,7 +44,6 @@ class Layer4RiskPolicy(BaseModel):
     max_quote_age_seconds: int = Field(ge=1)
     max_account_state_age_seconds: int = Field(ge=1)
     max_signal_age_seconds: int = Field(ge=1)
-    close_buffer_seconds: int = Field(ge=1)
     authorization_ttl_seconds: int = Field(ge=1)
     stop_loss_atr: Decimal = Field(gt=0)
     take_profit_atr: Decimal = Field(gt=0)
@@ -95,7 +94,6 @@ class Layer4RiskPolicy(BaseModel):
             "max_quote_age_seconds",
             "max_account_state_age_seconds",
             "max_signal_age_seconds",
-            "close_buffer_seconds",
             "authorization_ttl_seconds",
         )
         values: dict[str, object] = {}
