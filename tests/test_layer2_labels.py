@@ -116,7 +116,7 @@ def test_range_rotation_requires_edge_location_and_cost_adjusted_reversion():
         context(
             close=Decimal("1.09850"),
             market_structure=MarketStructureClass.RANGING,
-            direction=DirectionClass.NEUTRAL,
+            direction=DirectionClass.BULLISH,
             range_high=Decimal("1.10200"),
             range_low=Decimal("1.09800"),
             range_position=Decimal("0.125"),
