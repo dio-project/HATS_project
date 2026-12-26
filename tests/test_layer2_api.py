@@ -50,6 +50,7 @@ def make_prediction():
     layer1 = Layer1Assessment(
         assessment_id="layer1-api-test",
         symbol="EURUSD",
+        source="api-test",
         reference_time_utc=model_input.candle_close_time_utc,
         available_at_utc=NOW,
         feature_set_version="layer1-candidate-v1",
