@@ -349,6 +349,14 @@ class Layer3Prediction(ImmutableLayer3Model):
             raise ValueError("model flags must be boolean")  # noqa: TRY004
         return value
 
+    @field_validator("symbol")
+    @classmethod
+    def normalize_prediction_symbol(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if not normalized:
+            raise ValueError("prediction symbol must not be empty")
+        return normalized
+
     @model_validator(mode="after")
     def validate_prediction(self) -> Layer3Prediction:
         if self.available_at_utc < self.reference_time_utc:
@@ -444,6 +452,25 @@ class Layer3OrderProposal(ImmutableLayer3Model):
     def normalize_times(cls, value: datetime) -> datetime:
         return _utc(value, "proposal timestamp")
 
+    @field_validator(
+        "limit_price",
+        "tick_size",
+        "expected_net_edge_atr",
+        "estimated_fill_probability",
+        "signal_strength",
+        mode="before",
+    )
+    @classmethod
+    def validate_proposal_decimals(cls, value: Decimal) -> Decimal:
+        return _decimal(value, "proposal metric")
+
+    @field_validator("limit_offset_ticks", mode="before")
+    @classmethod
+    def validate_proposal_offset(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError("limit_offset_ticks must be a non-negative integer")
+        return value
+
     @model_validator(mode="after")
     def validate_proposal(self) -> Layer3OrderProposal:
         if self.side is Layer3Side.ABSTAIN:
@@ -452,6 +479,14 @@ class Layer3OrderProposal(ImmutableLayer3Model):
             raise ValueError("proposal expiry must follow creation")
         if self.expires_at_utc > self.session_close_utc:
             raise ValueError("proposal must expire no later than the broker session close")
+        if self.created_at_utc < self.reference_time_utc:
+            raise ValueError("proposal cannot be created before its reference candle")
+        if self.quote_time_utc < self.reference_time_utc:
+            raise ValueError("proposal quote cannot predate its reference candle")
+        if self.estimated_fill_probability <= 0 or self.signal_strength <= 0:
+            raise ValueError("proposal fill probability and signal strength must be positive")
+        if self.expected_net_edge_atr <= 0:
+            raise ValueError("proposal must have positive expected net edge")
         if self.limit_price % self.tick_size != 0:
             raise ValueError("limit price must align to instrument tick size")
         return self
@@ -480,6 +515,10 @@ class Layer3Decision(ImmutableLayer3Model):
             raise ValueError("proposed decision must include an order proposal")
         if self.status is Layer3DecisionStatus.ABSTAINED and self.proposal is not None:
             raise ValueError("abstained decision must not include an order proposal")
+        if self.status is Layer3DecisionStatus.ABSTAINED and not self.reasons:
+            raise ValueError("abstained decision must include a reason")
+        if self.status is Layer3DecisionStatus.PROPOSED and self.reasons:
+            raise ValueError("proposed decision must not include abstention reasons")
         return self
 
 
@@ -510,6 +549,23 @@ class Layer3CancellationPolicy(ImmutableLayer3Model):
     @classmethod
     def validate_cancel_thresholds(cls, value: Decimal) -> Decimal:
         return _decimal(value, "cancellation threshold")
+
+    @field_validator("cancel_if_phase_changes", "cancel_at_session_close", mode="before")
+    @classmethod
+    def validate_cancel_flags(cls, value: bool) -> bool:
+        if not isinstance(value, bool):
+            raise ValueError("cancellation flags must be boolean")  # noqa: TRY004
+        return value
+
+    @model_validator(mode="after")
+    def validate_cancel_policy(self) -> Layer3CancellationPolicy:
+        if self.maximum_spread_ticks <= 0:
+            raise ValueError("maximum_spread_ticks must be positive")
+        if not Decimal(0) <= self.minimum_signal_strength <= Decimal(1):
+            raise ValueError("minimum_signal_strength must be within [0, 1]")
+        if self.maximum_distance_from_limit_ticks <= 0:
+            raise ValueError("maximum_distance_from_limit_ticks must be positive")
+        return self
 
 
 class Layer3CancellationDecision(ImmutableLayer3Model):
