@@ -51,6 +51,7 @@ from hats_api.layer3.lifecycle import (
     OrderLifecycleConflict,
     OrderLifecycleError,
     OrderReconciliationRequired,
+    OrderExecution,
     acknowledge_cancel,
     apply_fill,
     create_authorized_execution,
@@ -63,6 +64,10 @@ from hats_api.layer3.lifecycle import (
 from hats_api.layer3.manifest import (
     Layer3ModelCompatibilityError,
     Layer3ModelManifest,
+)
+from hats_api.layer3.lifecycle_store import (
+    Layer3OrderExecutionStore,
+    Layer3OrderStoreConflict,
 )
 from hats_api.layer3.persistence import (
     Layer3DecisionStore,
@@ -809,3 +814,54 @@ def test_layer3_decision_store_rejects_missing_layer2_source():
 def test_layer3_context_rejects_abstained_layer2_decision():
     with pytest.raises(ValueError, match="published Layer 2 phase"):
         make_context(phase=MarketPhase.UNRESOLVED)
+
+
+
+def test_oms_event_store_persists_monotonic_append_only_snapshots():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        store = Layer3OrderExecutionStore(config)
+        order = make_order_execution()
+        assert store.append(order) == "stored"
+        assert store.append(order) == "existing"
+
+        submitted = mark_submitted(
+            order,
+            broker_order_id="broker-store-001",
+            now_utc=START + timedelta(seconds=1),
+        )
+        assert store.append(submitted) == "stored"
+        working = mark_working(submitted, now_utc=START + timedelta(seconds=2))
+        assert store.append(working) == "stored"
+        partial = apply_fill(
+            working,
+            make_fill("fill-store-1", "40", "1.0999", 3),
+            received_at_utc=START + timedelta(seconds=4),
+        )
+        assert store.append(partial) == "stored"
+
+        assert store.get_latest(authorization_id="layer4-auth-001") == partial
+        assert store.get_latest_by_proposal(proposal_id="a" * 64) == partial
+        assert [item.state for item in store.get_history(
+            authorization_id="layer4-auth-001"
+        )] == [
+            OrderExecutionState.AUTHORIZED,
+            OrderExecutionState.SUBMITTED,
+            OrderExecutionState.WORKING,
+            OrderExecutionState.PARTIALLY_FILLED,
+        ]
+
+        changed_values = partial.model_dump()
+        changed_values["authorized_quantity"] = Decimal(101)
+        changed = OrderExecution(**changed_values)
+        with pytest.raises(Layer3OrderStoreConflict, match="immutable"):
+            store.append(changed)
+
+        invalid_state_values = partial.model_dump()
+        invalid_state_values["state"] = OrderExecutionState.CANCELLED
+        invalid_state = OrderExecution(**invalid_state_values)
+        with pytest.raises(Layer3OrderStoreConflict, match="invalid OMS state"):
+            store.append(invalid_state)
+    finally:
+        config.engine.dispose()
