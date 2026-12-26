@@ -90,6 +90,14 @@ class Layer1FeatureBatch:
     input_spread_count: int
 
     def __post_init__(self) -> None:
+        if not isinstance(self.timeframe, Layer1Timeframe):
+            raise Layer1FeaturePipelineError("timeframe must be a Layer1Timeframe")
+        values = tuple(self.feature_values)
+        if any(not isinstance(value, FeatureValue) for value in values):
+            raise Layer1FeaturePipelineError(
+                "feature_values must contain only FeatureValue instances"
+            )
+        object.__setattr__(self, "feature_values", values)
         evaluated = _utc(self.evaluated_at_utc, "evaluated_at_utc")
         object.__setattr__(self, "evaluated_at_utc", evaluated)
         if self.reference_time_utc is not None:
@@ -102,6 +110,8 @@ class Layer1FeatureBatch:
             object.__setattr__(self, "available_at_utc", available)
             if available > evaluated:
                 raise Layer1FeaturePipelineError("feature inputs cannot be available after evaluation")
+            if self.reference_time_utc is not None and available < self.reference_time_utc:
+                raise Layer1FeaturePipelineError("input availability cannot precede reference time")
         if (self.reference_time_utc is None) != (self.available_at_utc is None):
             raise Layer1FeaturePipelineError(
                 "reference and availability timestamps must both be present or absent"
