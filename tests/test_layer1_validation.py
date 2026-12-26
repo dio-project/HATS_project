@@ -180,5 +180,5 @@ def test_feature_history_rejects_mixed_sources():
         make_batch(start=START + timedelta(days=1), source="oanda"),
     )
 
-    with pytest.raises(Layer1ValidationError, match="one symbol, source"):
+    with pytest.raises(Layer1ValidationError, match="exactly one source"):
         validate_layer1_feature_history(batches, policy=policy())
