@@ -133,7 +133,7 @@ class TemperatureCalibrationArtifact:
             or self.validation_reference_end_utc is None
         ):
             raise CalibrationError(
-                "approved calibration requires an independent chronological validation range"
+                "approved calibration requires a validation dataset version and independent chronological validation range"
             )
 
 
