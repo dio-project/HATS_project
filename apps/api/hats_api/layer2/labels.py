@@ -244,7 +244,12 @@ def label_market_phase(
     for bar in bars:
         if not isinstance(bar, PhaseLabelBar):
             raise PhaseLabelError("future_bars must contain PhaseLabelBar values")
-        if bar.close_time_utc - previous_time != timedelta(hours=1):
+        interval = bar.close_time_utc - previous_time
+        if interval <= timedelta(0):
+            raise PhaseLabelError(
+                "future bars must be strictly after and ordered from reference"
+            )
+        if interval != timedelta(hours=1):
             return _result(
                 context, None, PhaseDirection.NEUTRAL,
                 "forward_horizon_contains_missing_or_misaligned_1h_bars",
