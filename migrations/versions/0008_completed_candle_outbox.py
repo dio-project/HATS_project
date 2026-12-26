@@ -26,16 +26,16 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("event_key"),
     )
     op.create_index(
-        "ix_completed_candle_outbox_status_created",
+        "ix_completed_candle_outbox_status_available",
         "completed_candle_outbox",
-        ["status", "created_at_utc"],
+        ["status", "available_at_utc", "created_at_utc"],
         unique=False,
     )
 
 
 def downgrade() -> None:
     op.drop_index(
-        "ix_completed_candle_outbox_status_created",
+        "ix_completed_candle_outbox_status_available",
         table_name="completed_candle_outbox",
     )
     op.drop_table("completed_candle_outbox")
