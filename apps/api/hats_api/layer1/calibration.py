@@ -120,9 +120,9 @@ class TemperatureCalibrationArtifact:
                 raise CalibrationError(
                     "validation reference end must follow validation reference start"
                 )
-            if validation_start < end:
+            if validation_start <= end:
                 raise CalibrationError(
-                    "validation reference range must begin after the fit range"
+                    "validation reference range must begin strictly after the fit range"
                 )
             object.__setattr__(self, "validation_reference_start_utc", validation_start)
             object.__setattr__(self, "validation_reference_end_utc", validation_end)
