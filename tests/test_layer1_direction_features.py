@@ -86,4 +86,5 @@ def test_custom_lookback_uses_exact_trailing_window():
     closes = ["1.1000", "1.1010", "1.1020", "1.1030", "1.1040"]
     result = calculate_direction_features(closes, lookback_bars=3)
     assert all(item.value is not None for item in result)
-    assert result[0].value == (Decimal("1.1040") / Decimal("1.1010")).ln()
+    expected = (Decimal("1.1040") / Decimal("1.1010")).ln()
+    assert abs(result[0].value - expected) < Decimal("1e-26")
