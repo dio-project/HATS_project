@@ -17,6 +17,8 @@ def upgrade() -> None:
         sa.Column("status", sa.String(length=16), nullable=False),
         sa.Column("attempts", sa.Integer(), nullable=False),
         sa.Column("created_at_utc", sa.String(length=40), nullable=False),
+        sa.Column("available_at_utc", sa.String(length=40), nullable=False),
+        sa.Column("timeframe", sa.String(length=8), nullable=False),
         sa.Column("lease_token", sa.String(length=32), nullable=True),
         sa.Column("lease_until_utc", sa.String(length=40), nullable=True),
         sa.Column("delivered_at_utc", sa.String(length=40), nullable=True),
