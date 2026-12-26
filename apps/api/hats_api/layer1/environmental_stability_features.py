@@ -211,11 +211,15 @@ def _shock_threshold(reference: Sequence[Decimal], multiplier: Decimal) -> Decim
     return median(reference) + multiplier * median_absolute_deviation(reference)
 
 
-def _dispersion_ratio(values: Sequence[Decimal]) -> Decimal | None:
-    center = median(values)
-    if center <= 0:
+def _dispersion_ratio(
+    values: Sequence[Decimal],
+    *,
+    scale_values: Sequence[Decimal] | None = None,
+) -> Decimal | None:
+    scale = median(values if scale_values is None else scale_values)
+    if scale <= 0:
         return None
-    return median_absolute_deviation(values) / center
+    return median_absolute_deviation(values) / scale
 
 
 def _volatility_blocks(
@@ -292,7 +296,10 @@ def calculate_environmental_stability_features(
 
             if len(returns) >= lookback:
                 current_returns = returns[-lookback:]
-                dispersion = _dispersion_ratio(current_returns)
+                dispersion = _dispersion_ratio(
+                    current_returns,
+                    scale_values=tuple(abs(value) for value in current_returns),
+                )
                 if dispersion is None:
                     results.append(_missing(0, MissingReason.NOT_COMPUTED))
                 else:
