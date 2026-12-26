@@ -285,6 +285,7 @@ class Layer1Assessment(ImmutableContract):
     schema_version: Literal[1] = 1
     assessment_id: str = Field(min_length=1, max_length=160)
     symbol: str = Field(min_length=1, max_length=20)
+    source: str = Field(default="legacy-unknown", min_length=1, max_length=100)
     reference_time_utc: datetime
     available_at_utc: datetime
     feature_set_version: str = Field(min_length=1, max_length=40)
@@ -300,6 +301,14 @@ class Layer1Assessment(ImmutableContract):
         normalized = value.strip().upper()
         if not re.fullmatch(r"[A-Z0-9._-]{3,20}", normalized):
             raise ValueError("symbol must be a normalized instrument identifier")
+        return normalized
+
+    @field_validator("source")
+    @classmethod
+    def normalize_source(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("source must not be empty")
         return normalized
 
     @field_validator("reference_time_utc", "available_at_utc")
