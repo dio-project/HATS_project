@@ -392,6 +392,7 @@ class Layer3InferenceService:
             "model_output": output.model_dump(mode="json"),
             "created_at_utc": evaluation_time.isoformat(),
             "expires_at_utc": expiry.isoformat(),
+            "session_close_at_utc": session_close.isoformat(),
         }
         proposal_id = _digest(identity)
         proposal = Layer3LimitOrderProposal(
