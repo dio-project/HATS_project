@@ -285,6 +285,21 @@ This stage aggregates probabilities only. Calibration fitting, model training,
 dimension-level classification, publication hysteresis, and production
 threshold selection remain separate work.
 
+## Probability calibration
+
+The `calibration` module applies approved temperature-scaling artifacts to
+raw multiclass logits or already-normalized model probabilities. It uses
+numerically stable Decimal softmax, preserves exact class coverage, and emits
+a calibrated `ModelPrediction` with model identity and calibration-version
+provenance. Ridge decision scores are accepted only through this calibration
+path; they are never interpreted directly as probabilities.
+
+Calibration artifacts bind the scaler to a model family, model ID, dimension,
+timeframe, fit dataset version, chronological fit interval, and validation
+dataset version. Only APPROVED artifacts can be applied. Temperature fitting,
+calibration-method comparison, and artifact approval remain deferred until
+adequate chronological research data and validation splits are available.
+
 ## Dimension classification, abstention, and hysteresis
 
 The `classification` module converts a calibrated ensemble distribution into
@@ -342,7 +357,7 @@ persist history itself.
 
 1. Domain contracts and invariant tests.
 2. Canonical market-data primitives and feature contracts.
-3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented. Candidate training approval, transition propagation, persistence/replay, and monitoring remain pending.
+3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented. Model training, temperature fitting/validation, candidate approval, transition propagation, persistence/replay, and monitoring remain pending.
 4. Model adapters, calibration, ensemble health, disagreement, and abstention.
 5. Transition propagation and cross-timeframe event integration.
 6. Completed-candle orchestration, idempotency, persistence, replay, and monitoring.
