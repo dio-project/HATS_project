@@ -14,7 +14,6 @@ from hats_api.layer2.persistence import (
 )
 from hats_api.storage import ConfigStore
 
-
 NOW = datetime(2026, 1, 5, 12, tzinfo=UTC)
 
 
