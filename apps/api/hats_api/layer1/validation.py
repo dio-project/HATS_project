@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from itertools import pairwise
 from types import MappingProxyType
 
 from hats_api.layer1.contracts import Layer1Timeframe
@@ -132,7 +133,7 @@ def validate_layer1_feature_history(
     references = tuple(item.reference_time_utc for item in history)
     chronological = all(
         current > previous
-        for previous, current in zip(references, references[1:], strict=False)
+        for previous, current in pairwise(references)
     )
     availability_lags = tuple(
         Decimal(str((item.available_at_utc - item.reference_time_utc).total_seconds()))
