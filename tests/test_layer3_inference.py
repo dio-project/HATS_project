@@ -41,7 +41,6 @@ from hats_api.layer3.lifecycle import (
 )
 from hats_api.layer3.model_contract import ENTRY_FEATURES, build_layer3_model_contract
 
-
 REFERENCE = datetime(2026, 1, 5, 9, tzinfo=UTC)
 NOW = REFERENCE + timedelta(minutes=1)
 SYMBOL = "EURUSD"
