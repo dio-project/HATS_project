@@ -19,6 +19,8 @@ from hats_api.layer1.contracts import (
     VolatilityDynamicsClass,
 )
 from hats_api.layer1.market_primitives import MidpointOHLC
+from hats_api.layer1.persistence import Layer1AssessmentStore
+from hats_api.layer2.persistence import Layer2PhaseStore
 from hats_api.layer2.contracts import (
     Layer2PhaseDecision,
     MarketPhase,
@@ -62,6 +64,12 @@ from hats_api.layer3.manifest import (
     Layer3ModelCompatibilityError,
     Layer3ModelManifest,
 )
+from hats_api.layer3.persistence import (
+    Layer3DecisionStore,
+    Layer3PersistenceConflict,
+    Layer3SourceNotFound,
+)
+from hats_api.storage import ConfigStore
 
 START = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 CLASSES = {
@@ -735,3 +743,55 @@ def test_oms_rejects_worse_than_limit_fill_and_stale_reconciliation():
                 observed_at_utc=START + timedelta(seconds=1),
             ),
         )
+
+
+
+def test_layer3_decision_store_persists_proposals_with_layer1_layer2_lineage():
+    context = make_context()
+    features = build_layer3_feature_vector(context)
+    decision = build_layer3_decision(
+        make_prediction(features),
+        features=features,
+        context=context,
+        policy=make_policy(),
+    )
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        Layer1AssessmentStore(config).persist_assessment(context.assessment)
+        Layer2PhaseStore(config).persist(context.phase_decision)
+        store = Layer3DecisionStore(config)
+
+        assert store.persist(decision) == "stored"
+        assert store.persist(decision) == "existing"
+        assert store.get(decision.decision_id) == decision
+        assert store.get_proposal(decision.proposal.proposal_id) == decision
+        assert store.get_history(symbol="eurusd") == [decision]
+
+        changed_values = decision.model_dump()
+        changed_values["available_at_utc"] = decision.available_at_utc + timedelta(seconds=1)
+        changed = type(decision)(**changed_values)
+        with pytest.raises(Layer3PersistenceConflict, match="different payload"):
+            store.persist(changed)
+    finally:
+        config.engine.dispose()
+
+
+def test_layer3_decision_store_rejects_missing_layer2_source():
+    context = make_context()
+    features = build_layer3_feature_vector(context)
+    decision = build_layer3_decision(
+        make_prediction(features),
+        features=features,
+        context=context,
+        policy=make_policy(),
+    )
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        Layer1AssessmentStore(config).persist_assessment(context.assessment)
+        store = Layer3DecisionStore(config)
+        with pytest.raises(Layer3SourceNotFound):
+            store.persist(decision)
+    finally:
+        config.engine.dispose()
