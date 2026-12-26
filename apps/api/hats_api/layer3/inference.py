@@ -11,8 +11,8 @@ from hats_api.layer3.contracts import (
     Layer3DecisionStatus,
     Layer3EntryContext,
     Layer3FeatureVector,
-    Layer3Prediction,
     Layer3ModelState,
+    Layer3Prediction,
 )
 from hats_api.layer3.decision import build_layer3_decision
 from hats_api.layer3.features import build_layer3_feature_vector
@@ -75,6 +75,9 @@ def infer_layer3_proposal(
             "feature_vector_id": prediction.feature_vector_id,
             "model_id": manifest.model_id,
             "model_version": manifest.model_version,
+            "artifact_sha256": manifest.artifact_sha256,
+            "calibration_version": manifest.calibration_version,
+            "cost_model_version": manifest.cost_model_version,
             "available_at_utc": prediction.available_at_utc.isoformat(),
             "reasons": reasons,
         }
