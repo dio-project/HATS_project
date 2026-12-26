@@ -26,7 +26,7 @@ class Layer2ForwardOutcome(BaseModel):
     reference_time_utc: datetime
     target_end_time_utc: datetime
     trend_direction: DirectionClass
-    net_return_atr: Decimal
+    trend_aligned_net_return_atr: Decimal
     max_favorable_excursion_atr: Decimal = Field(ge=0)
     max_adverse_excursion_atr: Decimal = Field(ge=0)
     path_efficiency: Decimal = Field(ge=0, le=1)
@@ -44,16 +44,19 @@ class Layer2ForwardOutcome(BaseModel):
         return value.astimezone(UTC)
 
     @field_validator(
-        "net_return_atr",
+        "trend_aligned_net_return_atr",
         "max_favorable_excursion_atr",
         "max_adverse_excursion_atr",
         "path_efficiency",
         "range_expansion_ratio",
         "pullback_depth_atr",
         "continuation_after_pullback_atr",
+        mode="before",
     )
     @classmethod
     def validate_finite_metrics(cls, value: Decimal) -> Decimal:
+        if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
+            raise ValueError("forward outcome metrics must be Decimal")
         if not value.is_finite():
             raise ValueError("forward outcome metrics must be finite")
         return value
@@ -91,10 +94,29 @@ class Layer2ForwardLabelPolicy(BaseModel):
     range_min_excursion_atr: Decimal = Field(gt=0)
     range_max_expansion_ratio: Decimal = Field(gt=0)
 
-    @field_validator("*")
+    @field_validator(
+        "reversal_min_move_atr",
+        "reversal_min_efficiency",
+        "breakout_min_move_atr",
+        "breakout_min_expansion_ratio",
+        "pullback_min_depth_atr",
+        "pullback_max_depth_atr",
+        "pullback_min_continuation_atr",
+        "pullback_max_adverse_atr",
+        "impulse_min_move_atr",
+        "impulse_min_efficiency",
+        "impulse_max_adverse_atr",
+        "impulse_max_pullback_depth_atr",
+        "range_max_net_move_atr",
+        "range_min_excursion_atr",
+        "range_max_expansion_ratio",
+        mode="before",
+    )
     @classmethod
-    def validate_finite_thresholds(cls, value):
-        if isinstance(value, Decimal) and not value.is_finite():
+    def validate_finite_thresholds(cls, value: Decimal) -> Decimal:
+        if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
+            raise ValueError("label thresholds must be Decimal")
+        if not value.is_finite():
             raise ValueError("label thresholds must be finite")
         return value
 
@@ -133,7 +155,7 @@ def label_forward_outcome(
     if (
         direction_is_known
         and outcome.reversal_confirmed
-        and outcome.net_return_atr <= -policy.reversal_min_move_atr
+        and outcome.trend_aligned_net_return_atr <= -policy.reversal_min_move_atr
         and outcome.path_efficiency >= policy.reversal_min_efficiency
     ):
         phase = MarketPhase.REVERSAL_TRANSITION
