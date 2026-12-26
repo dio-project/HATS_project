@@ -122,6 +122,7 @@ def decide_market_phase(
         "model_version": prediction.model_version,
         "artifact_sha256": prediction.artifact_sha256,
         "reference_time_utc": prediction.reference_time_utc.isoformat(),
+        "available_at_utc": prediction.available_at_utc.isoformat(),
         "published_phase": published.value if published is not None else None,
         "candidate_phase": candidate.value,
         "probabilities": {
