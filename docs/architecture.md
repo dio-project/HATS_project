@@ -1,6 +1,6 @@
 # Architecture baseline
 
-Layer 1 predicts environment/regime. Layer 2 predicts market phase. Layer 3 produces a tactical entry proposal and never issues a broker command. Layer 4 is deterministic risk authorization with absolute veto authority.
+Layer 1 predicts environment/regime. Layer 2 identifies the tactical market phase from a complete Layer 1 assessment. Layer 3 produces a tactical entry proposal and never issues a broker command. Layer 4 is deterministic risk authorization with absolute veto authority.
 
 ## Explicit scope exclusions
 
@@ -31,4 +31,15 @@ Planned boundaries: apps/web (control plane), apps/api (configuration/orchestrat
 
 The shared feature pipeline consumes source-specific, closed canonical candles and persists immutable, versioned snapshots. Layer 1, Layer 2, and Layer 3 receive separate projections over the same deterministic core calculations. Feature availability is not a strategy decision or risk authorization. A model adapter must validate feature-set version, warm-up, freshness, nullability, and training/serving compatibility before inference. Layer 4 remains isolated from feature calculations and retains absolute veto authority.
 
-Feature computation is currently an explicit development API operation, not an automatic ingestion side effect. Production should use a durable event/outbox or equivalent replayable work queue and an idempotent feature worker; ingestion must not depend on model/feature latency. Worker restart, duplicate delivery, poison messages, backpressure, and dead-letter recovery require explicit operational policies before live use.
+Layer 1 feature computation is dispatched through a durable completed-candle outbox and a separately supervised, idempotent worker. Delivery is at-least-once; duplicate processing is handled by deterministic job identity and immutable feature persistence. Layer 2 currently exposes the causal Layer 1 projection, calibrated phase decision contract, append-only decision persistence, and leakage-resistant dataset split. A trained and validated model runtime plus supervised inference deployment remain prerequisites for publishing live phase decisions.
+
+
+## Layer 2 market-phase taxonomy
+
+Layer 2 uses six mutually exclusive states: trend impulse, trend pullback,
+range rotation, breakout transition, reversal transition, and unresolved.
+Trend pullback is the primary context for trend-aligned limit-entry research;
+range rotation is a separate mean-reversion context. Impulses and transitions
+are not automatic entry signals. Unresolved inputs or predictions cause
+abstention. See `docs/layer2.md` for feature, model, label, and validation
+contracts.
