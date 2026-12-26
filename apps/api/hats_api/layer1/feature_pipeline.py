@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import pairwise
+import re
 
 from hats_api.layer1.contracts import FeatureValue, Layer1Timeframe
 from hats_api.layer1.direction_features import (
@@ -80,6 +81,7 @@ class Layer1FeatureConfig:
 class Layer1FeatureBatch:
     """Immutable feature output for one instrument, analytical timeframe, and reference."""
 
+    symbol: str
     timeframe: Layer1Timeframe
     evaluated_at_utc: datetime
     reference_time_utc: datetime | None
@@ -90,6 +92,10 @@ class Layer1FeatureBatch:
     input_spread_count: int
 
     def __post_init__(self) -> None:
+        symbol = self.symbol.strip().upper() if isinstance(self.symbol, str) else ""
+        if not re.fullmatch(r"[A-Z0-9._-]{3,20}", symbol):
+            raise Layer1FeaturePipelineError("symbol must be a normalized instrument identifier")
+        object.__setattr__(self, "symbol", symbol)
         if not isinstance(self.timeframe, Layer1Timeframe):
             raise Layer1FeaturePipelineError("timeframe must be a Layer1Timeframe")
         values = tuple(self.feature_values)
@@ -186,10 +192,23 @@ def _validate_inputs(
         raise Layer1FeaturePipelineError(
             "spread summaries must align one-to-one with price observations"
         )
-    for spread in spreads:
-        if not isinstance(spread, SpreadObservation):
+    if any(not isinstance(item, SpreadObservation) for item in spreads):
+        raise Layer1FeaturePipelineError(
+            "spread observations must contain only SpreadObservation instances"
+        )
+    for previous, current in pairwise(spreads):
+        if current.timestamp_utc <= previous.timestamp_utc:
             raise Layer1FeaturePipelineError(
-                "spread observations must contain only SpreadObservation instances"
+                "spread timestamps must strictly increase"
+            )
+        if current.available_at_utc < previous.available_at_utc:
+            raise Layer1FeaturePipelineError(
+                "spread availability must be non-decreasing"
+            )
+    for spread, observation in zip(spreads, observations, strict=False):
+        if spread.timestamp_utc != observation.timestamp_utc:
+            raise Layer1FeaturePipelineError(
+                "spread summaries must align with price observation timestamps"
             )
         if spread.available_at_utc > evaluated_at_utc:
             raise Layer1FeaturePipelineError(
@@ -199,6 +218,7 @@ def _validate_inputs(
 
 def calculate_layer1_feature_batch(
     *,
+    symbol: str,
     timeframe: Layer1Timeframe,
     evaluated_at_utc: datetime,
     price_observations: Sequence[PriceObservation],
@@ -267,11 +287,16 @@ def calculate_layer1_feature_batch(
         ),
     )
 
+    available_times = [
+        *(item.available_at_utc for item in observations),
+        *(item.available_at_utc for item in spreads),
+    ]
     return Layer1FeatureBatch(
+        symbol=symbol,
         timeframe=timeframe,
         evaluated_at_utc=evaluated,
         reference_time_utc=observations[-1].timestamp_utc if observations else None,
-        available_at_utc=observations[-1].available_at_utc if observations else None,
+        available_at_utc=max(available_times) if available_times else None,
         feature_values=values,
         swing_count=len(swings),
         input_bar_count=len(bars),
