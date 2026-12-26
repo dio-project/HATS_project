@@ -1,5 +1,6 @@
 """Layer 2 tactical market-phase identification contracts and services."""
 
+from hats_api.layer2.catboost_adapter import CatBoostPhaseModelAdapter
 from hats_api.layer2.classification import (
     PhaseClassificationError,
     PhaseDecisionPolicy,
@@ -37,6 +38,12 @@ from hats_api.layer2.model_contract import (
     PHASE_FEATURES,
     build_phase_model_contract,
 )
+from hats_api.layer2.training import (
+    PhaseTrainingConfig,
+    PhaseTrainingError,
+    PhaseTrainingReport,
+    train_catboost_phase_model,
+)
 from hats_api.layer2.persistence import (
     Layer2PersistenceConflict,
     Layer2PersistenceError,
@@ -46,6 +53,7 @@ from hats_api.layer2.persistence import (
 
 __all__ = [
     "PHASE_FEATURES",
+    "CatBoostPhaseModelAdapter",
     "Layer2InferenceService",
     "Layer2PersistenceConflict",
     "Layer2PersistenceError",
@@ -67,11 +75,15 @@ __all__ = [
     "PhaseLabelResult",
     "PhaseModelAdapter",
     "PhasePublicationStatus",
+    "PhaseTrainingConfig",
+    "PhaseTrainingError",
     "PhaseTrainingExample",
+    "PhaseTrainingReport",
     "build_phase_model_contract",
     "build_phase_training_example",
     "classify_phase",
     "label_market_phase",
     "normalized_entropy",
     "split_phase_dataset",
+    "train_catboost_phase_model",
 ]
