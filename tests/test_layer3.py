@@ -61,13 +61,13 @@ from hats_api.layer3.lifecycle import (
     reconcile_order,
     request_cancel,
 )
-from hats_api.layer3.manifest import (
-    Layer3ModelCompatibilityError,
-    Layer3ModelManifest,
-)
 from hats_api.layer3.lifecycle_store import (
     Layer3OrderExecutionStore,
     Layer3OrderStoreConflict,
+)
+from hats_api.layer3.manifest import (
+    Layer3ModelCompatibilityError,
+    Layer3ModelManifest,
 )
 from hats_api.layer3.persistence import (
     Layer3DecisionStore,
