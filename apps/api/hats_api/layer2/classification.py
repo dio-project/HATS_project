@@ -125,7 +125,7 @@ def classify_phase(
         != model_input.candle_close_time_utc.astimezone(UTC)
     ):
         raise PhaseClassificationError(
-            "Layer 1 assessment must match the Layer 2 symbol and reference timestamp"
+            "Layer 1 assessment must match the Layer 2 symbol, source, and reference timestamp"
         )
     if not isinstance(policy, PhaseDecisionPolicy):
         raise PhaseClassificationError("policy must be PhaseDecisionPolicy")
