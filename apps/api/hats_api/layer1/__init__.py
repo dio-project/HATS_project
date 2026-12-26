@@ -19,7 +19,13 @@ from hats_api.layer1.direction_features import (
     DirectionFeatureError,
     calculate_direction_features,
 )
-from hats_api.layer1.market_structure_features import (\n    MARKET_STRUCTURE_FEATURE_DEFINITIONS,\n    MarketStructureFeatureDefinition,\n    MarketStructureFeatureError,\n    calculate_market_structure_features,\n)\nfrom hats_api.layer1.market_primitives import (
+from hats_api.layer1.market_structure_features import (
+    MARKET_STRUCTURE_FEATURE_DEFINITIONS,
+    MarketStructureFeatureDefinition,
+    MarketStructureFeatureError,
+    calculate_market_structure_features,
+)
+from hats_api.layer1.market_primitives import (
     MarketPrimitiveError,
     MidpointOHLC,
     Quote,
@@ -66,7 +72,8 @@ from hats_api.layer1.volatility_features import (
 )
 
 __all__ = [
-    "DIRECTION_FEATURE_DEFINITIONS",\n    "MARKET_STRUCTURE_FEATURE_DEFINITIONS",
+    "DIRECTION_FEATURE_DEFINITIONS",
+    "MARKET_STRUCTURE_FEATURE_DEFINITIONS",
     "TREND_BASE_FEATURE_DEFINITIONS",
     "TREND_STRUCTURE_FEATURE_DEFINITIONS",
     "VOLATILITY_FEATURE_DEFINITIONS",
@@ -81,7 +88,9 @@ __all__ = [
     "FeatureValue",
     "Layer1Assessment",
     "Layer1Timeframe",
-    "MarketDimension",\n    "MarketStructureFeatureDefinition",\n    "MarketStructureFeatureError",
+    "MarketDimension",
+    "MarketStructureFeatureDefinition",
+    "MarketStructureFeatureError",
     "MarketPrimitiveError",
     "MidpointOHLC",
     "MissingReason",
@@ -101,7 +110,8 @@ __all__ = [
     "build_midpoint_ohlc",
     "build_retracement_episodes",
     "calculate_direction_features",
-    "calculate_log_returns",\n    "calculate_market_structure_features",
+    "calculate_log_returns",
+    "calculate_market_structure_features",
     "calculate_trend_base_features",
     "calculate_trend_structure_features",
     "calculate_volatility_features",
