@@ -85,6 +85,7 @@ def test_chronological_feature_history_passes_explicit_quality_policy():
     report = validate_layer1_feature_history(batches, policy=policy())
 
     assert report.disposition is Layer1ValidationDisposition.ACCEPTED
+    assert report.source == "dukascopy"
     assert report.chronological is True
     assert report.batch_count == 2
     assert len(report.feature_coverage_by_id) == 39
@@ -169,4 +170,15 @@ def test_feature_history_rejects_mixed_feature_configurations():
     )
 
     with pytest.raises(Layer1ValidationError, match="one feature configuration"):
+        validate_layer1_feature_history(batches, policy=policy())
+
+
+
+def test_feature_history_rejects_mixed_sources():
+    batches = (
+        make_batch(),
+        make_batch(start=START + timedelta(days=1), source="oanda"),
+    )
+
+    with pytest.raises(Layer1ValidationError, match="one symbol, source"):
         validate_layer1_feature_history(batches, policy=policy())
