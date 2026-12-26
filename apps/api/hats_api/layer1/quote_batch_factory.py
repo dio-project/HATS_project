@@ -145,6 +145,7 @@ class QuoteBackedLayer1BatchFactory:
         )
         return calculate_layer1_feature_batch(
             symbol=candle.symbol,
+            source=candle.source,
             timeframe=layer_timeframe,
             evaluated_at_utc=evaluated_at,
             price_observations=quote_inputs.price_observations,
