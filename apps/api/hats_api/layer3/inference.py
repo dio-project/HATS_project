@@ -384,7 +384,12 @@ class Layer3InferenceService:
             "model_id": self.adapter.model_id,
             "model_version": self.adapter.model_version,
             "model_artifact_sha256": self.adapter.artifact_sha256,
+            "quote_available_at_utc": quote_time.isoformat(),
+            "reference_mid_price": format(midpoint, "f"),
+            "tick_size": format(tick_size, "f"),
+            "atr": format(atr, "f"),
             "limit_price": format(limit_price, "f"),
+            "model_output": output.model_dump(mode="json"),
             "created_at_utc": evaluation_time.isoformat(),
             "expires_at_utc": expiry.isoformat(),
         }
