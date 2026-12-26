@@ -21,7 +21,6 @@ from hats_api.layer2.contracts import (
 )
 from hats_api.layer2.model_contract import PHASE_FEATURES
 
-
 NOW = datetime(2026, 1, 5, 12, tzinfo=UTC)
 ARTIFACT = "a" * 64
 FEATURE_DIGEST = "b" * 64
