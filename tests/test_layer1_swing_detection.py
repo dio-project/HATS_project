@@ -40,7 +40,7 @@ def test_initial_up_move_confirms_low_only_after_threshold():
 
 def test_uptrend_pivot_high_is_not_available_until_reversal():
     result = detect_confirmed_swings(
-        observations(["100", "102", "104", "103.5", "102", "101"]), 
+        observations(["100", "102", "104", "103.5", "102", "101"]),
         reversal_threshold="0.019",
     )
     assert [item.swing_type for item in result] == [SwingType.LOW, SwingType.HIGH]
@@ -121,9 +121,11 @@ def test_delayed_feed_availability_is_not_collapsed_into_confirmation_time():
 
 def test_observation_availability_must_be_monotonic():
     items = (
-        PriceObservation(START, Decimal(100), START + timedelta(seconds=5)),
+        PriceObservation(START, Decimal(100), START + timedelta(minutes=2)),
         PriceObservation(
-            START + timedelta(minutes=1), Decimal(102), START + timedelta(seconds=4)
+            START + timedelta(minutes=1),
+            Decimal(102),
+            START + timedelta(minutes=1, seconds=1),
         ),
     )
     with pytest.raises(SwingDetectionError, match="availability must be non-decreasing"):
