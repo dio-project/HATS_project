@@ -60,6 +60,10 @@ from hats_api.layer2.manifest_store import (
     Layer2ModelRegistryConflict,
 )
 from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
+from hats_api.layer2.training_data import (
+    Layer2TrainingDataError,
+    build_layer2_training_sample,
+)
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
@@ -1045,3 +1049,45 @@ def test_layer2_manifest_registry_rejects_lifecycle_regression():
             store.register(shadow)
     finally:
         config.engine.dispose()
+
+
+
+def test_layer2_training_sample_joins_current_context_to_future_outcome():
+    assessment = make_assessment()
+    bars = (
+        make_bar(0, 100, 101, 99.5, 100.2),
+        make_bar(1, 100.2, 100.5, 99, 99.5),
+        make_bar(2, 99.5, 101.2, 99.4, 101),
+        make_bar(3, 101, 102, 100.8, 101.8),
+    )
+    sample = build_layer2_training_sample(
+        assessment,
+        future_bars=bars,
+        expected_interval=timedelta(hours=1),
+        atr_at_reference=Decimal(1),
+        label_policy=make_label_policy(),
+        prior_range_high=Decimal(103),
+        prior_range_low=Decimal(97),
+        prior_structure_invalidation=Decimal(98),
+    )
+
+    assert sample.features.reference_time_utc == assessment.reference_time_utc
+    assert sample.label.reference_time_utc == assessment.reference_time_utc
+    assert sample.label.target_end_time_utc == bars[-1].close_time_utc
+    assert sample.label.phase is MarketPhase.TREND_PULLBACK
+
+
+def test_layer2_training_sample_rejects_future_path_not_starting_at_reference():
+    assessment = make_assessment()
+    bars = (
+        make_bar(1, 100, 101, 99.5, 100.2),
+        make_bar(2, 100.2, 101, 99, 100.5),
+    )
+    with pytest.raises(Layer2OutcomeError, match="open at the Layer 1 reference"):
+        build_layer2_training_sample(
+            assessment,
+            future_bars=bars,
+            expected_interval=timedelta(hours=1),
+            atr_at_reference=Decimal(1),
+            label_policy=make_label_policy(),
+        )
