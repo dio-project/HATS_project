@@ -86,6 +86,13 @@ from hats_api.layer1.market_structure_features import (
     MarketStructureFeatureError,
     calculate_market_structure_features,
 )
+from hats_api.layer1.persistence import (
+    Layer1AssessmentNotFound,
+    Layer1AssessmentStore,
+    Layer1PersistenceConflict,
+    Layer1PersistenceError,
+    Layer1PersistenceResult,
+)
 from hats_api.layer1.rolling_primitives import (
     RollingPrimitiveError,
     median,
@@ -168,6 +175,8 @@ __all__ = [
     "FeatureReadiness",
     "FeatureValue",
     "Layer1Assessment",
+    "Layer1AssessmentNotFound",
+    "Layer1AssessmentStore",
     "Layer1FeatureBatch",
     "Layer1FeatureConfig",
     "Layer1FeaturePipelineError",
@@ -176,6 +185,9 @@ __all__ = [
     "Layer1TransitionError",
     "Layer1TransitionEvent",
     "Layer1TransitionType",
+    "Layer1PersistenceConflict",
+    "Layer1PersistenceError",
+    "Layer1PersistenceResult",
     "MarketDimension",
     "MarketPrimitiveError",
     "MarketStructureFeatureDefinition",
