@@ -81,8 +81,8 @@ phase changes, signal strength decays, quote source changes, quote data becomes
 stale, spread widens, price moves too far from the limit, or instrument tick
 size changes.
 
-The pure OMS reducer models authorization, submission, working, partial fill,
-cancel pending, filled, cancelled, rejected, expired, and unknown states.
+The separate OMS package models authorization, submission, working, partial
+fill, cancel pending, filled, cancelled, rejected, expired, and unknown states.
 Fill events are idempotent by broker fill ID, weighted average fill price is
 derived from the immutable fill ledger, overfills and worse-than-limit fills
 are rejected, and a fill arriving during a cancel race is retained. Unknown
@@ -90,8 +90,9 @@ broker state cannot be treated as cancelled or resubmitted; reconciliation
 must agree with the local fill ledger before state is resolved.
 
 The proposal store persists proposals/abstentions linked to their exact
-persisted Layer 1 assessment and Layer 2 decision. The OMS event store persists
-append-only snapshots with monotonic sequence IDs.
+persisted Layer 1 assessment, Layer 2 decision, and Layer 3 feature vector.
+The standalone OMS event store persists append-only execution snapshots with
+monotonic sequence IDs.
 
 ## Not yet live
 
@@ -101,7 +102,8 @@ abstentions. An upstream Layer 2 abstention also prevents new Layer 3 inference
 and causes existing working proposals to be cancelled.
 
 The model contracts, inference adapter, proposal builder, cancellation
-evaluator, OMS reducer, and persistence are implemented. The Layer 3 model is
+evaluator, and Layer 3 persistence are implemented. OMS execution state is
+implemented in its own downstream package. The Layer 3 model is
 not trained or approved; no broker adapter, live order submission, broker
 reconciliation worker, or Layer 4 authorization implementation exists yet.
 Those components must be completed and tested before any proposal can become
