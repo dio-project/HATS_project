@@ -18,6 +18,7 @@ from hats_api.layer1.contracts import (
     VolatilityConditionClass,
     VolatilityDynamicsClass,
 )
+from hats_api.layer1.market_primitives import MidpointOHLC
 from hats_api.layer1.persistence import Layer1AssessmentStore
 from hats_api.layer2.contracts import (
     Layer2DecisionPolicy,
@@ -47,6 +48,8 @@ from hats_api.layer2.labeling import (
     Layer2ForwardLabelPolicy,
     Layer2ForwardOutcome,
     label_forward_outcome,
+    measure_forward_outcome,
+    Layer2OutcomeError,
 )
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
@@ -614,4 +617,172 @@ def test_layer2_decision_policy_rejects_float_thresholds():
             entry_max_entropy=Decimal("0.75"),
             exit_max_entropy=Decimal("0.90"),
             max_model_disagreement=Decimal("0.20"),
+        )
+
+
+
+def make_bar(index, open_price, high, low, close):
+    start = START + timedelta(hours=index)
+    return MidpointOHLC(
+        open_time_utc=start,
+        close_time_utc=start + timedelta(hours=1),
+        open=Decimal(str(open_price)),
+        high=Decimal(str(high)),
+        low=Decimal(str(low)),
+        close=Decimal(str(close)),
+        observation_count=1,
+    )
+
+
+def test_forward_path_measurement_builds_pullback_label_metrics():
+    bars = (
+        make_bar(0, 100, 101, 99.5, 100.2),
+        make_bar(1, 100.2, 100.5, 99, 99.5),
+        make_bar(2, 99.5, 101.2, 99.4, 101),
+        make_bar(3, 101, 102, 100.8, 101.8),
+    )
+    outcome = measure_forward_outcome(
+        symbol="EURUSD",
+        source_assessment_id="l1-assessment-0",
+        reference_time_utc=START,
+        trend_direction=DirectionClass.BULLISH,
+        future_bars=bars,
+        expected_interval=timedelta(hours=1),
+        atr_at_reference=Decimal(1),
+        prior_range_high=Decimal(103),
+        prior_range_low=Decimal(97),
+        prior_structure_invalidation=Decimal(98),
+    )
+
+    assert outcome.trend_aligned_net_return_atr == Decimal("1.8")
+    assert outcome.pullback_depth_atr == Decimal(1)
+    assert outcome.continuation_after_pullback_atr == Decimal(3)
+    assert outcome.breakout_confirmed is False
+    assert outcome.reversal_confirmed is False
+    assert label_forward_outcome(
+        outcome,
+        policy=make_label_policy(),
+    ).phase is MarketPhase.TREND_PULLBACK
+
+
+def test_forward_path_measurement_detects_breakout_from_past_range():
+    bars = (
+        make_bar(0, 100, 101, 99.5, 100.2),
+        make_bar(1, 100.2, 100.5, 99, 99.5),
+        make_bar(2, 99.5, 101.2, 99.4, 101),
+        make_bar(3, 101, 102, 100.8, 101.8),
+    )
+    outcome = measure_forward_outcome(
+        symbol="EURUSD",
+        source_assessment_id="l1-assessment-0",
+        reference_time_utc=START,
+        trend_direction=DirectionClass.BULLISH,
+        future_bars=bars,
+        expected_interval=timedelta(hours=1),
+        atr_at_reference=Decimal(1),
+        prior_range_high=Decimal("101.5"),
+        prior_range_low=Decimal(97),
+    )
+
+    assert outcome.breakout_confirmed is True
+    assert label_forward_outcome(
+        outcome,
+        policy=make_label_policy(),
+    ).phase is MarketPhase.BREAKOUT_TRANSITION
+
+
+def test_forward_path_measurement_detects_reversal_transition():
+    bars = (
+        make_bar(0, 100, 100.2, 99.5, 99.8),
+        make_bar(1, 99.8, 100, 98.8, 99),
+        make_bar(2, 99, 99.1, 98, 98.3),
+        make_bar(3, 98.3, 98.5, 97.8, 98),
+    )
+    outcome = measure_forward_outcome(
+        symbol="EURUSD",
+        source_assessment_id="l1-assessment-0",
+        reference_time_utc=START,
+        trend_direction=DirectionClass.BULLISH,
+        future_bars=bars,
+        expected_interval=timedelta(hours=1),
+        atr_at_reference=Decimal(1),
+        prior_structure_invalidation=Decimal(99),
+    )
+
+    assert outcome.trend_aligned_net_return_atr == Decimal(-2)
+    assert outcome.reversal_confirmed is True
+    assert label_forward_outcome(
+        outcome,
+        policy=make_label_policy(),
+    ).phase is MarketPhase.REVERSAL_TRANSITION
+
+
+def test_forward_path_measurement_detects_clean_impulse():
+    bars = (
+        make_bar(0, 100, 100.8, 99.9, 100.7),
+        make_bar(1, 100.7, 101.4, 100.6, 101.3),
+        make_bar(2, 101.3, 102.1, 101.2, 102),
+        make_bar(3, 102, 102.8, 101.9, 102.7),
+    )
+    outcome = measure_forward_outcome(
+        symbol="EURUSD",
+        source_assessment_id="l1-assessment-0",
+        reference_time_utc=START,
+        trend_direction=DirectionClass.BULLISH,
+        future_bars=bars,
+        expected_interval=timedelta(hours=1),
+        atr_at_reference=Decimal(1),
+        prior_range_high=Decimal(104),
+        prior_range_low=Decimal(96),
+    )
+
+    assert outcome.pullback_depth_atr <= Decimal("0.25")
+    assert label_forward_outcome(
+        outcome,
+        policy=make_label_policy(),
+    ).phase is MarketPhase.TREND_IMPULSE
+
+
+def test_forward_path_measurement_detects_range_rotation():
+    bars = (
+        make_bar(0, 100, 101, 99, 100.5),
+        make_bar(1, 100.5, 101.2, 99.4, 99.7),
+        make_bar(2, 99.7, 100.6, 98.9, 99.4),
+        make_bar(3, 99.4, 101, 99, 100),
+    )
+    outcome = measure_forward_outcome(
+        symbol="EURUSD",
+        source_assessment_id="l1-assessment-0",
+        reference_time_utc=START,
+        trend_direction=DirectionClass.NEUTRAL,
+        future_bars=bars,
+        expected_interval=timedelta(hours=1),
+        atr_at_reference=Decimal(1),
+        prior_range_high=Decimal(102),
+        prior_range_low=Decimal(98),
+    )
+
+    assert outcome.trend_aligned_net_return_atr == Decimal(0)
+    assert outcome.max_favorable_excursion_atr >= Decimal("0.4")
+    assert outcome.max_adverse_excursion_atr >= Decimal("0.4")
+    assert label_forward_outcome(
+        outcome,
+        policy=make_label_policy(),
+    ).phase is MarketPhase.RANGE_ROTATION
+
+
+def test_forward_path_measurement_rejects_gaps_and_future_boundary_leakage():
+    bars = (
+        make_bar(0, 100, 101, 99, 100.5),
+        make_bar(2, 100.5, 102, 100, 101.5),
+    )
+    with pytest.raises(Layer2OutcomeError, match="contiguous"):
+        measure_forward_outcome(
+            symbol="EURUSD",
+            source_assessment_id="l1-assessment-0",
+            reference_time_utc=START,
+            trend_direction=DirectionClass.BULLISH,
+            future_bars=bars,
+            expected_interval=timedelta(hours=1),
+            atr_at_reference=Decimal(1),
         )
