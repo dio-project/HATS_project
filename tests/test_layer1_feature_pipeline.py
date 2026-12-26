@@ -80,11 +80,17 @@ def small_config():
     )
 
 
-def calculate(observations=None, bars=None, spreads=None, **kwargs):
+def calculate(
+    observations=None,
+    bars=None,
+    spreads=None,
+    *,
+    evaluated_at_utc=START + timedelta(hours=20),
+):
     default_observations, default_bars, default_spreads = make_inputs()
     return calculate_layer1_feature_batch(
         timeframe=Layer1Timeframe.MICRO,
-        evaluated_at_utc=START + timedelta(hours=20),
+        evaluated_at_utc=evaluated_at_utc,
         price_observations=default_observations if observations is None else observations,
         midpoint_bars=default_bars if bars is None else bars,
         spread_observations=default_spreads if spreads is None else spreads,
@@ -149,6 +155,7 @@ def test_midpoint_bar_and_price_observation_must_match():
         high=bars[-1].high,
         low=bars[-1].low,
         close=Decimal("113"),
+        high=Decimal("114"),
         observation_count=bars[-1].observation_count,
     )
     with pytest.raises(Layer1FeaturePipelineError, match="must match"):
@@ -163,7 +170,7 @@ def test_partial_midpoint_bar_history_is_rejected():
 
 def test_midpoint_bar_after_evaluation_time_is_rejected():
     observations, bars, spreads = make_inputs()
-    with pytest.raises(Layer1FeaturePipelineError, match="not complete"):
+    with pytest.raises(Layer1FeaturePipelineError, match="not available at evaluation time"):
         calculate(
             observations,
             bars,
