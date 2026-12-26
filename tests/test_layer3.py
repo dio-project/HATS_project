@@ -1,5 +1,3 @@
-import hashlib
-import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -58,15 +56,17 @@ from hats_api.layer3.persistence import (
     Layer3SourceNotFound,
 )
 from hats_api.layer4.intraday_close import (
-    IntradayCloseDecision,
-    IntradayCloseStatus,
-    IntradayEscalation,
+    AccountStateStatus,
+    TradingSessionWindow,
 )
 from hats_api.layer4.persistence import Layer4RiskStore
 from hats_api.layer4.risk import (
+    Layer4AccountSnapshot,
     Layer4Authorization,
-    Layer4RiskDecision,
-    Layer4RiskStatus,
+    Layer4InstrumentSpec,
+    Layer4MarketSnapshot,
+    Layer4RiskPolicy,
+    Layer4RiskService,
 )
 from hats_api.oms.lifecycle import (
     BrokerOrderSnapshot,
@@ -609,52 +609,6 @@ def make_order_execution():
     )
 
 
-def make_layer4_authorized_decision(authorization, *, evaluated_at):
-    close_decision = IntradayCloseDecision(
-        status=IntradayCloseStatus.NORMAL,
-        block_new_entries=False,
-        cancel_pending_entry_ids=(),
-        close_position_ids=(),
-        reconcile_required=False,
-        close_deadline_utc=None,
-        escalation=IntradayEscalation.NONE,
-        reason="within_session",
-    )
-    identity = {
-        "proposal_id": authorization.proposal_id,
-        "account_snapshot_id": authorization.account_snapshot_id,
-        "policy_version": authorization.policy_version,
-        "status": Layer4RiskStatus.AUTHORIZED.value,
-        "authorization_id": authorization.authorization_id,
-        "reasons": (),
-        "evaluated_at_utc": evaluated_at.isoformat(),
-        "intraday_close_decision": {
-            "status": close_decision.status.value,
-            "block_new_entries": close_decision.block_new_entries,
-            "cancel_pending_entry_ids": close_decision.cancel_pending_entry_ids,
-            "close_position_ids": close_decision.close_position_ids,
-            "reconcile_required": close_decision.reconcile_required,
-            "close_deadline_utc": None,
-            "escalation": close_decision.escalation.value,
-            "reason": close_decision.reason,
-        },
-    }
-    decision_id = hashlib.sha256(
-        json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
-    return Layer4RiskDecision(
-        decision_id=decision_id,
-        proposal_id=authorization.proposal_id,
-        account_snapshot_id=authorization.account_snapshot_id,
-        policy_version=authorization.policy_version,
-        status=Layer4RiskStatus.AUTHORIZED,
-        authorization=authorization,
-        reasons=(),
-        evaluated_at_utc=evaluated_at,
-        intraday_close_decision=close_decision,
-    )
-
-
 def make_fill(fill_id, quantity, price, seconds):
     return OrderFill(
         fill_id=fill_id,
@@ -935,23 +889,77 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
         Layer2PhaseStore(config).persist(context.phase_decision)
         Layer3FeatureVectorStore(config).persist(features)
         Layer3DecisionStore(config).persist(decision)
-        authorization = make_authorization(
-            proposal_id=proposal.proposal_id,
-            limit_price=proposal.limit_price,
-            quantity=Decimal(100),
-            created_at=proposal.created_at_utc + timedelta(seconds=1),
-            expires_at=proposal.expires_at_utc,
-            session_close=proposal.session_close_utc,
-        )
         risk_store = Layer4RiskStore(config)
-        risk_decision = make_layer4_authorized_decision(
-            authorization,
-            evaluated_at=authorization.created_at_utc,
+        risk_service = Layer4RiskService(
+            policy=Layer4RiskPolicy(
+                policy_version="risk-policy-v1",
+                max_daily_trades=10,
+                max_daily_loss_fraction=Decimal("0.05"),
+                max_risk_per_trade_fraction=Decimal("0.01"),
+                max_total_open_risk_fraction=Decimal("0.03"),
+                max_single_order_notional_fraction=Decimal("0.50"),
+                max_total_leverage=Decimal(5),
+                minimum_free_margin_fraction=Decimal("0.10"),
+                max_open_positions=5,
+                max_pending_entry_orders=3,
+                max_spread_ticks=Decimal(3),
+                max_quote_age_seconds=15,
+                max_account_age_seconds=30,
+                max_slippage_ticks=2,
+                minimum_expected_net_edge_atr=Decimal("0.20"),
+                stop_loss_atr_multiple=Decimal("1.50"),
+                reward_to_risk=Decimal("1.50"),
+            ),
+            store=risk_store,
         )
-        assert risk_store.persist(risk_decision) == "stored"
-        assert risk_store.persist(risk_decision) == "existing"
+        risk_now = proposal.created_at_utc + timedelta(seconds=2)
+        account = Layer4AccountSnapshot(
+            account_snapshot_id="account-snapshot-oms",
+            account_currency="USD",
+            status=AccountStateStatus.RECONCILED,
+            as_of_utc=risk_now - timedelta(seconds=1),
+            equity=Decimal("100000"),
+            free_margin=Decimal("90000"),
+            daily_start_equity=Decimal("100000"),
+            daily_peak_equity=Decimal("100000"),
+            daily_realized_pnl=Decimal(0),
+            daily_unrealized_pnl=Decimal(0),
+            daily_trade_count=2,
+            open_risk_amount=Decimal("500"),
+            open_notional_amount=Decimal("20000"),
+        )
+        market = Layer4MarketSnapshot(
+            instrument=Layer4InstrumentSpec(
+                symbol=proposal.symbol,
+                tick_size=proposal.tick_size,
+                contract_size=Decimal("100000"),
+                quantity_step=Decimal("0.01"),
+                minimum_quantity=Decimal("0.01"),
+                quote_to_account_rate=Decimal(1),
+                margin_rate=Decimal("0.02"),
+                conversion_rate_as_of_utc=risk_now - timedelta(seconds=1),
+            ),
+            quote=context.quote,
+            atr=Decimal("0.0010"),
+            session=TradingSessionWindow(
+                symbol=proposal.symbol,
+                session_id="oms-test-session",
+                schedule_version="broker-calendar-v1",
+                session_open_utc=proposal.reference_time_utc - timedelta(hours=4),
+                session_close_utc=proposal.session_close_utc,
+            ),
+        )
+        risk_result = risk_service.evaluate(
+            proposal,
+            account=account,
+            market=market,
+            now_utc=risk_now,
+        )
+        assert risk_result.persistence_status == "stored"
+        assert risk_result.decision.authorization is not None
+        authorization = risk_result.decision.authorization
         assert risk_store.get_authorization(authorization.authorization_id) == authorization
-        assert risk_store.get_decision(risk_decision.decision_id) == risk_decision
+        assert risk_store.get_decision(risk_result.decision.decision_id) == risk_result.decision
         store = OMSOrderExecutionStore(config)
         order = create_authorized_execution(
             authorization,
