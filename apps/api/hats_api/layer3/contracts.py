@@ -11,8 +11,7 @@ from types import MappingProxyType
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from hats_api.layer1.contracts import ModelFamily
-from hats_api.layer1.contracts import Layer1Assessment
+from hats_api.layer1.contracts import Layer1Assessment, ModelFamily
 from hats_api.layer1.market_primitives import MidpointOHLC
 from hats_api.layer2.contracts import Layer2PhaseDecision, MarketPhase, PhaseDecisionStatus
 
