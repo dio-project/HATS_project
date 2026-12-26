@@ -64,6 +64,7 @@ def test_flat_market_has_zero_realized_and_range_volatility():
     assert result["L1.VOL.TRUE_RANGE"].value is not None
     assert result["L1.VOL.RELATIVE"].missing_reason is MissingReason.NOT_COMPUTED
     assert result["L1.VOL.RATIO"].missing_reason is MissingReason.NOT_COMPUTED
+    assert result["L1.VOL.PERCENTILE"].value == Decimal("0.5")
     assert result["L1.VOL.CHANGE"].value == 0
     assert result["L1.VOL.ACCELERATION"].value == 0
 
@@ -84,6 +85,68 @@ def test_realized_volatility_is_root_sum_of_squared_log_returns():
     ]
     expected = sum((value * value for value in returns), Decimal(0)).sqrt()
     assert result["L1.VOL.REALIZED"].value == expected
+
+
+def test_parkinson_estimator_uses_midpoint_high_low_ranges():
+    bars = bars_from_closes(["1.1000", "1.1010", "1.0990", "1.1020"])
+    result = feature_map(
+        calculate_volatility_features(
+            bars, short_lookback=2, long_lookback=3, reference_lookback=1
+        )
+    )
+    selected = bars[-3:]
+    log_two = Decimal(2).ln()
+    expected = (
+        sum(((bar.high / bar.low).ln() ** 2 for bar in selected), Decimal(0))
+        / (Decimal(4) * Decimal(3) * log_two)
+    ).sqrt()
+    assert result["L1.VOL.RANGE_BASED"].value == expected
+
+
+def test_true_range_includes_previous_close_gap():
+    bars = bars_from_closes(["1.1000", "1.1000", "1.1100"])
+    result = feature_map(
+        calculate_volatility_features(
+            bars, short_lookback=2, long_lookback=2, reference_lookback=1
+        )
+    )
+    selected = bars[-2:]
+    previous_close = bars[-3].close
+    ranges = []
+    for bar in selected:
+        ranges.append(
+            max(
+                (bar.high / bar.low).ln(),
+                abs((bar.high / previous_close).ln()),
+                abs((bar.low / previous_close).ln()),
+            )
+        )
+        previous_close = bar.close
+    expected = sum(ranges, Decimal(0)) / Decimal(2)
+    assert result["L1.VOL.TRUE_RANGE"].value == expected
+
+
+def test_volatility_change_and_acceleration_use_consecutive_windows():
+    bars = bars_from_closes(
+        ["1.1000", "1.1010", "1.0990", "1.1020", "1.0980", "1.1040"]
+    )
+    result = feature_map(
+        calculate_volatility_features(
+            bars, short_lookback=2, long_lookback=3, reference_lookback=1
+        )
+    )
+    returns = calculate_log_returns(bar.close for bar in bars)
+
+    def realized(window):
+        return sum((value * value for value in window), Decimal(0)).sqrt()
+
+    current = realized(returns[-3:])
+    previous = realized(returns[-4:-1])
+    previous_two = realized(returns[-5:-2])
+    current_change = (current / previous).ln()
+    previous_change = (previous / previous_two).ln()
+    assert result["L1.VOL.CHANGE"].value == current_change
+    assert result["L1.VOL.ACCELERATION"].value == current_change - previous_change
 
 
 def test_historical_reference_uses_only_windows_ending_before_current_window():
