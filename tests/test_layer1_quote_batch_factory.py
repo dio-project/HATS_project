@@ -8,7 +8,6 @@ from hats_api.layer1.scheduling import CompletedCandle
 from hats_api.market_data import MarketDataService, QuoteTickEvent
 from hats_api.storage import ConfigStore
 
-
 START = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
 EVALUATED = datetime.now(UTC) + timedelta(hours=1)
 
