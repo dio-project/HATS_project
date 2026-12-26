@@ -11,7 +11,8 @@ A proposal contains no quantity and carries only suggested stop/target
 distances in ATR units. Layer 4 independently determines or validates the
 actual protective levels and position size. The OMS may create a submitted
 order lifecycle only when supplied an opaque Layer 4 authorization identifier
-and SHA-256 receipt.
+and SHA-256 receipt. Each authorization receipt is single-use and is
+consumed atomically when the OMS creates the order lifecycle.
 
 ## Entry model and proposal construction
 
