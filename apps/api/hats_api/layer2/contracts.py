@@ -70,9 +70,11 @@ class Layer2FeatureVector(ImmutableLayer2Model):
     def validate_timestamps(cls, value: datetime) -> datetime:
         return _utc(value, "timestamp")
 
-    @field_validator("values")
+    @field_validator("values", mode="before")
     @classmethod
     def validate_values(cls, values: Mapping[str, Decimal]) -> Mapping[str, Decimal]:
+        if not isinstance(values, Mapping):
+            raise ValueError("feature values must be a mapping")
         copied = dict(values)
         if not copied:
             raise ValueError("feature vector must not be empty")
@@ -122,7 +124,7 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
     def validate_timestamps(cls, value: datetime) -> datetime:
         return _utc(value, "timestamp")
 
-    @field_validator("probabilities")
+    @field_validator("probabilities", mode="before")
     @classmethod
     def validate_probabilities(
         cls,
@@ -141,6 +143,13 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
         if abs(sum(copied.values(), Decimal(0)) - Decimal(1)) > Decimal("0.000001"):
             raise ValueError("phase probabilities must sum to one")
         return MappingProxyType(copied)
+
+    @field_validator("model_disagreement", mode="before")
+    @classmethod
+    def validate_disagreement_type(cls, value: Decimal) -> Decimal:
+        if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
+            raise ValueError("model_disagreement must be Decimal")
+        return value
 
     @model_validator(mode="after")
     def validate_prediction(self) -> Layer2PhasePrediction:
@@ -163,6 +172,24 @@ class Layer2DecisionPolicy(ImmutableLayer2Model):
     entry_max_entropy: Decimal = Field(ge=0, le=1)
     exit_max_entropy: Decimal = Field(ge=0, le=1)
     max_model_disagreement: Decimal = Field(ge=0, le=1)
+
+    @field_validator(
+        "entry_min_confidence",
+        "exit_min_confidence",
+        "entry_min_margin",
+        "exit_min_margin",
+        "entry_max_entropy",
+        "exit_max_entropy",
+        "max_model_disagreement",
+        mode="before",
+    )
+    @classmethod
+    def validate_decimal_thresholds(cls, value: Decimal) -> Decimal:
+        if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
+            raise ValueError("decision thresholds must be Decimal")
+        if not value.is_finite():
+            raise ValueError("decision thresholds must be finite")
+        return value
 
     @model_validator(mode="after")
     def validate_threshold_order(self) -> Layer2DecisionPolicy:
@@ -211,6 +238,21 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
     def normalize_reasons(cls, values: tuple[str, ...]) -> tuple[str, ...]:
         normalized = tuple(dict.fromkeys(item.strip() for item in values if item.strip()))
         return normalized
+
+    @field_validator(
+        "confidence",
+        "margin",
+        "normalized_entropy",
+        "model_disagreement",
+        mode="before",
+    )
+    @classmethod
+    def validate_decision_decimal_types(cls, value: Decimal) -> Decimal:
+        if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
+            raise ValueError("decision metrics must be Decimal")
+        if not value.is_finite():
+            raise ValueError("decision metrics must be finite")
+        return value
 
     @model_validator(mode="after")
     def validate_decision(self) -> Layer2PhaseDecision:
