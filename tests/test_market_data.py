@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from hats_api.main import app, store
-from hats_api.market_data import CandleEvent, MarketDataService
+from hats_api.market_data import CandleEvent, MarketDataService, QuoteTickEvent
 
 client = TestClient(app)
 
@@ -195,3 +195,185 @@ def test_four_hour_analysis_candles_are_supported():
     payload["timeframe"] = "4h"
     value = CandleEvent.model_validate(payload)
     assert value.timeframe == "4h"
+
+
+
+def quote(
+    *,
+    timestamp: datetime | None = None,
+    bid: str = "1.1000",
+    ask: str = "1.1002",
+    sequence: int | None = None,
+    source: str = "test-provider",
+) -> QuoteTickEvent:
+    return QuoteTickEvent(
+        symbol="eurusd",
+        timestamp_utc=timestamp or datetime.now(UTC) - timedelta(seconds=1),
+        bid=bid,
+        ask=ask,
+        source=source,
+        sequence=sequence,
+        source_timestamp="2026-10-25T12:00:00",
+        source_timezone="Europe/London",
+    )
+
+
+def test_quote_normalizes_symbol_and_timestamp_and_allows_locked_market():
+    value = quote(
+        timestamp=datetime.fromisoformat("2026-01-01T10:00:00+02:00"),
+        bid="1.1000",
+        ask="1.1000",
+    )
+    assert value.symbol == "EURUSD"
+    assert value.timestamp_utc == datetime.fromisoformat("2026-01-01T08:00:00+00:00")
+    assert value.bid == value.ask
+
+
+def test_crossed_quote_naive_timestamp_and_non_finite_prices_are_rejected():
+    with pytest.raises(ValidationError, match="greater than or equal"):
+        quote(bid="1.1002", ask="1.1000")
+    with pytest.raises(ValidationError, match="UTC offset"):
+        quote(timestamp=datetime(2026, 1, 1, 10))
+    payload = quote().model_dump()
+    payload["bid"] = Decimal("Infinity")
+    with pytest.raises(ValidationError):
+        QuoteTickEvent.model_validate(payload)
+
+
+def test_quote_ingestion_is_idempotent_and_conflicting_identity_is_not_overwritten():
+    service = MarketDataService(store)
+    original = quote(sequence=7)
+    first = service.ingest_quote(original)
+    duplicate = service.ingest_quote(original)
+    conflict = service.ingest_quote(
+        quote(
+            timestamp=original.timestamp_utc,
+            bid="1.1001",
+            ask="1.1003",
+            sequence=7,
+        )
+    )
+
+    assert first.status == "accepted"
+    assert duplicate.status == "duplicate"
+    assert conflict.status == "conflict"
+    rows = service.get_quotes(
+        "EURUSD",
+        original.timestamp_utc - timedelta(seconds=1),
+        original.timestamp_utc + timedelta(seconds=1),
+    )
+    assert len(rows) == 1
+    assert rows[0]["bid"] == "1.1000"
+    assert rows[0]["sequence"] == 7
+
+
+def test_duplicate_timestamp_requires_explicit_sequence_ordering():
+    service = MarketDataService(store)
+    timestamp = datetime.now(UTC) - timedelta(seconds=1)
+    service.ingest_quote(quote(timestamp=timestamp))
+    rejected = service.ingest_quote(
+        quote(timestamp=timestamp, bid="1.1001", ask="1.1003", sequence=1)
+    )
+    assert rejected.status == "rejected"
+    assert rejected.quality_events == ["duplicate_timestamp_missing_sequence"]
+
+
+def test_multiple_updates_at_same_timestamp_are_ordered_by_sequence():
+    service = MarketDataService(store)
+    timestamp = datetime.now(UTC) - timedelta(seconds=1)
+    service.ingest_quote(quote(timestamp=timestamp, sequence=1))
+    service.ingest_quote(
+        quote(timestamp=timestamp, bid="1.1001", ask="1.1003", sequence=2)
+    )
+    rows = service.get_quotes(
+        "EURUSD",
+        timestamp - timedelta(seconds=1),
+        timestamp + timedelta(seconds=1),
+    )
+    assert [row["sequence"] for row in rows] == [1, 2]
+
+
+def test_out_of_order_quote_sequence_is_preserved_and_flagged():
+    service = MarketDataService(store)
+    timestamp = datetime.now(UTC) - timedelta(seconds=1)
+    service.ingest_quote(quote(timestamp=timestamp, sequence=2))
+    result = service.ingest_quote(
+        quote(timestamp=timestamp, bid="1.1001", ask="1.1003", sequence=1)
+    )
+    assert result.status == "accepted"
+    assert result.quality_events == ["out_of_order_quote"]
+
+
+def test_stale_and_future_quotes_are_explicit_quality_events():
+    service = MarketDataService(store, max_staleness_seconds=30)
+    stale = service.ingest_quote(
+        quote(timestamp=datetime.now(UTC) - timedelta(minutes=5))
+    )
+    future = service.ingest_quote(
+        quote(timestamp=datetime.now(UTC) + timedelta(minutes=2))
+    )
+    assert stale.status == "accepted"
+    assert stale.quality_events == ["stale_quote"]
+    assert future.status == "rejected"
+    assert future.quality_events == ["future_quote_timestamp"]
+
+
+def test_quote_range_query_is_half_open_and_returns_chronological_order():
+    service = MarketDataService(store)
+    start = datetime.now(UTC) - timedelta(seconds=10)
+    first = quote(timestamp=start + timedelta(seconds=1), sequence=1)
+    second = quote(timestamp=start + timedelta(seconds=2), sequence=1)
+    boundary = quote(timestamp=start + timedelta(seconds=5), sequence=1)
+    for item in (second, boundary, first):
+        service.ingest_quote(item)
+
+    rows = service.get_quotes(
+        "eurusd",
+        start,
+        start + timedelta(seconds=5),
+    )
+    assert [row["timestamp_utc"] for row in rows] == [
+        first.timestamp_utc.isoformat(),
+        second.timestamp_utc.isoformat(),
+    ]
+
+
+def test_quote_health_reports_unavailable_then_fresh_quote():
+    service = MarketDataService(store)
+    assert service.quote_health()["trading_input_eligible"] is False
+    service.ingest_quote(quote())
+    health = service.quote_health()
+    assert health["status"] == "ok"
+    assert health["trading_input_eligible"] is True
+
+
+def test_quote_api_ingests_and_retrieves_bid_ask_ticks():
+    payload = quote().model_dump(mode="json")
+    accepted = client.post("/api/market-data/quotes", json=payload)
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
+
+    timestamp = datetime.fromisoformat(payload["timestamp_utc"])
+    fetched = client.get(
+        "/api/market-data/quotes",
+        params={
+            "symbol": "EURUSD",
+            "start_time_utc": (timestamp - timedelta(seconds=1)).isoformat(),
+            "end_time_utc": (timestamp + timedelta(seconds=1)).isoformat(),
+        },
+    )
+    assert fetched.status_code == 200
+    assert len(fetched.json()["quotes"]) == 1
+    assert fetched.json()["quotes"][0]["ask"] == "1.1002"
+
+    health = client.get("/api/market-data/quotes/health")
+    assert health.status_code == 200
+    assert health.json()["trading_input_eligible"] is True
+
+
+def test_market_data_api_accepts_four_hour_analysis_candles():
+    payload = candle().model_dump(mode="json")
+    payload["timeframe"] = "4h"
+    response = client.post("/api/market-data/candles", json=payload)
+    assert response.status_code == 200
+    assert response.json()["status"] == "accepted"
