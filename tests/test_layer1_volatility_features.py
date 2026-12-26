@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from hats_api.layer1.contracts import MissingReason
-from hats_api.layer1.market_primitives import MidpointOHLC
+from hats_api.layer1.market_primitives import MidpointOHLC, calculate_log_returns
 from hats_api.layer1.volatility_features import (
     VOLATILITY_FEATURE_DEFINITIONS,
     VolatilityFeatureError,
@@ -87,7 +87,7 @@ def test_realized_volatility_is_root_sum_of_squared_log_returns():
     assert result["L1.VOL.REALIZED"].value == expected
 
 
-def test_historical_reference_excludes_current_window():
+def test_historical_reference_uses_only_windows_ending_before_current_window():
     bars = bars_from_closes(
         ["1.1000", "1.1010", "1.1000", "1.1020", "1.1000", "1.1050", "1.1000"]
     )
@@ -96,7 +96,21 @@ def test_historical_reference_excludes_current_window():
             bars, short_lookback=2, long_lookback=2, reference_lookback=3
         )
     )
-    assert result["L1.VOL.RELATIVE"].value is not None
+    returns = calculate_log_returns(bar.close for bar in bars)
+    current_start = len(returns) - 2
+    historical_start = current_start - 2 - 3 + 1
+    prior_volatilities = [
+        sum(
+            (value * value for value in returns[start : start + 2]),
+            Decimal(0),
+        ).sqrt()
+        for start in range(historical_start, current_start - 2 + 1)
+    ]
+    historical_median = sorted(prior_volatilities)[1]
+    current_volatility = sum(
+        (value * value for value in returns[-2:]), Decimal(0)
+    ).sqrt()
+    assert result["L1.VOL.RELATIVE"].value == current_volatility / historical_median
     assert result["L1.VOL.PERCENTILE"].value is not None
     assert Decimal(0) <= result["L1.VOL.PERCENTILE"].value <= Decimal(1)
 
