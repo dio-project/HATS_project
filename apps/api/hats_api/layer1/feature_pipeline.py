@@ -149,6 +149,7 @@ class Layer1FeatureBatch:
     """Immutable feature output for one instrument, analytical timeframe, and reference."""
 
     symbol: str
+    source: str
     timeframe: Layer1Timeframe
     evaluated_at_utc: datetime
     reference_time_utc: datetime | None
@@ -164,6 +165,12 @@ class Layer1FeatureBatch:
         if not re.fullmatch(r"[A-Z0-9._-]{3,20}", symbol):
             raise Layer1FeaturePipelineError("symbol must be a normalized instrument identifier")
         object.__setattr__(self, "symbol", symbol)
+        source = self.source.strip() if isinstance(self.source, str) else ""
+        if not source or len(source) > 100:
+            raise Layer1FeaturePipelineError(
+                "source must be a non-empty identifier of at most 100 characters"
+            )
+        object.__setattr__(self, "source", source)
         if not isinstance(self.timeframe, Layer1Timeframe):
             raise Layer1FeaturePipelineError("timeframe must be a Layer1Timeframe")
         values = tuple(self.feature_values)
@@ -295,6 +302,7 @@ def _validate_inputs(
 def calculate_layer1_feature_batch(
     *,
     symbol: str,
+    source: str,
     timeframe: Layer1Timeframe,
     evaluated_at_utc: datetime,
     price_observations: Sequence[PriceObservation],
@@ -369,6 +377,7 @@ def calculate_layer1_feature_batch(
     ]
     return Layer1FeatureBatch(
         symbol=symbol,
+        source=source,
         timeframe=timeframe,
         evaluated_at_utc=evaluated,
         reference_time_utc=observations[-1].timestamp_utc if observations else None,
