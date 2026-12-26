@@ -63,6 +63,11 @@ Limit prices are deterministic:
 - BUY: current bid minus the predicted tick offset.
 - SELL: current ask plus the predicted tick offset.
 
+The proposal is bound to the exact Layer 1 feature/model versions, Intermediate
+direction, Layer 2 model artifact, quote source, and cost/calibration versions.
+A changed Layer 1 feature set, upstream model artifact, or Intermediate trend
+direction invalidates a working trend-pullback proposal.
+
 The proposal expires no later than both its configured lifetime (at most one
 hour) and the supplied broker session close. It contains no quantity or
 protective-order parameters. Layer 4 remains responsible for its pre-close
@@ -89,6 +94,11 @@ persisted Layer 1 assessment and Layer 2 decision. The OMS event store persists
 append-only snapshots with monotonic sequence IDs.
 
 ## Not yet live
+
+Approved-model inference can create proposals. Candidate models are rejected;
+shadow models run for observation but are forcibly converted to non-executable
+abstentions. An upstream Layer 2 abstention also prevents new Layer 3 inference
+and causes existing working proposals to be cancelled.
 
 The model contracts, inference adapter, proposal builder, cancellation
 evaluator, OMS reducer, and persistence are implemented. The Layer 3 model is
