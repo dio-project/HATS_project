@@ -200,6 +200,8 @@ class DimensionAssessment(ImmutableContract):
     confidence: Decimal | None = Field(default=None, ge=0, le=1)
     normalized_entropy: Decimal | None = Field(default=None, ge=0, le=1)
     model_disagreement: Decimal | None = Field(default=None, ge=0, le=1)
+    candidate_margin: Decimal | None = Field(default=None, ge=0, le=1)
+    input_quality: FeatureEligibility = FeatureEligibility.ELIGIBLE
     abstention_reasons: tuple[str, ...] = ()
 
     @field_validator("class_probabilities")
@@ -226,15 +228,29 @@ class DimensionAssessment(ImmutableContract):
             if classification is not None and not isinstance(classification, expected_class):
                 raise ValueError("classification type does not match selected dimension")
         if self.class_probabilities:
-            maximum = max(self.class_probabilities.values())
+            ordered_probabilities = sorted(
+                self.class_probabilities.values(),
+                reverse=True,
+            )
+            maximum = ordered_probabilities[0]
             if self.candidate_class is None:
                 raise ValueError("probability output requires a candidate class")
             if self.class_probabilities[self.candidate_class.value] != maximum:
                 raise ValueError("candidate class must have the maximum probability")
             if self.confidence != maximum:
                 raise ValueError("confidence must equal the maximum class probability")
-        elif self.candidate_class is not None or self.confidence is not None:
-            raise ValueError("candidate class and confidence require class probabilities")
+            if self.candidate_margin is not None:
+                if len(ordered_probabilities) < 2:
+                    raise ValueError("candidate margin requires at least two classes")
+                expected_margin = ordered_probabilities[0] - ordered_probabilities[1]
+                if abs(self.candidate_margin - expected_margin) > Decimal("0.000001"):
+                    raise ValueError("candidate margin must match the top-two probability gap")
+        elif (
+            self.candidate_class is not None
+            or self.confidence is not None
+            or self.candidate_margin is not None
+        ):
+            raise ValueError("candidate class, confidence, and margin require class probabilities")
         if self.candidate_class is None and not self.abstention_reasons:
             raise ValueError("abstained classifications require an explicit reason")
         if len(self.abstention_reasons) != len(set(self.abstention_reasons)):
