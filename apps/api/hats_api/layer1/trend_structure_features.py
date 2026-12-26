@@ -108,6 +108,43 @@ def _elapsed_seconds(start, end) -> Decimal:
     )
 
 
+def _recovery_metrics(
+    episode: RetracementEpisode,
+    observations: Sequence[PriceObservation],
+) -> tuple[Decimal, Decimal | None]:
+    recovery_observations = observations[episode.retracement_end.occurrence_index :]
+    pivot_price = episode.retracement_end.price
+    with localcontext() as context:
+        context.prec = 28
+        if episode.impulse_direction > 0:
+            recovery_extreme = max(item.close for item in recovery_observations)
+            reclaimed = next(
+                (
+                    item for item in recovery_observations
+                    if item.close >= episode.impulse_end.price
+                ),
+                None,
+            )
+            magnitude = (recovery_extreme / pivot_price).ln()
+        else:
+            recovery_extreme = min(item.close for item in recovery_observations)
+            reclaimed = next(
+                (
+                    item for item in recovery_observations
+                    if item.close <= episode.impulse_end.price
+                ),
+                None,
+            )
+            magnitude = (pivot_price / recovery_extreme).ln()
+
+    if reclaimed is None:
+        return magnitude, None
+    return magnitude, _elapsed_seconds(
+        episode.retracement_end.occurrence_time_utc,
+        reclaimed.timestamp_utc,
+    )
+
+
 def _validate_inputs(
     swings: Sequence[ConfirmedSwing],
     observations: Sequence[PriceObservation],
@@ -238,9 +275,11 @@ def calculate_trend_structure_features(
 
     if len(episodes) >= lookback_episodes:
         recent = episodes[-lookback_episodes:]
-        frequency = Decimal(sum(item.depth < 1 for item in recent)) / Decimal(
-            lookback_episodes
-        )
+        with localcontext() as context:
+            context.prec = 28
+            frequency = Decimal(sum(item.depth < 1 for item in recent)) / Decimal(
+                lookback_episodes
+            )
         values.append(_present(TREND_STRUCTURE_FEATURE_DEFINITIONS[1], frequency))
     else:
         values.append(_missing(TREND_STRUCTURE_FEATURE_DEFINITIONS[1]))
@@ -249,33 +288,11 @@ def calculate_trend_structure_features(
         _present(TREND_STRUCTURE_FEATURE_DEFINITIONS[2], latest.duration_seconds)
     )
 
-    recovery_observations = observations[latest.retracement_end.occurrence_index :]
-    pivot_price = latest.retracement_end.price
-    if latest.impulse_direction > 0:
-        recovery_extreme = max(item.close for item in recovery_observations)
-        reclaimed = next(
-            (
-                item for item in recovery_observations
-                if item.close >= latest.impulse_end.price
-            ),
-            None,
-        )
-        recovery_magnitude = (recovery_extreme / pivot_price).ln()
-    else:
-        recovery_extreme = min(item.close for item in recovery_observations)
-        reclaimed = next(
-            (
-                item for item in recovery_observations
-                if item.close <= latest.impulse_end.price
-            ),
-            None,
-        )
-        recovery_magnitude = (pivot_price / recovery_extreme).ln()
-
+    recovery_magnitude, recovery_time = _recovery_metrics(latest, observations)
     values.append(
         _present(TREND_STRUCTURE_FEATURE_DEFINITIONS[3], recovery_magnitude)
     )
-    if reclaimed is None:
+    if recovery_time is None:
         values.append(
             _missing(
                 TREND_STRUCTURE_FEATURE_DEFINITIONS[4],
@@ -283,10 +300,6 @@ def calculate_trend_structure_features(
             )
         )
     else:
-        recovery_time = _elapsed_seconds(
-            latest.retracement_end.occurrence_time_utc,
-            reclaimed.timestamp_utc,
-        )
         values.append(
             _present(TREND_STRUCTURE_FEATURE_DEFINITIONS[4], recovery_time)
         )
