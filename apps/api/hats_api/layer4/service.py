@@ -118,6 +118,23 @@ class Layer4OrderAuthorizationService:
         authorization = self.risk_store.get_authorization(authorization_id)
         if authorization is None:
             raise Layer4OrderAuthorizationError("unknown Layer 4 authorization receipt")
+        if authorization.authorization_sha256 != authorization_sha256:
+            raise Layer4OrderAuthorizationError("risk authorization digest mismatch")
+        existing_order = self.layer3_store.get_order(client_order_id)
+        if existing_order is not None:
+            if (
+                existing_order.proposal_id != authorization.proposal_id
+                or existing_order.risk_authorization_id != authorization.authorization_id
+                or existing_order.risk_authorization_sha256
+                != authorization.authorization_sha256
+                or existing_order.requested_quantity != authorization.authorized_quantity
+            ):
+                raise Layer4OrderAuthorizationError(
+                    "client order ID already exists with different authorization content"
+                )
+            return existing_order
+        if submitted_at >= authorization.expires_at_utc:
+            raise Layer4OrderAuthorizationError("risk authorization has expired")
         proposal = self.layer3_store.get_proposal(authorization.proposal_id)
         if proposal is None:
             raise Layer4OrderAuthorizationError(
