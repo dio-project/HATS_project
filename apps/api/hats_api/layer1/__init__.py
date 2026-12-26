@@ -19,12 +19,6 @@ from hats_api.layer1.direction_features import (
     DirectionFeatureError,
     calculate_direction_features,
 )
-from hats_api.layer1.market_structure_features import (
-    MARKET_STRUCTURE_FEATURE_DEFINITIONS,
-    MarketStructureFeatureDefinition,
-    MarketStructureFeatureError,
-    calculate_market_structure_features,
-)
 from hats_api.layer1.market_primitives import (
     MarketPrimitiveError,
     MidpointOHLC,
@@ -32,6 +26,12 @@ from hats_api.layer1.market_primitives import (
     build_midpoint_ohlc,
     calculate_log_returns,
     validate_quote_order,
+)
+from hats_api.layer1.market_structure_features import (
+    MARKET_STRUCTURE_FEATURE_DEFINITIONS,
+    MarketStructureFeatureDefinition,
+    MarketStructureFeatureError,
+    calculate_market_structure_features,
 )
 from hats_api.layer1.rolling_primitives import (
     RollingPrimitiveError,
@@ -89,9 +89,9 @@ __all__ = [
     "Layer1Assessment",
     "Layer1Timeframe",
     "MarketDimension",
+    "MarketPrimitiveError",
     "MarketStructureFeatureDefinition",
     "MarketStructureFeatureError",
-    "MarketPrimitiveError",
     "MidpointOHLC",
     "MissingReason",
     "ModelArtifactReference",
