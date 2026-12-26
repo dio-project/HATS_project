@@ -162,6 +162,13 @@ from hats_api.layer1.volatility_features import (
     VolatilityFeatureError,
     calculate_volatility_features,
 )
+from hats_api.layer1.validation import (
+    Layer1ChronologicalValidationPolicy,
+    Layer1ChronologicalValidationReport,
+    Layer1ValidationDisposition,
+    Layer1ValidationError,
+    validate_layer1_feature_history,
+)
 from hats_api.layer1.worker import Layer1OutboxWorker
 
 __all__ = [
@@ -221,6 +228,8 @@ __all__ = [
     "Layer1FeatureProcessingError",
     "Layer1FeatureProcessingResult",
     "Layer1FeatureSpec",
+    "Layer1ChronologicalValidationPolicy",
+    "Layer1ChronologicalValidationReport",
     "Layer1OutboxWorker",
     "Layer1PersistenceConflict",
     "Layer1PersistenceError",
@@ -230,6 +239,8 @@ __all__ = [
     "Layer1TransitionError",
     "Layer1TransitionEvent",
     "Layer1TransitionType",
+    "Layer1ValidationDisposition",
+    "Layer1ValidationError",
     "MarketDimension",
     "MarketPrimitiveError",
     "MarketStructureFeatureDefinition",
@@ -283,5 +294,6 @@ __all__ = [
     "rolling_windows",
     "topological_order",
     "validate_feature_catalog",
+    "validate_layer1_feature_history",
     "validate_quote_order",
 ]
