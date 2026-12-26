@@ -22,6 +22,12 @@ from hats_api.layer3.lifecycle import (
     evaluate_pending_order_cancellation,
 )
 from hats_api.layer3.model_contract import ENTRY_FEATURES, build_layer3_model_contract
+from hats_api.layer3.persistence import (
+    Layer3PersistenceConflict,
+    Layer3PersistenceError,
+    Layer3PersistenceResult,
+    Layer3Store,
+)
 
 __all__ = [
     "ENTRY_FEATURES",
@@ -35,6 +41,10 @@ __all__ = [
     "Layer3ProposalOutcome",
     "Layer3ProposalPolicy",
     "Layer3ProposalStatus",
+    "Layer3PersistenceConflict",
+    "Layer3PersistenceError",
+    "Layer3PersistenceResult",
+    "Layer3Store",
     "Layer3Quote",
     "OrderCancellationReason",
     "OrderLifecycle",
