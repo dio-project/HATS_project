@@ -14,7 +14,6 @@ from hats_api.layer2.dataset import (
 from hats_api.layer2.labels import PhaseLabelResult
 from hats_api.layer2.model_contract import PHASE_FEATURES
 
-
 BASE = datetime(2026, 1, 1, tzinfo=UTC)
 
 
