@@ -13,6 +13,7 @@ from hats_api.layer1.ensemble import (
     EnsembleError,
     EnsemblePolicy,
     ModelPrediction,
+    equal_weight_ensemble_policy,
     calculate_probability_ensemble,
     equal_weight_ensemble_policy,
 )
@@ -184,12 +185,18 @@ def test_zero_or_one_valid_model_is_unavailable(predictions):
 
 
 def test_unhealthy_model_is_excluded_and_validated_pair_can_continue_degraded():
+    validated_lightgbm_ridge = frozenset(
+        {ModelFamily.LIGHTGBM, ModelFamily.RIDGE}
+    )
     result = combine(
         (
             prediction(ModelFamily.CATBOOST, healthy=False),
             prediction(ModelFamily.LIGHTGBM),
             prediction(ModelFamily.RIDGE),
-        )
+        ),
+        ensemble_policy=equal_weight_ensemble_policy(
+            validated_pairs=(PAIR, validated_lightgbm_ridge)
+        ),
     )
     assert result.availability is AssessmentAvailability.DEGRADED
     assert "model_unhealthy:catboost" in result.abstention_reasons
