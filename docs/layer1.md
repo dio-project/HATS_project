@@ -564,7 +564,7 @@ features and are not model predictions or trade authorization.
 
 Run the worker as a separate process against the same database used by the API:
 
-`python -m hats_api.layer1.worker`
+`python -m hats_api.layer1.worker_cli`
 
 The process requires `HATS_LAYER1_TIMEFRAME_MAPPING`, a JSON object whose
 keys are exactly `macro`, `intermediate`, and/or `micro`, and whose values
