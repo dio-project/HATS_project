@@ -46,6 +46,12 @@ from hats_api.layer3.manifest import (
     Layer3ModelManifest,
     validate_layer3_model_compatibility,
 )
+from hats_api.layer3.persistence import (
+    Layer3DecisionStore,
+    Layer3PersistenceConflict,
+    Layer3PersistenceError,
+    Layer3SourceNotFound,
+)
 
 __all__ = [
     "acknowledge_cancel",
@@ -65,6 +71,7 @@ __all__ = [
     "Layer3DecisionError",
     "Layer3DecisionPolicy",
     "Layer3DecisionStatus",
+    "Layer3DecisionStore",
     "Layer3EntryContext",
     "Layer3FeatureError",
     "Layer3FeatureVector",
@@ -74,10 +81,13 @@ __all__ = [
     "Layer3ModelManifest",
     "Layer3ModelState",
     "Layer3OrderProposal",
+    "Layer3PersistenceConflict",
+    "Layer3PersistenceError",
     "Layer3Prediction",
     "Layer3Predictor",
     "Layer3QuoteSnapshot",
     "Layer3Side",
+    "Layer3SourceNotFound",
     "mark_expired",
     "mark_rejected",
     "mark_submitted",
