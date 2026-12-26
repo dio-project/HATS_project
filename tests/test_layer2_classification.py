@@ -10,9 +10,9 @@ from hats_api.layer1.contracts import (
     VolatilityConditionClass,
 )
 from hats_api.layer2.classification import (
+    classify_phase,
     PhaseClassificationError,
     PhaseDecisionPolicy,
-    classify_phase,
 )
 from hats_api.layer2.contracts import (
     MarketPhase,
