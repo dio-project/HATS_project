@@ -32,6 +32,7 @@ requires every deployment threshold:
 - `HATS_L4_TAKE_PROFIT_ATR`
 - `HATS_L4_MINIMUM_REWARD_RISK_RATIO`
 - `HATS_L4_MAX_ENTRY_DRIFT_ATR`
+- `HATS_L4_MAX_LIMIT_OFFSET_ATR`
 
 A versioned manual blackout configuration is also mandatory. An explicit
 empty configuration means no operator-declared blackout windows; a missing
