@@ -129,7 +129,7 @@ def test_directional_phase_abstains_without_directional_layer1_context():
 @pytest.mark.parametrize(
     "values",
     [
-        {"trend_continuation": Decimal("1")},
+        {"trend_continuation": Decimal(1)},
         {**probabilities(), "no_trade": Decimal("NaN")},
         {**probabilities(), "no_trade": Decimal("0.5")},
     ],
