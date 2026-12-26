@@ -37,7 +37,10 @@ from hats_api.layer4.persistence import (
     Layer4RiskPersistenceError,
     Layer4RiskStore,
 )
-from hats_api.layer4.service import Layer4OrderAuthorizationService
+from hats_api.layer4.service import (
+    Layer4OrderAuthorizationError,
+    Layer4OrderAuthorizationService,
+)
 from hats_api.storage import ConfigStore
 
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
@@ -976,7 +979,7 @@ def test_layer4_service_gates_oms_lifecycle_with_single_use_receipt(tmp_path):
         authorization.authorization_id,
         authorization.authorization_sha256,
         client_order_id="client-order-1",
-        submitted_at_utc=NOW + timedelta(seconds=2),
+        submitted_at_utc=NOW + timedelta(seconds=90),
     )
     assert retried == order
 
@@ -1015,3 +1018,45 @@ def test_layer4_vetoes_when_execution_costs_destroy_net_reward_risk():
     assert decision.veto_reasons == (
         "protective_net_reward_risk_below_policy_after_costs",
     )
+
+
+
+def test_layer4_service_does_not_create_new_lifecycle_from_expired_consumed_receipt(
+    tmp_path,
+):
+    config_store = ConfigStore(f"sqlite:///{tmp_path / 'layer4-expired-retry.db'}")
+    layer3_store = Layer3Store(config_store)
+    layer4_store = Layer4RiskStore(config_store)
+    candidate = proposal()
+    layer3_store.persist_proposal(candidate)
+    service = Layer4OrderAuthorizationService(
+        Layer4RiskEngine(policy()),
+        layer4_store,
+        layer3_store,
+    )
+    result = service.authorize_proposal(
+        candidate.proposal_id,
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        blackout_configuration=blackout_configuration(),
+        now_utc=NOW,
+    )
+    authorization = result.decision.authorization
+    assert authorization is not None
+    layer4_store.consume_authorization(
+        authorization.authorization_id,
+        authorization.authorization_sha256,
+        client_order_id="client-order-expired",
+        consumed_at_utc=NOW + timedelta(seconds=1),
+    )
+
+    with pytest.raises(Layer4OrderAuthorizationError, match="has expired"):
+        service.create_submitted_order(
+            authorization.authorization_id,
+            authorization.authorization_sha256,
+            client_order_id="client-order-expired",
+            submitted_at_utc=NOW + timedelta(seconds=90),
+        )
+    assert layer3_store.get_order("client-order-expired") is None
