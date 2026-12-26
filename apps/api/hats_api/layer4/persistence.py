@@ -35,6 +35,23 @@ class Layer4RiskAuthorizationRecord(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
+def _verify_authorization(authorization: Layer4RiskAuthorization) -> None:
+    payload = authorization.model_dump(mode="json")
+    claimed_digest = payload.pop("authorization_sha256")
+    canonical = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+        allow_nan=False,
+    )
+    expected_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    if claimed_digest != expected_digest:
+        raise Layer4RiskPersistenceConflict(
+            "risk authorization digest does not match its immutable payload"
+        )
+
+
 def _serialize(
     authorization: Layer4RiskAuthorization,
 ) -> tuple[str, str]:
@@ -63,6 +80,7 @@ class Layer4RiskStore:
     ) -> str:
         if not isinstance(authorization, Layer4RiskAuthorization):
             raise TypeError("authorization must be Layer4RiskAuthorization")
+        _verify_authorization(authorization)
         payload, _ = _serialize(authorization)
         try:
             with self.store.session() as session:
@@ -118,11 +136,13 @@ class Layer4RiskStore:
     ) -> Layer4RiskAuthorization | None:
         with self.store.session() as session:
             record = session.get(Layer4RiskAuthorizationRecord, authorization_id)
-            return (
-                Layer4RiskAuthorization.model_validate(json.loads(record.payload_json))
-                if record is not None
-                else None
+            if record is None:
+                return None
+            authorization = Layer4RiskAuthorization.model_validate(
+                json.loads(record.payload_json)
             )
+            _verify_authorization(authorization)
+            return authorization
 
     def consume_authorization(
         self,
@@ -147,6 +167,10 @@ class Layer4RiskStore:
                 raise Layer4RiskPersistenceError("unknown risk authorization")
             if record.authorization_sha256 != authorization_sha256:
                 raise Layer4RiskPersistenceConflict("risk authorization digest mismatch")
+            stored_authorization = Layer4RiskAuthorization.model_validate(
+                json.loads(record.payload_json)
+            )
+            _verify_authorization(stored_authorization)
             if record.consumed_at_utc is not None:
                 if record.consumed_by_order_id == client_order_id:
                     return Layer4RiskAuthorization.model_validate(
