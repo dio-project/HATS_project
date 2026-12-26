@@ -768,8 +768,11 @@ def test_layer3_decision_store_persists_proposals_with_layer1_layer2_lineage():
         assert store.get_proposal(decision.proposal.proposal_id) == decision
         assert store.get_history(symbol="eurusd") == [decision]
 
+        changed_proposal_values = decision.proposal.model_dump()
+        changed_proposal_values["expected_net_edge_atr"] = Decimal("0.60")
+        changed_proposal = type(decision.proposal)(**changed_proposal_values)
         changed_values = decision.model_dump()
-        changed_values["available_at_utc"] = decision.available_at_utc + timedelta(seconds=1)
+        changed_values["proposal"] = changed_proposal
         changed = type(decision)(**changed_values)
         with pytest.raises(Layer3PersistenceConflict, match="different payload"):
             store.persist(changed)
