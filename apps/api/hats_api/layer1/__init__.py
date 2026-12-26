@@ -1,3 +1,9 @@
+from hats_api.layer1.classification import (
+    ClassificationError,
+    ClassificationPolicy,
+    ClassificationThresholds,
+    classify_dimension,
+)
 """Layer 1 environment assessment contracts and feature primitives."""
 
 from hats_api.layer1.contracts import (
@@ -123,6 +129,9 @@ __all__ = [
     "VOLATILITY_FEATURE_DEFINITIONS",
     "AssessmentAvailability",
     "CalibrationStatus",
+    "ClassificationError",
+    "ClassificationPolicy",
+    "ClassificationThresholds",
     "ConfirmedSwing",
     "CrossTimeframeAssessment",
     "CrossTimeframeEngineError",
@@ -181,6 +190,7 @@ __all__ = [
     "calculate_trend_base_features",
     "calculate_trend_structure_features",
     "calculate_volatility_features",
+    "classify_dimension",
     "detect_confirmed_swings",
     "equal_weight_ensemble_policy",
     "features_for_dimension",
