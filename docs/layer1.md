@@ -471,3 +471,23 @@ by the persistence store.
 The existing shared hats_api.features pipeline remains the common
 model-agnostic feature foundation. Its current core-v1 feature set is a
 bootstrap set, not the complete Layer 1 feature inventory.
+
+
+## Completed-candle scheduling
+
+The `scheduling` module provides durable, event-driven processing for
+explicitly closed candles. A job identity is derived from the normalized
+symbol, timeframe, source, and exact UTC interval. The database enforces one
+job per identity. Workers claim jobs through an expiring lease; concurrent
+workers cannot claim an unexpired job, failed jobs can be retried, and an
+expired lease can be recovered after a worker crash.
+
+Processing is at-least-once, not exactly-once. A worker can complete a
+downstream side effect and crash before marking the job successful. Therefore
+the callback must be idempotent and use the deterministic candle identity as
+its idempotency key. The scheduler does not create candles, infer missing
+intervals, select Macro/Intermediate/Micro source mappings, or authorize
+trading. It must be invoked only after canonical market-data persistence has
+accepted an explicitly closed candle. The scheduler is an orchestration
+primitive; production ingestion wiring, worker supervision, lease monitoring,
+and replay/backfill coordination remain separate integration work.
