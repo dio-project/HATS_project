@@ -524,7 +524,8 @@ class Layer4RiskDecision(ImmutableLayer4Model):
     proposal_id: str = Field(pattern=r"^[0-9a-f]{64}$")
     account_snapshot_id: str = Field(min_length=1, max_length=150)
     policy_version: str = Field(min_length=1, max_length=100)
-    status: Layer4RiskStatus Layer4Authorization | None
+    status: Layer4RiskStatus
+    authorization: Layer4Authorization | None
     reasons: tuple[Layer4VetoReason, ...]
     evaluated_at_utc: datetime
     intraday_close_decision: IntradayCloseDecision
