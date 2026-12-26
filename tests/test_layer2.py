@@ -55,6 +55,10 @@ from hats_api.layer2.manifest import (
     Layer2ModelManifest,
     Layer2ModelState,
 )
+from hats_api.layer2.manifest_store import (
+    Layer2ModelManifestStore,
+    Layer2ModelRegistryConflict,
+)
 from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
@@ -923,3 +927,98 @@ def test_layer2_inference_supports_explicit_shadow_mode_only():
         allow_shadow=True,
     )
     assert decision.status is PhaseDecisionStatus.PUBLISHED
+
+
+
+def transition_manifest(manifest, state, approved_at=None):
+    values = manifest.model_dump()
+    values["state"] = state
+    values["approved_at_utc"] = approved_at
+    return Layer2ModelManifest(**values)
+
+
+def test_layer2_manifest_registry_enforces_append_only_lifecycle():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        store = Layer2ModelManifestStore(config)
+        candidate = make_model_manifest(
+            state=Layer2ModelState.CANDIDATE,
+            approved_at_utc=None,
+        )
+        shadow = transition_manifest(candidate, Layer2ModelState.SHADOW)
+        approved = transition_manifest(
+            candidate,
+            Layer2ModelState.APPROVED,
+            approved_at=START + timedelta(days=7),
+        )
+        retired = transition_manifest(approved, Layer2ModelState.RETIRED)
+
+        assert store.register(candidate) == "stored"
+        assert store.register(candidate) == "existing"
+        assert store.register(shadow) == "stored"
+        assert store.register(approved) == "stored"
+        assert store.get_approved(model_id="layer2-phase") == approved
+        assert store.register(retired) == "stored"
+        assert store.get_approved(model_id="layer2-phase") is None
+        assert [item.state for item in store.get_history(model_id="layer2-phase")] == [
+            Layer2ModelState.CANDIDATE,
+            Layer2ModelState.SHADOW,
+            Layer2ModelState.APPROVED,
+            Layer2ModelState.RETIRED,
+        ]
+        with pytest.raises(Layer2ModelRegistryConflict, match="invalid model lifecycle"):
+            store.register(shadow)
+    finally:
+        config.engine.dispose()
+
+
+def test_layer2_manifest_registry_keeps_previous_approved_version_live():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        store = Layer2ModelManifestStore(config)
+        version_one = make_model_manifest(
+            state=Layer2ModelState.CANDIDATE,
+            approved_at_utc=None,
+        )
+        approved_one = transition_manifest(
+            version_one,
+            Layer2ModelState.APPROVED,
+            approved_at=START + timedelta(days=7),
+        )
+        version_two = make_model_manifest(
+            model_version="v2",
+            artifact_sha256="b" * 64,
+            state=Layer2ModelState.CANDIDATE,
+            approved_at_utc=None,
+        )
+
+        store.register(version_one)
+        store.register(approved_one)
+        store.register(version_two)
+
+        assert store.get_approved(model_id="layer2-phase") == approved_one
+    finally:
+        config.engine.dispose()
+
+
+def test_layer2_manifest_registry_rejects_artifact_reuse_with_changed_digest():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        store = Layer2ModelManifestStore(config)
+        candidate = make_model_manifest(
+            state=Layer2ModelState.CANDIDATE,
+            approved_at_utc=None,
+        )
+        changed_artifact = make_model_manifest(
+            artifact_sha256="b" * 64,
+            state=Layer2ModelState.CANDIDATE,
+            approved_at_utc=None,
+        )
+        store.register(candidate)
+        with pytest.raises(Layer2ModelRegistryConflict, match="provenance are immutable"):
+            store.register(changed_artifact)
+    finally:
+        config.engine.dispose()
