@@ -72,6 +72,12 @@ def build_layer3_decision(
         or phase is None
     ):
         raise Layer3DecisionError("Layer 3 proposal decisions require a published Layer 2 phase")
+    intermediate_direction = next(
+        item.published_class
+        for item in context.assessment.dimensions
+        if item.dimension is MarketDimension.DIRECTION
+        and item.timeframe is Layer1Timeframe.INTERMEDIATE
+    )
     if phase not in _ELIGIBLE_PHASES:
         reasons.append("phase_not_eligible_for_limit_entry")
     if not prediction.model_healthy:
@@ -100,12 +106,6 @@ def build_layer3_decision(
         if side_probability - other_probability < policy.minimum_side_margin:
             reasons.append("ambiguous_side")
         if phase is MarketPhase.TREND_PULLBACK:
-            intermediate_direction = next(
-                item.published_class
-                for item in context.assessment.dimensions
-                if item.dimension is MarketDimension.DIRECTION
-                and item.timeframe is Layer1Timeframe.INTERMEDIATE
-            )
             expected_side = (
                 Layer3Side.BUY
                 if intermediate_direction is DirectionClass.BULLISH
@@ -155,7 +155,13 @@ def build_layer3_decision(
             proposal_identity = {
                 "symbol": prediction.symbol,
                 "source_assessment_id": prediction.source_assessment_id,
+                "layer1_feature_set_version": context.assessment.feature_set_version,
+                "layer1_model_bundle_version": context.assessment.model_bundle_version,
+                "intermediate_direction": intermediate_direction.value,
                 "layer2_decision_id": prediction.layer2_decision_id,
+                "layer2_model_id": context.phase_decision.model_id,
+                "layer2_model_version": context.phase_decision.model_version,
+                "layer2_artifact_sha256": context.phase_decision.artifact_sha256,
                 "feature_vector_id": prediction.feature_vector_id,
                 "model_id": prediction.model_id,
                 "model_version": prediction.model_version,
@@ -183,7 +189,13 @@ def build_layer3_decision(
                 quote_time_utc=context.quote.timestamp_utc,
                 quote_source=context.quote.source,
                 source_assessment_id=prediction.source_assessment_id,
+                layer1_feature_set_version=context.assessment.feature_set_version,
+                layer1_model_bundle_version=context.assessment.model_bundle_version,
+                intermediate_direction=intermediate_direction,
                 layer2_decision_id=prediction.layer2_decision_id,
+                layer2_model_id=context.phase_decision.model_id,
+                layer2_model_version=context.phase_decision.model_version,
+                layer2_artifact_sha256=context.phase_decision.artifact_sha256,
                 feature_vector_id=prediction.feature_vector_id,
                 model_id=prediction.model_id,
                 model_version=prediction.model_version,
