@@ -185,8 +185,8 @@ earliest point at which the swing can influence a model input.
 
 ## Trend Strength base features
 
-The initial Trend Strength calculation module implements three non-structural
-features:
+The Trend Strength family comprises three base and five structural
+features. The base calculations are:
 
 - Directional magnitude: absolute net log-price displacement over the exact
   trailing lookback.
@@ -262,11 +262,41 @@ Macro, Intermediate, and Micro feature batches are evaluated independently.
 The 1H execution timeframe remains a separate downstream constraint; it does
 not collapse or replace the three Layer 1 analytical timeframes.
 
+## Cross-timeframe assessment
+
+The `cross_timeframe` module compares published dimension classes across
+Macro, Intermediate, and Micro. It filters candidates by symbol, publication
+availability, reference-time ordering, and caller-supplied per-timeframe
+freshness limits before selecting the latest eligible assessment. A newer
+stored assessment that is unavailable, stale, future-dated, or abstained does
+not displace an older eligible result. No interpolation, forward-fill,
+backdating, or synthesized class is permitted.
+
+The relationship/severity policy is hierarchical:
+
+- All three classes agree: ALIGNED / LOW.
+- Macro and Intermediate agree while Micro differs: PARTIALLY_ALIGNED / MODERATE.
+- Macro and Micro agree while Intermediate differs: PARTIALLY_ALIGNED / HIGH.
+- Intermediate and Micro agree against Macro: CONFLICTING / HIGH.
+- All three differ: CONFLICTING / CRITICAL.
+- Any missing eligible timeframe: INSUFFICIENT_DATA with no severity.
+
+The engine reports relationships only; it does not vote on or publish a
+replacement market class. Macro remains the broad context, Intermediate
+supports or challenges it, and Micro contributes short-horizon warnings.
+Disagreement persistence counts consecutive evaluation intervals supplied by
+the caller and resets after alignment, insufficient data, or a cadence gap.
+
+Freshness ages and evaluation cadence are required policy inputs, not
+hard-coded values. Their production values remain subject to chronological
+validation. The engine consumes immutable assessment envelopes and does not
+persist history itself.
+
 ## Implementation sequence
 
 1. Domain contracts and invariant tests.
 2. Canonical market-data primitives and feature contracts.
-3. All 39 candidate feature calculations and the dependency graph are implemented. Approval of candidate features for training, classification, cross-timeframe assessment, persistence/replay, and monitoring remain pending.
+3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented. Candidate training approval, classification/abstention/hysteresis, transition propagation, persistence/replay, and monitoring remain pending.
 4. Model adapters, calibration, ensemble health, disagreement, and abstention.
 5. Transition propagation and cross-timeframe event integration.
 6. Completed-candle orchestration, idempotency, persistence, replay, and monitoring.
