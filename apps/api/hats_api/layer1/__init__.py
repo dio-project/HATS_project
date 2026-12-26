@@ -28,8 +28,8 @@ from hats_api.layer1.environmental_stability_features import (
 )
 from hats_api.layer1.feature_catalog import (
     DEPENDENCY_GRAPH,
-    FEATURE_SPECS,
     FEATURE_SPEC_BY_ID,
+    FEATURE_SPECS,
     FeatureCatalogError,
     FeatureReadiness,
     Layer1FeatureSpec,
@@ -99,8 +99,8 @@ __all__ = [
     "DEPENDENCY_GRAPH",
     "DIRECTION_FEATURE_DEFINITIONS",
     "ENVIRONMENTAL_STABILITY_FEATURE_DEFINITIONS",
-    "FEATURE_SPECS",
     "FEATURE_SPEC_BY_ID",
+    "FEATURE_SPECS",
     "MARKET_STRUCTURE_FEATURE_DEFINITIONS",
     "TREND_BASE_FEATURE_DEFINITIONS",
     "TREND_STRUCTURE_FEATURE_DEFINITIONS",
