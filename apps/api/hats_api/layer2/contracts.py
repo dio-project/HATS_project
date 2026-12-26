@@ -8,10 +8,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from decimal import InvalidOperation
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from types import MappingProxyType
 
