@@ -1,7 +1,6 @@
 """Build leakage-safe Layer 2 labels from canonical persisted market data."""
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -38,7 +37,22 @@ from hats_api.layer2.labels import (
     PhaseLabelResult,
     label_market_phase,
 )
-from hats_api.market_data import MarketDataService
+
+
+
+class CandleRangeSource(Protocol):
+    """Minimal source-scoped candle-range retrieval required by label assembly."""
+
+    def get_candles_range(
+        self,
+        symbol: str,
+        timeframe: str,
+        source: str,
+        start_time_utc: datetime,
+        end_time_utc: datetime,
+        *,
+        limit: int,
+    ) -> list[dict]: ...
 
 
 class PhaseLabelingError(RuntimeError):
@@ -111,18 +125,18 @@ class PhaseLabelingService:
 
     def __init__(
         self,
-        market_data: MarketDataService,
+        market_data: CandleRangeSource,
         model_contract: ModelInputContract,
         session_resolver: BrokerSessionResolver,
         *,
         label_config: PhaseLabelConfig = PhaseLabelConfig(),
         prior_lookback_bars: int = 20,
     ) -> None:
-        if not isinstance(market_data, MarketDataService):
-            raise TypeError("market_data must be MarketDataService")
+        if not callable(getattr(market_data, "get_candles_range", None)):
+            raise TypeError("market_data must implement get_candles_range")
         if not isinstance(model_contract, ModelInputContract):
             raise TypeError("model_contract must be ModelInputContract")
-        if model_contract.layer != "layer2_phase" or model_contract.timeframe if hasattr(model_contract, "timeframe") else False:
+        if model_contract.layer != "layer2_phase":
             raise ValueError("model_contract must target the Layer 2 projection")
         if not callable(getattr(session_resolver, "session_id_for", None)):
             raise TypeError("session_resolver must implement session_id_for")
