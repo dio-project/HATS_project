@@ -303,9 +303,9 @@ def evaluate_pending_order_cancellation(
         if (
             current_phase.symbol != proposal.symbol
             or current_phase.source != proposal.source
-            or current_phase.publication_status is not PhasePublicationStatus.PUBLISHED
-            or current_phase.published_phase is not proposal.phase
-            or current_phase.direction is not proposal.direction
+            or current_phase.publication_status != PhasePublicationStatus.PUBLISHED
+            or current_phase.published_phase != proposal.phase
+            or current_phase.direction != proposal.direction
         ):
             return OrderCancellationReason.PHASE_INVALIDATED
     if (
