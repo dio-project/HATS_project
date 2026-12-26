@@ -8,6 +8,7 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from hats_api.layer3.contracts import Layer3Side
+from hats_api.layer4.risk import Layer4Authorization
 
 
 class OrderLifecycleError(ValueError):
@@ -93,18 +94,35 @@ class OrderExecution(ImmutableOrderModel):
     limit_price: Decimal = Field(gt=0)
     tick_size: Decimal = Field(gt=0)
     authorized_quantity: Decimal = Field(gt=0)
+    stop_loss_price: Decimal = Field(gt=0)
+    take_profit_price: Decimal = Field(gt=0)
+    max_slippage_ticks: int = Field(ge=1)
+    policy_version: str = Field(min_length=1, max_length=100)
+    account_snapshot_id: str = Field(min_length=1, max_length=150)
+    authorization_expires_at_utc: datetime
     broker_order_id: str | None = Field(default=None, max_length=150)
     state: OrderExecutionState
     fills: tuple[OrderFill, ...] = ()
     created_at_utc: datetime
     updated_at_utc: datetime
 
-    @field_validator("limit_price", "tick_size", "authorized_quantity", mode="before")
+    @field_validator(
+        "limit_price",
+        "tick_size",
+        "authorized_quantity",
+        "stop_loss_price",
+        "take_profit_price",
+        mode="before",
+    )
     @classmethod
     def validate_order_decimals(cls, value: Decimal) -> Decimal:
         return _decimal(value, "order value")
 
-    @field_validator("created_at_utc", "updated_at_utc")
+    @field_validator(
+        "created_at_utc",
+        "updated_at_utc",
+        "authorization_expires_at_utc",
+    )
     @classmethod
     def normalize_order_times(cls, value: datetime) -> datetime:
         return _utc(value, "order timestamp")
@@ -121,8 +139,21 @@ class OrderExecution(ImmutableOrderModel):
     def validate_order_state(self) -> OrderExecution:
         if self.side is Layer3Side.ABSTAIN:
             raise ValueError("authorized order side must be BUY or SELL")
-        if self.limit_price % self.tick_size != 0:
-            raise ValueError("authorized limit price must align to tick size")
+        if any(
+            price % self.tick_size != 0
+            for price in (self.limit_price, self.stop_loss_price, self.take_profit_price)
+        ):
+            raise ValueError("authorized entry, stop, and target must align to tick size")
+        if self.side is Layer3Side.BUY and not (
+            self.stop_loss_price < self.limit_price < self.take_profit_price
+        ):
+            raise ValueError("BUY stop and target must bracket entry")
+        if self.side is Layer3Side.SELL and not (
+            self.take_profit_price < self.limit_price < self.stop_loss_price
+        ):
+            raise ValueError("SELL stop and target must bracket entry")
+        if self.created_at_utc >= self.authorization_expires_at_utc:
+            raise ValueError("order cannot be created after authorization expiry")
         if self.updated_at_utc < self.created_at_utc:
             raise ValueError("order update time cannot precede creation")
         fill_ids = [fill.fill_id for fill in self.fills]
@@ -225,26 +256,30 @@ def _updated(order: OrderExecution, **changes) -> OrderExecution:
 
 
 def create_authorized_execution(
+    authorization: Layer4Authorization,
     *,
-    proposal_id: str,
-    authorization_id: str,
-    symbol: str,
-    side: Layer3Side,
-    limit_price: Decimal,
-    tick_size: Decimal,
-    authorized_quantity: Decimal,
     now_utc: datetime,
 ) -> OrderExecution:
-    """Create OMS state only from an external Layer 4 authorization result."""
+    """Create OMS state only from a complete Layer 4 authorization object."""
+    if not isinstance(authorization, Layer4Authorization):
+        raise TypeError("authorization must be a Layer4Authorization")
     now = _utc(now_utc, "authorization timestamp")
+    if now < authorization.created_at_utc or now >= authorization.expires_at_utc:
+        raise OrderLifecycleError("authorization is not valid at order creation time")
     return OrderExecution(
-        proposal_id=proposal_id,
-        authorization_id=authorization_id,
-        symbol=symbol,
-        side=side,
-        limit_price=limit_price,
-        tick_size=tick_size,
-        authorized_quantity=authorized_quantity,
+        proposal_id=authorization.proposal_id,
+        authorization_id=authorization.authorization_id,
+        symbol=authorization.symbol,
+        side=authorization.side,
+        limit_price=authorization.limit_price,
+        tick_size=authorization.tick_size,
+        authorized_quantity=authorization.quantity,
+        stop_loss_price=authorization.stop_loss_price,
+        take_profit_price=authorization.take_profit_price,
+        max_slippage_ticks=authorization.max_slippage_ticks,
+        policy_version=authorization.policy_version,
+        account_snapshot_id=authorization.account_snapshot_id,
+        authorization_expires_at_utc=authorization.expires_at_utc,
         state=OrderExecutionState.AUTHORIZED,
         created_at_utc=now,
         updated_at_utc=now,
