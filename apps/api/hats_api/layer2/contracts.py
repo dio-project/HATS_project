@@ -113,7 +113,7 @@ class Layer2PhasePrediction(BaseModel):
             raise ValueError("probabilities must contain all five phase classes exactly")
         for label, value in values.items():
             if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
-                raise ValueError(f"probability for {label} must be Decimal")
+                raise TypeError(f"probability for {label} must be Decimal")
             if not value.is_finite() or not Decimal(0) <= value <= Decimal(1):
                 raise ValueError("phase probabilities must be finite and within [0, 1]")
         if abs(sum(values.values(), Decimal(0)) - Decimal(1)) > Decimal("0.000001"):
