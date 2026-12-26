@@ -153,6 +153,10 @@ def classify_phase(
     now = now.astimezone(UTC)
     if now < model_input.candle_close_time_utc.astimezone(UTC):
         raise PhaseClassificationError("phase output cannot precede its feature reference time")
+    if layer1_assessment.available_at_utc > now:
+        raise PhaseClassificationError(
+            "Layer 1 assessment is not yet available at the phase evaluation time"
+        )
 
     reasons: list[str] = []
     if candidate is not MarketPhase.NO_TRADE:
