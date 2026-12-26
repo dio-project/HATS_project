@@ -369,6 +369,17 @@ dimension, and timeframe, allowing a downstream event store to enforce
 idempotency during replay. This module validates chronological and availability
 ordering but does not persist events or mutate prior assessments.
 
+## Intraday execution timeframe constraint
+
+The system configuration now pins `execution_timeframe` to `1h`; attempts
+to configure another execution timeframe are rejected. Four-hour candles are
+supported as an analysis input because the Layer 1 horizon configuration
+includes 4h alongside 1h and 1d. The mapping of Macro/Intermediate/Micro to
+specific source candle intervals remains explicit configuration rather than
+an implicit assumption. Layer 4 must enforce the separate no-overnight rule
+by closing all positions before the broker/instrument-specific trading
+session ends.
+
 ## Assessment and event persistence
 
 The `persistence` module stores assessment envelopes and transition events in
