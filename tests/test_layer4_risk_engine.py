@@ -16,6 +16,12 @@ from hats_api.layer4.engine import (
     Layer4RiskEngine,
     evaluate_open_position_guard,
 )
+from hats_api.layer4.persistence import (
+    Layer4RiskPersistenceConflict,
+    Layer4RiskPersistenceError,
+    Layer4RiskStore,
+)
+from hats_api.storage import ConfigStore
 from hats_api.layer4.intraday_close import (
     AccountStateStatus,
     IntradayClosePolicy,
@@ -415,4 +421,81 @@ def test_risk_policy_rejects_invalid_stop_target_ratio():
             take_profit_atr=Decimal("2"),
             minimum_reward_risk_ratio=Decimal("1.5"),
             max_entry_drift_atr=Decimal("0.5"),
+        )
+
+
+
+def authorized_receipt():
+    decision = Layer4RiskEngine(policy()).authorize(
+        proposal(),
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        now_utc=NOW,
+    )
+    assert decision.authorization is not None
+    return decision.authorization
+
+
+def test_layer4_risk_receipt_is_durable_and_single_use(tmp_path):
+    store = Layer4RiskStore(ConfigStore(f"sqlite:///{tmp_path / 'layer4-risk.db'}"))
+    receipt = authorized_receipt()
+
+    assert store.persist_authorization(receipt) == "stored"
+    assert store.persist_authorization(receipt) == "existing"
+    assert store.get_authorization(receipt.authorization_id) == receipt
+    assert store.is_consumed(receipt.authorization_id) is False
+
+    consumed = store.consume_authorization(
+        receipt.authorization_id,
+        receipt.authorization_sha256,
+        client_order_id="oms-order-1",
+        consumed_at_utc=NOW + timedelta(seconds=1),
+    )
+    assert consumed == receipt
+    assert store.is_consumed(receipt.authorization_id) is True
+
+    retry = store.consume_authorization(
+        receipt.authorization_id,
+        receipt.authorization_sha256,
+        client_order_id="oms-order-1",
+        consumed_at_utc=NOW + timedelta(seconds=2),
+    )
+    assert retry == receipt
+
+    with pytest.raises(Layer4RiskPersistenceConflict, match="already consumed"):
+        store.consume_authorization(
+            receipt.authorization_id,
+            receipt.authorization_sha256,
+            client_order_id="oms-order-2",
+            consumed_at_utc=NOW + timedelta(seconds=2),
+        )
+
+
+def test_layer4_risk_receipt_rejects_wrong_digest_unknown_and_expired(tmp_path):
+    store = Layer4RiskStore(ConfigStore(f"sqlite:///{tmp_path / 'layer4-risk-errors.db'}"))
+    receipt = authorized_receipt()
+    store.persist_authorization(receipt)
+
+    with pytest.raises(Layer4RiskPersistenceConflict, match="digest mismatch"):
+        store.consume_authorization(
+            receipt.authorization_id,
+            "0" * 64,
+            client_order_id="oms-order-bad-digest",
+            consumed_at_utc=NOW + timedelta(seconds=1),
+        )
+    with pytest.raises(Layer4RiskPersistenceError, match="unknown"):
+        store.consume_authorization(
+            "0" * 32,
+            "0" * 64,
+            client_order_id="oms-order-unknown",
+            consumed_at_utc=NOW + timedelta(seconds=1),
+        )
+    with pytest.raises(Layer4RiskPersistenceError, match="expired"):
+        store.consume_authorization(
+            receipt.authorization_id,
+            receipt.authorization_sha256,
+            client_order_id="oms-order-expired",
+            consumed_at_utc=NOW + timedelta(seconds=61),
         )
