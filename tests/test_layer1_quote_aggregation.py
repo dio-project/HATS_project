@@ -285,6 +285,7 @@ def test_persisted_quotes_flow_into_symbol_bound_layer1_feature_batch():
         )
         batch = calculate_layer1_feature_batch(
             symbol=inputs.symbol,
+            source=inputs.source,
             timeframe=Layer1Timeframe.MICRO,
             evaluated_at_utc=evaluation_time,
             price_observations=inputs.price_observations,
