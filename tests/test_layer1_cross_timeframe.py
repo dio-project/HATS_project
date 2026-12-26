@@ -13,6 +13,7 @@ from hats_api.layer1.contracts import (
     Layer1Assessment,
     Layer1Timeframe,
     MarketDimension,
+    TrendStrengthClass,
 )
 from hats_api.layer1.cross_timeframe import (
     CrossTimeframeEngineError,
@@ -66,7 +67,10 @@ def make_assessment(
         feature_set_version="candidate-1",
         model_bundle_version="bundle-1",
         availability=availability,
-        dimensions=(dimension_result,),
+        dimensions=(
+            () if availability is AssessmentAvailability.UNAVAILABLE
+            else (dimension_result,)
+        ),
     )
 
 
@@ -242,6 +246,7 @@ def test_symbol_and_dimension_mismatches_are_not_cross_joined():
         "wrong-dimension",
         Layer1Timeframe.MACRO,
         dimension=MarketDimension.TREND_STRENGTH,
+        market_class=TrendStrengthClass.STRONG,
     )
     result = calculate(
         (*current[1:], wrong_symbol, wrong_dimension),
