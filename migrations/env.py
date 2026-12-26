@@ -8,7 +8,6 @@ from sqlalchemy.engine import make_url
 
 import hats_api.layer2.persistence  # noqa: F401
 import hats_api.layer3.persistence  # noqa: F401
-import hats_api.layer3.persistence  # noqa: F401
 from hats_api.layer1.persistence import Base
 from hats_api.market_data import MarketQuote
 
