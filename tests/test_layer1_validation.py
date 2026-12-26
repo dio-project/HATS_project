@@ -113,8 +113,12 @@ def test_non_chronological_feature_history_is_rejected():
 
 def test_feature_history_rejects_excessive_availability_lag():
     batches = (
-        make_batch(available_delay=5),
-        make_batch(start=START + timedelta(days=1), available_delay=5),
+        make_batch(available_delay=5, evaluation_delay=5),
+        make_batch(
+            start=START + timedelta(days=1),
+            available_delay=5,
+            evaluation_delay=5,
+        ),
     )
 
     report = validate_layer1_feature_history(
