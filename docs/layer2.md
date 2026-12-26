@@ -69,8 +69,7 @@ class; uncertain predictions abstain. The initial estimator decision is one CatB
 strong fit for the small, nonlinear tabular feature set and avoids the added
 complexity and correlated errors of an ensemble. No neural network or second
 estimator is added unless walk-forward evidence shows a material net-utility
-improvement. CatBoost is an optional training dependency (`pip install -e
-".[ml]" `); the API runtime remains free of that dependency.
+improvement. CatBoost is an optional training dependency (`pip install -e ".[ml]"`); the API runtime remains free of that dependency.
 
 ## Forward labels and cost treatment
 
