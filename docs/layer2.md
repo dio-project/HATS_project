@@ -89,6 +89,12 @@ diagnostics, and failure analysis simpler. Add model families only if a
 chronological out-of-sample comparison demonstrates a repeatable improvement
 in net expectancy or drawdown-adjusted performance after trading costs.
 
+The `evaluate_layer2_predictions` report includes per-phase precision/recall/F1,
+confusion matrix, balanced accuracy, macro F1, multiclass Brier score, log
+loss, and expected calibration error. It evaluates classification and
+probability quality only; it does not replace execution-aware profitability
+evaluation.
+
 Training, hyperparameter search, calibration fitting, artifact registration,
 and promotion are intentionally separate from the inference contracts. A
 model is not eligible for production use until it passes purged chronological
@@ -114,7 +120,8 @@ Implemented:
 - forward-outcome phase labeling with explicit, versioned thresholds;
 - outcome-label and training-sample contracts;
 - chronological train/validation/test splitting with forward-window purging;
-- append-only decision persistence and migration.
+- append-only decision persistence and migration;
+- chronological out-of-sample evaluation with per-phase and calibration metrics.
 
 Not implemented yet:
 - construction of forward-path metrics from canonical future candles and
