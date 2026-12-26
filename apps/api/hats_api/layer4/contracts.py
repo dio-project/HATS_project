@@ -306,6 +306,146 @@ class RiskMarketSnapshot(BaseModel):
         return self
 
 
+class PositionSide(StrEnum):
+    LONG = "long"
+    SHORT = "short"
+
+
+class ExitTrigger(StrEnum):
+    SESSION_CLOSE = "session_close"
+    DAILY_DRAWDOWN = "daily_drawdown"
+    EMERGENCY_RISK = "emergency_risk"
+
+
+class ExitOrderType(StrEnum):
+    MARKETABLE_LIMIT_IOC = "marketable_limit_ioc"
+    MARKET_IOC = "market_ioc"
+
+
+class Layer4PositionSnapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    position_id: str = Field(min_length=1, max_length=128)
+    symbol: str = Field(min_length=3, max_length=20)
+    side: PositionSide
+    quantity: Decimal = Field(gt=0)
+    opened_at_utc: datetime
+
+    @field_validator("position_id", "symbol")
+    @classmethod
+    def normalize_position_identifiers(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if not normalized:
+            raise ValueError("position identifiers must not be empty")
+        return normalized
+
+    @field_validator("quantity")
+    @classmethod
+    def validate_position_quantity(cls, value: Decimal) -> Decimal:
+        return _finite_decimal(value, "quantity")
+
+    @field_validator("opened_at_utc")
+    @classmethod
+    def normalize_position_opened_at(cls, value: datetime) -> datetime:
+        return _utc(value, "opened_at_utc")
+
+
+class Layer4ExitPolicy(BaseModel):
+    """Normal exits are marketable IOC limits; emergency fallback is market IOC."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    maximum_slippage_price: Decimal = Field(gt=0)
+    emergency_market_exit_lead_seconds: int = Field(ge=1)
+    emergency_market_exit_enabled: bool
+
+    @field_validator("maximum_slippage_price")
+    @classmethod
+    def validate_maximum_slippage(cls, value: Decimal) -> Decimal:
+        return _finite_decimal(value, "maximum_slippage_price")
+
+    @field_validator("emergency_market_exit_lead_seconds", mode="before")
+    @classmethod
+    def reject_boolean_exit_deadline(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("emergency market exit lead must be an integer")
+        return value
+
+    @field_validator("emergency_market_exit_enabled")
+    @classmethod
+    def require_emergency_market_exit(cls, value: bool) -> bool:
+        if value is not True:
+            raise ValueError(
+                "emergency market exit must be enabled to enforce no-overnight policy"
+            )
+        return value
+
+    @classmethod
+    def from_env(cls) -> Layer4ExitPolicy:
+        decimal_name = "HATS_L4_EXIT_MAXIMUM_SLIPPAGE_PRICE"
+        seconds_name = "HATS_L4_EXIT_EMERGENCY_MARKET_EXIT_LEAD_SECONDS"
+        enabled_name = "HATS_L4_EXIT_EMERGENCY_MARKET_EXIT_ENABLED"
+        raw_slippage = os.environ.get(decimal_name)
+        raw_seconds = os.environ.get(seconds_name)
+        raw_enabled = os.environ.get(enabled_name)
+        for name, raw in (
+            (decimal_name, raw_slippage),
+            (seconds_name, raw_seconds),
+            (enabled_name, raw_enabled),
+        ):
+            if raw is None or not raw.strip():
+                raise ValueError(f"required Layer 4 exit setting {name} is missing")
+        if raw_enabled.strip().lower() not in {"true", "1", "yes"}:
+            raise ValueError("emergency market exit must be explicitly enabled")
+        try:
+            slippage = Decimal(raw_slippage)
+            seconds = int(raw_seconds)
+        except Exception as exc:
+            raise ValueError("Layer 4 exit settings have invalid numeric values") from exc
+        return cls(
+            maximum_slippage_price=slippage,
+            emergency_market_exit_lead_seconds=seconds,
+            emergency_market_exit_enabled=True,
+        )
+
+
+class Layer4ExitOrderPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    position_id: str = Field(min_length=1, max_length=128)
+    symbol: str = Field(min_length=3, max_length=20)
+    side: EntrySide
+    quantity: Decimal = Field(gt=0)
+    order_type: ExitOrderType
+    limit_price: Decimal | None = Field(default=None, gt=0)
+    time_in_force: str = Field(default="IOC", pattern=r"^IOC$")
+    trigger: ExitTrigger
+    emergency: bool
+    retain_protective_orders_until_flat: bool = True
+    issued_at_utc: datetime
+    session_close_at_utc: datetime
+
+    @field_validator("quantity", "limit_price")
+    @classmethod
+    def validate_exit_decimals(cls, value: Decimal | None, info):
+        return _finite_decimal(value, info.field_name) if value is not None else None
+
+    @field_validator("issued_at_utc", "session_close_at_utc")
+    @classmethod
+    def normalize_exit_timestamps(cls, value: datetime, info) -> datetime:
+        return _utc(value, info.field_name)
+
+    @model_validator(mode="after")
+    def validate_exit_order_type(self) -> Layer4ExitOrderPlan:
+        if self.order_type is ExitOrderType.MARKETABLE_LIMIT_IOC:
+            if self.limit_price is None or self.emergency:
+                raise ValueError("normal close requires a non-emergency limit price")
+        elif self.order_type is ExitOrderType.MARKET_IOC:
+            if self.limit_price is not None or not self.emergency:
+                raise ValueError("emergency market close must not carry a limit price")
+        return self
+
+
 class ManualBlackoutWindow(BaseModel):
     """Operator-authored UTC blackout; symbols=None applies to every instrument."""
 
