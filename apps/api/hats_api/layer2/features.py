@@ -104,6 +104,10 @@ def build_layer2_feature_vector(
         {
             "schema_version": "layer2-l1-context-v1",
             "assessment_id": assessment.assessment_id,
+            "symbol": assessment.symbol,
+            "reference_time_utc": assessment.reference_time_utc.isoformat(),
+            "available_at_utc": assessment.available_at_utc.isoformat(),
+            "feature_set_version": assessment.feature_set_version,
             "values": {
                 key: format(value, "f") for key, value in sorted(values.items())
             },
