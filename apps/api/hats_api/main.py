@@ -273,6 +273,11 @@ def get_market_data_health():
     return market_data.health()
 
 
+@app.get("/api/market-data/candles/outbox/status")
+def get_completed_candle_outbox_status():
+    return market_data.completed_candle_outbox_status()
+
+
 @app.post("/api/features/compute")
 def compute_latest_features(
     symbol: str = Query(min_length=3, max_length=20),
