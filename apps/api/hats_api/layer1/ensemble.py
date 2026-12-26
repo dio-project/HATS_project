@@ -237,7 +237,7 @@ def _weighted_probability_ensemble(
     weights: Mapping[ModelFamily, Decimal],
     labels: tuple[str, ...],
 ) -> dict[str, Decimal]:
-    return {
+    probabilities = {
         label: sum(
             (
                 weights[prediction.model_family] * prediction.probabilities[label]
@@ -247,6 +247,11 @@ def _weighted_probability_ensemble(
         )
         for label in labels
     }
+    residual = Decimal(1) - sum(probabilities.values(), Decimal(0))
+    if residual:
+        largest_label = max(labels, key=probabilities.__getitem__)
+        probabilities[largest_label] += residual
+    return probabilities
 
 
 def _normalized_jensen_shannon_divergence(
@@ -254,6 +259,11 @@ def _normalized_jensen_shannon_divergence(
     weights: Mapping[ModelFamily, Decimal],
     ensemble: Mapping[str, Decimal],
 ) -> Decimal:
+    if all(
+        prediction.probabilities == predictions[0].probabilities
+        for prediction in predictions[1:]
+    ):
+        return Decimal(0)
     class_count = len(ensemble)
     mixture_entropy = _entropy(ensemble)
     weighted_entropy = sum(
@@ -264,6 +274,8 @@ def _normalized_jensen_shannon_divergence(
         Decimal(0),
     )
     divergence = (mixture_entropy - weighted_entropy) / Decimal(class_count).ln()
+    if abs(divergence) < Decimal("1e-24"):
+        return Decimal(0)
     return min(Decimal(1), max(Decimal(0), divergence))
 
 
