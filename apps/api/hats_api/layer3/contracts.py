@@ -505,6 +505,50 @@ class Layer3OrderProposal(ImmutableLayer3Model):
             raise ValueError("limit_offset_ticks must be a non-negative integer")
         return value
 
+    def _identity_payload(self) -> dict[str, object]:
+        return {
+            "symbol": self.symbol,
+            "source_assessment_id": self.source_assessment_id,
+            "layer1_feature_set_version": self.layer1_feature_set_version,
+            "layer1_model_bundle_version": self.layer1_model_bundle_version,
+            "intermediate_direction": self.intermediate_direction.value,
+            "layer2_decision_id": self.layer2_decision_id,
+            "layer2_model_id": self.layer2_model_id,
+            "layer2_model_version": self.layer2_model_version,
+            "layer2_artifact_sha256": self.layer2_artifact_sha256,
+            "feature_vector_id": self.feature_vector_id,
+            "model_id": self.model_id,
+            "model_version": self.model_version,
+            "artifact_sha256": self.artifact_sha256,
+            "side": self.side.value,
+            "phase": self.phase.value,
+            "limit_price": format(self.limit_price, "f"),
+            "tick_size": format(self.tick_size, "f"),
+            "limit_offset_ticks": self.limit_offset_ticks,
+            "quote_source": self.quote_source,
+            "quote_time_utc": self.quote_time_utc.isoformat(),
+            "session_close_utc": self.session_close_utc.isoformat(),
+            "calibration_version": self.calibration_version,
+            "cost_model_version": self.cost_model_version,
+            "expected_net_edge_atr": format(self.expected_net_edge_atr, "f"),
+            "estimated_fill_probability": format(self.estimated_fill_probability, "f"),
+            "signal_strength": format(self.signal_strength, "f"),
+            "created_at_utc": self.created_at_utc.isoformat(),
+            "expires_at_utc": self.expires_at_utc.isoformat(),
+        }
+
+    @classmethod
+    def create(cls, **values: object) -> Layer3OrderProposal:
+        candidate = cls.model_construct(proposal_id="0" * 64, **values)
+        digest = hashlib.sha256(
+            json.dumps(
+                candidate._identity_payload(),
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
+        return cls(proposal_id=digest, **values)
+
     @model_validator(mode="after")
     def validate_proposal(self) -> Layer3OrderProposal:
         if self.side is Layer3Side.ABSTAIN:
@@ -537,38 +581,12 @@ class Layer3OrderProposal(ImmutableLayer3Model):
             raise ValueError("proposal signal strength must be within (0, 1]")
         if self.limit_price % self.tick_size != 0:
             raise ValueError("limit price must align to instrument tick size")
-        identity = {
-            "symbol": self.symbol,
-            "source_assessment_id": self.source_assessment_id,
-            "layer1_feature_set_version": self.layer1_feature_set_version,
-            "layer1_model_bundle_version": self.layer1_model_bundle_version,
-            "intermediate_direction": self.intermediate_direction.value,
-            "layer2_decision_id": self.layer2_decision_id,
-            "layer2_model_id": self.layer2_model_id,
-            "layer2_model_version": self.layer2_model_version,
-            "layer2_artifact_sha256": self.layer2_artifact_sha256,
-            "feature_vector_id": self.feature_vector_id,
-            "model_id": self.model_id,
-            "model_version": self.model_version,
-            "artifact_sha256": self.artifact_sha256,
-            "side": self.side.value,
-            "phase": self.phase.value,
-            "limit_price": format(self.limit_price, "f"),
-            "tick_size": format(self.tick_size, "f"),
-            "limit_offset_ticks": self.limit_offset_ticks,
-            "quote_source": self.quote_source,
-            "quote_time_utc": self.quote_time_utc.isoformat(),
-            "session_close_utc": self.session_close_utc.isoformat(),
-            "calibration_version": self.calibration_version,
-            "cost_model_version": self.cost_model_version,
-            "expected_net_edge_atr": format(self.expected_net_edge_atr, "f"),
-            "estimated_fill_probability": format(self.estimated_fill_probability, "f"),
-            "signal_strength": format(self.signal_strength, "f"),
-            "created_at_utc": self.created_at_utc.isoformat(),
-            "expires_at_utc": self.expires_at_utc.isoformat(),
-        }
         expected_id = hashlib.sha256(
-            json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            json.dumps(
+                self._identity_payload(),
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
         ).hexdigest()
         if expected_id != self.proposal_id:
             raise ValueError("proposal ID does not match immutable proposal payload")
