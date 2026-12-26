@@ -6,10 +6,10 @@ import pytest
 from hats_api.inference import ValidatedModelInput
 from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 from hats_api.layer2.dataset import (
-    PhaseDatasetError,
-    PhaseTrainingExample,
     build_phase_training_example,
     split_phase_dataset,
+    PhaseDatasetError,
+    PhaseTrainingExample,
 )
 from hats_api.layer2.labels import PhaseLabelResult
 from hats_api.layer2.model_contract import PHASE_FEATURES
