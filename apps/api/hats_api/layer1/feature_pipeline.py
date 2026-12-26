@@ -79,13 +79,27 @@ class Layer1FeatureConfig:
     stability_shock_multiplier: Decimal = DEFAULT_STABILITY_SHOCK_MULTIPLIER
 
     def __post_init__(self) -> None:
-        for field in fields(self):
-            value = getattr(self, field.name)
-            if field.name.endswith("_lookback_bars") or field.name.endswith("_lookback"):
-                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-                    raise Layer1FeaturePipelineError(
-                        f"{field.name} must be a positive integer"
-                    )
+        integer_fields = (
+            "direction_lookback_bars",
+            "trend_lookback_bars",
+            "retracement_lookback_episodes",
+            "volatility_short_lookback",
+            "volatility_long_lookback",
+            "volatility_reference_lookback",
+            "structure_swing_lookback",
+            "structure_breakout_lookback_bars",
+            "stability_lookback",
+            "stability_reference_lookback",
+            "stability_volatility_window",
+            "stability_volatility_lookback",
+            "stability_volatility_reference_lookback",
+        )
+        for name in integer_fields:
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise Layer1FeaturePipelineError(
+                    f"{name} must be a positive integer"
+                )
         for name, allow_zero in (
             ("swing_reversal_threshold", False),
             ("structure_boundary_tolerance", True),
