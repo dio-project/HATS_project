@@ -26,8 +26,8 @@ from hats_api.layer1.contracts import (
     VolatilityConditionClass,
 )
 from hats_api.layer2.dataset import (
-    build_phase_training_example,
     PhaseTrainingExample,
+    build_phase_training_example,
 )
 from hats_api.layer2.labels import (
     PhaseLabelBar,
