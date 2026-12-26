@@ -178,10 +178,10 @@ class Layer1FeatureBatchStore:
                     Layer1FeatureBatchRecord.timeframe == timeframe.value,
                 )
                 .order_by(
-                    Layer1FeatureBatchRecord.reference_time_utc.asc(),
-                    Layer1FeatureBatchRecord.available_at_utc.asc(),
-                    Layer1FeatureBatchRecord.batch_id.asc(),
+                    Layer1FeatureBatchRecord.reference_time_utc.desc(),
+                    Layer1FeatureBatchRecord.available_at_utc.desc(),
+                    Layer1FeatureBatchRecord.batch_id.desc(),
                 )
                 .limit(limit)
             ).all()
-        return [_restore(record.payload_json) for record in records]
+        return [_restore(record.payload_json) for record in reversed(records)]
