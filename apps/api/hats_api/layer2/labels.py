@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Sequence
+from collections.abc import Sequence
 
 from hats_api.layer1.contracts import (
     DirectionClass,
