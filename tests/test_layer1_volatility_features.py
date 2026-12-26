@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 
+from hats_api.layer1.contracts import MissingReason
 from hats_api.layer1.market_primitives import MidpointOHLC
 from hats_api.layer1.volatility_features import (
     VOLATILITY_FEATURE_DEFINITIONS,
