@@ -2,10 +2,10 @@
 
 from hats_api.layer2.catboost_adapter import CatBoostPhaseModelAdapter
 from hats_api.layer2.classification import (
-    PhaseClassificationError,
-    PhaseDecisionPolicy,
     classify_phase,
     normalized_entropy,
+    PhaseClassificationError,
+    PhaseDecisionPolicy,
 )
 from hats_api.layer2.contracts import (
     Layer2PhasePrediction,
@@ -14,11 +14,11 @@ from hats_api.layer2.contracts import (
     PhasePublicationStatus,
 )
 from hats_api.layer2.dataset import (
+    build_phase_training_example,
+    split_phase_dataset,
     PhaseDatasetError,
     PhaseDatasetSplit,
     PhaseTrainingExample,
-    build_phase_training_example,
-    split_phase_dataset,
 )
 from hats_api.layer2.inference import (
     Layer2InferenceService,
@@ -32,13 +32,13 @@ from hats_api.layer2.labeling import (
     PhaseLabelingService,
 )
 from hats_api.layer2.labels import (
+    label_market_phase,
     PhaseLabelBar,
     PhaseLabelConfig,
     PhaseLabelContext,
     PhaseLabelCosts,
     PhaseLabelError,
     PhaseLabelResult,
-    label_market_phase,
 )
 from hats_api.layer2.model_contract import (
     PHASE_FEATURES,
