@@ -191,15 +191,26 @@ class Layer2ModelManifestStore:
         if not isinstance(model_id, str) or not model_id.strip():
             raise ValueError("model_id must be a non-empty string")
         with self.store.session() as session:
-            latest = session.scalar(
+            records = session.scalars(
                 select(Layer2ModelManifestRecord)
                 .where(Layer2ModelManifestRecord.model_id == model_id.strip())
                 .order_by(Layer2ModelManifestRecord.persisted_at_utc.desc())
-                .limit(1)
-            )
-        if latest is None or latest.state != Layer2ModelState.APPROVED.value:
+            ).all()
+        latest_by_version: dict[str, Layer2ModelManifestRecord] = {}
+        for record in records:
+            latest_by_version.setdefault(record.model_version, record)
+        approved = [
+            record
+            for record in latest_by_version.values()
+            if record.state == Layer2ModelState.APPROVED.value
+        ]
+        if not approved:
             return None
-        return Layer2ModelManifest.model_validate_json(latest.payload_json)
+        latest_approved = max(
+            approved,
+            key=lambda record: record.approved_at_utc or "",
+        )
+        return Layer2ModelManifest.model_validate_json(latest_approved.payload_json)
 
     def get_history(self, *, model_id: str) -> list[Layer2ModelManifest]:
         if not isinstance(model_id, str) or not model_id.strip():
