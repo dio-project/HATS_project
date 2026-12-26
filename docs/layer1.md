@@ -203,11 +203,22 @@ midpoint-OHLC records plus deterministic log-return calculations.
 These primitives are Layer 1 calculation inputs. They do not mutate the
 existing shared market-data persistence schema or core-v1 feature snapshots.
 
+## Feature catalog and dependency graph
+
+The `feature_catalog` module registers all 39 candidate features with stable
+IDs, versions, units, descriptions, target classification dimensions, and
+primitive dependencies. Every feature remains explicitly marked CANDIDATE;
+implementation does not imply training approval. The dependency graph includes
+canonical price, return, rolling-statistic, volatility, swing, structural,
+spread, state-history, and elapsed-time primitives. A deterministic
+dependency-first topological order is generated, and catalog validation rejects
+duplicate feature IDs, undeclared dependencies, and dependency cycles.
+
 ## Implementation sequence
 
 1. Domain contracts and invariant tests.
 2. Canonical market-data primitives and feature contracts.
-3. All 39 candidate feature calculations are implemented. The complete feature dependency graph, shared calculation orchestrator, and approval of candidate features for training remain pending.
+3. All 39 candidate feature calculations and the dependency graph are implemented. The shared calculation orchestrator and approval of candidate features for training remain pending.
 4. Model adapters, calibration, ensemble health, disagreement, and abstention.
 5. Cross-timeframe assessment and transition propagation.
 6. Completed-candle orchestration, idempotency, persistence, replay, and monitoring.
