@@ -147,6 +147,15 @@ class QuoteTickEvent(BaseModel):
             raise ValueError("Quote timestamp must include a UTC offset")
         return value.astimezone(UTC)
 
+    @field_validator("sequence", mode="before")
+    @classmethod
+    def require_integer_sequence(cls, value: object) -> object:
+        if value is not None and (
+            isinstance(value, bool) or not isinstance(value, int)
+        ):
+            raise ValueError("Quote sequence must be an integer")
+        return value
+
     @field_validator("bid", "ask")
     @classmethod
     def require_finite_prices(cls, value: Decimal) -> Decimal:
