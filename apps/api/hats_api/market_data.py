@@ -375,7 +375,10 @@ class MarketDataService:
 
             quality_events: list[str] = []
             age = (now - quote.timestamp_utc).total_seconds()
-            if age > self.max_staleness_seconds:
+            if (
+                self.max_quote_staleness_seconds is not None
+                and age > self.max_quote_staleness_seconds
+            ):
                 quality_events.append("stale_quote")
                 self._quote_quality(
                     session,
@@ -384,7 +387,7 @@ class MarketDataService:
                     "warning",
                     {
                         "age_seconds": round(age, 3),
-                        "max_staleness_seconds": self.max_staleness_seconds,
+                        "max_staleness_seconds": self.max_quote_staleness_seconds,
                     },
                 )
 
@@ -682,19 +685,30 @@ class MarketDataService:
                     utc_now() - datetime.fromisoformat(latest.timestamp_utc)
                 ).total_seconds(),
             )
-            stale = age > self.max_staleness_seconds
+            if self.max_quote_staleness_seconds is None:
+                return {
+                    "status": "unconfigured",
+                    "symbol": latest.symbol,
+                    "source": latest.source,
+                    "latest_quote_at_utc": latest.timestamp_utc,
+                    "age_seconds": round(age, 3),
+                    "max_staleness_seconds": None,
+                    "trading_input_eligible": False,
+                    "reason": "Quote freshness threshold is not configured.",
+                }
+            stale = age > self.max_quote_staleness_seconds
             return {
                 "status": "degraded" if stale else "ok",
                 "symbol": latest.symbol,
                 "source": latest.source,
                 "latest_quote_at_utc": latest.timestamp_utc,
                 "age_seconds": round(age, 3),
-                "max_staleness_seconds": self.max_staleness_seconds,
+                "max_staleness_seconds": self.max_quote_staleness_seconds,
                 "trading_input_eligible": not stale,
                 "reason": (
                     "Latest quote is stale."
                     if stale
-                    else "Latest quote is within the freshness threshold."
+                    else "Latest quote is within the configured freshness threshold."
                 ),
             }
 
