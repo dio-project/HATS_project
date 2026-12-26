@@ -449,7 +449,7 @@ by the persistence store.
 3. All 39 candidate feature calculations, the dependency graph, and feature batch orchestration are implemented.
 4. Approved calibration application, exact-subset probability ensembling, dimension classification, abstention, and publication hysteresis are implemented. Model adapters, training, calibration fitting/validation, and candidate approval remain pending.
 5. Hierarchical cross-timeframe assessment and deterministic transition-event generation are implemented.
-6. Append-only Layer 1 assessment/event persistence and idempotency are implemented. Layer 4's no-overnight close decision policy and canonical bid/ask quote ingestion are implemented. Midpoint-bar/spread aggregation, OMS execution/reconciliation, completed-candle scheduling, replay orchestration, retention policy, and monitoring remain pending.
+6. Append-only Layer 1 assessment/event persistence and idempotency are implemented. Layer 4's no-overnight close decision policy, canonical bid/ask quote ingestion, and causal midpoint-bar/spread aggregation are implemented. OMS execution/reconciliation, completed-candle scheduling, replay orchestration, retention policy, and monitoring remain pending.
 7. Chronological validation and shadow-mode acceptance.
 
 The existing shared hats_api.features pipeline remains the common
