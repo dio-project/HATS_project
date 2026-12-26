@@ -858,7 +858,7 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
         assert store.append(working) == "stored"
         partial = apply_fill(
             working,
-            make_fill("fill-store-1", "40", "1.0999", 14),
+            make_fill("fill-store-1", "40", "1.0998", 14),
             received_at_utc=order_start + timedelta(seconds=4),
         )
         assert store.append(partial) == "stored"
