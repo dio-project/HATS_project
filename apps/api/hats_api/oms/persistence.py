@@ -129,6 +129,7 @@ def _validate_append_only(previous: OrderExecution, current: OrderExecution) -> 
         "max_slippage_ticks",
         "policy_version",
         "account_snapshot_id",
+        "risk_evidence_digest",
         "authorization_expires_at_utc",
         "created_at_utc",
     )
