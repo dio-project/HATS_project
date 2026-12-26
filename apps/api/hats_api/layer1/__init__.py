@@ -37,6 +37,12 @@ from hats_api.layer1.feature_catalog import (
     topological_order,
     validate_feature_catalog,
 )
+from hats_api.layer1.feature_pipeline import (
+    Layer1FeatureBatch,
+    Layer1FeatureConfig,
+    Layer1FeaturePipelineError,
+    calculate_layer1_feature_batch,
+)
 from hats_api.layer1.market_primitives import (
     MarketPrimitiveError,
     MidpointOHLC,
@@ -113,6 +119,9 @@ __all__ = [
     "FeatureReadiness",
     "FeatureValue",
     "Layer1Assessment",
+    "Layer1FeatureBatch",
+    "Layer1FeatureConfig",
+    "Layer1FeaturePipelineError",
     "Layer1FeatureSpec",
     "Layer1Timeframe",
     "MarketDimension",
@@ -139,6 +148,7 @@ __all__ = [
     "build_retracement_episodes",
     "calculate_direction_features",
     "calculate_environmental_stability_features",
+    "calculate_layer1_feature_batch",
     "calculate_log_returns",
     "calculate_market_structure_features",
     "calculate_trend_base_features",
