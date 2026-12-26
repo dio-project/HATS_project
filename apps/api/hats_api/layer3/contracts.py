@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from types import MappingProxyType
@@ -185,9 +185,7 @@ class Layer3EntryContext(ImmutableLayer3Model):
             raise ValueError("quote symbol does not match context")
         if self.candle.close_time_utc != self.assessment.reference_time_utc:
             raise ValueError("1H execution candle must close at the Layer 1 reference time")
-        if self.candle.close_time_utc - self.candle.open_time_utc != __import__(
-            "datetime"
-        ).timedelta(hours=1):
+        if self.candle.close_time_utc - self.candle.open_time_utc != timedelta(hours=1):
             raise ValueError("Layer 3 execution candle must be exactly 1H")
         if self.quote.timestamp_utc < self.phase_decision.available_at_utc:
             raise ValueError("quote must be at or after Layer 2 decision availability")
