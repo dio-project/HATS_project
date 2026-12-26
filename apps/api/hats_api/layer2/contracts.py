@@ -95,7 +95,7 @@ class Layer2FeatureVector(ImmutableLayer2Model):
     @classmethod
     def validate_values(cls, values: Mapping[str, Decimal]) -> Mapping[str, Decimal]:
         if not isinstance(values, Mapping):
-            raise ValueError("feature values must be a mapping")
+            raise ValueError("feature values must be a mapping")  # noqa: TRY004
         copied = dict(values)
         if not copied:
             raise ValueError("feature vector must not be empty")
@@ -106,7 +106,7 @@ class Layer2FeatureVector(ImmutableLayer2Model):
                 try:
                     value = Decimal(value)
                 except InvalidOperation as exc:
-                    raise ValueError(f"feature {key} must be Decimal") from exc
+                    raise ValueError(f"feature {key} must be Decimal")  # noqa: TRY004 from exc
             if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
                 raise ValueError(f"feature {key} must be Decimal")
             if not value.is_finite() or not Decimal(0) <= value <= Decimal(1):
@@ -189,7 +189,7 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
                     else MarketPhase(raw_phase)
                 )
             except ValueError as exc:
-                raise ValueError("probability keys must be MarketPhase values") from exc
+                raise ValueError("probability keys must be MarketPhase values")  # noqa: TRY004 from exc
             if phase in copied:
                 raise ValueError("phase probabilities must not contain duplicate classes")
             copied[phase] = raw_probability
@@ -202,7 +202,7 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
                 try:
                     probability = Decimal(probability)
                 except Exception as exc:
-                    raise ValueError(f"probability for {phase.value} must be Decimal") from exc
+                    raise ValueError(f"probability for {phase.value} must be Decimal")  # noqa: TRY004 from exc
             if isinstance(probability, (bool, float)) or not isinstance(probability, Decimal):
                 raise ValueError(f"probability for {phase.value} must be Decimal")
             if not probability.is_finite() or not Decimal(0) <= probability <= Decimal(1):
@@ -218,24 +218,20 @@ class Layer2PhasePrediction(ImmutableLayer2Model):
         if isinstance(value, str):
             value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
-            raise ValueError("model_disagreement must be Decimal")
+            raise ValueError("model_disagreement must be Decimal")  # noqa: TRY004
         return value
 
     @field_validator("model_healthy", "distribution_shift_detected", mode="before")
     @classmethod
     def validate_health_flags(cls, value: bool) -> bool:
         if not isinstance(value, bool):
-            raise ValueError("model health and shift indicators must be boolean")
+            raise ValueError("model health and shift indicators must be boolean")  # noqa: TRY004
         return value
 
     @model_validator(mode="after")
     def validate_prediction(self) -> Layer2PhasePrediction:
         if self.available_at_utc < self.reference_time_utc:
             raise ValueError("prediction cannot be available before its reference time")
-        if not isinstance(self.model_healthy, bool) or not isinstance(
-            self.distribution_shift_detected, bool
-        ):
-            raise ValueError("model health and shift indicators must be boolean")
         return self
 
 
@@ -265,7 +261,7 @@ class Layer2DecisionPolicy(ImmutableLayer2Model):
         if isinstance(value, str):
             value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
-            raise ValueError("decision thresholds must be Decimal")
+            raise ValueError("decision thresholds must be Decimal")  # noqa: TRY004
         if not value.is_finite():
             raise ValueError("decision thresholds must be finite")
         return value
@@ -330,7 +326,7 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
         if isinstance(value, str):
             value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
-            raise ValueError("decision metrics must be Decimal")
+            raise ValueError("decision metrics must be Decimal")  # noqa: TRY004
         if not value.is_finite():
             raise ValueError("decision metrics must be finite")
         return value
