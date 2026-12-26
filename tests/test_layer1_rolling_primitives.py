@@ -43,7 +43,7 @@ def test_median_absolute_deviation_is_unscaled():
 
 def test_population_standard_deviation_uses_ddof_zero():
     assert population_stddev(["2", "2", "2"]) == Decimal(0)
-    assert population_stddev(["1", "2", "3"]) == Decimal(2).sqrt()
+    assert population_stddev(["1", "2", "3"]) == (Decimal(2) / Decimal(3)).sqrt()
 
 
 def test_rolling_statistics_have_one_output_per_complete_window():
