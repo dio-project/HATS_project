@@ -15,7 +15,11 @@ START = datetime(2026, 1, 1, tzinfo=UTC)
 
 def observations(prices: list[str]) -> tuple[PriceObservation, ...]:
     return tuple(
-        PriceObservation(START + timedelta(minutes=index), Decimal(price))
+        PriceObservation(
+            START + timedelta(minutes=index),
+            Decimal(price),
+            START + timedelta(minutes=index),
+        )
         for index, price in enumerate(prices)
     )
 
@@ -89,7 +93,9 @@ def test_no_pivot_is_emitted_without_threshold_reversal():
 )
 def test_timestamp_order_must_be_strictly_increasing(prices):
     items = list(observations(prices))
-    items[2] = PriceObservation(items[1].timestamp_utc, items[2].close)
+    items[2] = PriceObservation(
+        items[1].timestamp_utc, items[2].close, items[2].available_at_utc
+    )
     with pytest.raises(SwingDetectionError, match="strictly increasing"):
         detect_confirmed_swings(items, reversal_threshold="0.01")
 
@@ -100,9 +106,33 @@ def test_invalid_reversal_threshold_is_rejected(threshold):
         detect_confirmed_swings(observations(["100", "102"]), reversal_threshold=threshold)
 
 
+def test_delayed_feed_availability_is_not_collapsed_into_confirmation_time():
+    event_time = START + timedelta(minutes=1)
+    available_time = event_time + timedelta(seconds=3)
+    items = (
+        PriceObservation(START, Decimal(100), START + timedelta(seconds=1)),
+        PriceObservation(event_time, Decimal(102), available_time),
+    )
+    result = detect_confirmed_swings(items, reversal_threshold="0.01")
+    assert len(result) == 1
+    assert result[0].confirmed_at_utc == event_time
+    assert result[0].available_at_utc == available_time
+
+
+def test_observation_availability_must_be_monotonic():
+    items = (
+        PriceObservation(START, Decimal(100), START + timedelta(seconds=5)),
+        PriceObservation(
+            START + timedelta(minutes=1), Decimal(102), START + timedelta(seconds=4)
+        ),
+    )
+    with pytest.raises(SwingDetectionError, match="availability must be non-decreasing"):
+        detect_confirmed_swings(items, reversal_threshold="0.01")
+
+
 def test_price_observation_rejects_invalid_close():
     with pytest.raises(SwingDetectionError):
-        PriceObservation(START, Decimal(0))
+        PriceObservation(START, Decimal(0), START)
 
 
 def test_insufficient_observations_produce_no_synthetic_swings():
