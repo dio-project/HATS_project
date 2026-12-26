@@ -44,7 +44,7 @@ from hats_api.layer3.decision import build_layer3_decision
 from hats_api.layer3.feature_persistence import Layer3FeatureVectorStore
 from hats_api.layer3.features import Layer3FeatureError, build_layer3_feature_vector
 from hats_api.layer3.inference import infer_layer3_proposal
-from hats_api.layer3.lifecycle import (
+from hats_api.oms.lifecycle import (
     BrokerOrderSnapshot,
     BrokerOrderState,
     OrderExecution,
@@ -62,9 +62,9 @@ from hats_api.layer3.lifecycle import (
     reconcile_order,
     request_cancel,
 )
-from hats_api.layer3.lifecycle_store import (
-    Layer3OrderExecutionStore,
-    Layer3OrderStoreConflict,
+from hats_api.oms.persistence import (
+    OMSOrderExecutionStore,
+    OMSOrderStoreConflict,
 )
 from hats_api.layer3.manifest import (
     Layer3ModelCompatibilityError,
@@ -840,7 +840,7 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
         Layer2PhaseStore(config).persist(context.phase_decision)
         Layer3FeatureVectorStore(config).persist(features)
         Layer3DecisionStore(config).persist(decision)
-        store = Layer3OrderExecutionStore(config)
+        store = OMSOrderExecutionStore(config)
         order = create_authorized_execution(
             proposal_id=proposal.proposal_id,
             authorization_id="layer4-auth-001",
@@ -884,7 +884,7 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
         changed_values = partial.model_dump()
         changed_values["authorized_quantity"] = Decimal(101)
         changed = OrderExecution(**changed_values)
-        with pytest.raises(Layer3OrderStoreConflict, match="immutable"):
+        with pytest.raises(OMSOrderStoreConflict, match="immutable"):
             store.append(changed)
 
         invalid_state_values = partial.model_dump()
