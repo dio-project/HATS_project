@@ -22,8 +22,8 @@ def artifact(
     input_kind=CalibrationInputKind.LOGITS,
     status=CalibrationArtifactStatus.APPROVED,
     validation_dataset_version="validation-v1",
-    validation_reference_start_utc=START + timedelta(days=30),
-    validation_reference_end_utc=START + timedelta(days=45),
+    validation_reference_start_utc=START + timedelta(days=31),
+    validation_reference_end_utc=START + timedelta(days=46),
     model_family=ModelFamily.CATBOOST,
     model_id="catboost-model",
 ):
@@ -294,7 +294,9 @@ def test_approved_calibration_requires_a_separate_non_overlapping_validation_ran
             status=CalibrationArtifactStatus.APPROVED,
             validation_dataset_version="validation-v1",
         )
-    with pytest.raises(CalibrationError, match="must begin after"):
+    with pytest.raises(CalibrationError, match="strictly after"):
+        artifact(validation_reference_start_utc=START + timedelta(days=30))
+    with pytest.raises(CalibrationError, match="strictly after"):
         artifact(validation_reference_start_utc=START + timedelta(days=29))
     with pytest.raises(CalibrationError, match="must be distinct"):
         artifact(validation_dataset_version="fit-v1")
