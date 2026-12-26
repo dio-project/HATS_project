@@ -44,17 +44,17 @@ from hats_api.layer2.model_contract import (
     PHASE_FEATURES,
     build_phase_model_contract,
 )
-from hats_api.layer2.training import (
-    PhaseTrainingConfig,
-    PhaseTrainingError,
-    PhaseTrainingReport,
-    train_catboost_phase_model,
-)
 from hats_api.layer2.persistence import (
     Layer2PersistenceConflict,
     Layer2PersistenceError,
     Layer2PersistenceResult,
     Layer2PhaseStore,
+)
+from hats_api.layer2.training import (
+    PhaseTrainingConfig,
+    PhaseTrainingError,
+    PhaseTrainingReport,
+    train_catboost_phase_model,
 )
 
 __all__ = [
@@ -74,15 +74,15 @@ __all__ = [
     "PhaseDecisionPolicy",
     "PhaseDirection",
     "PhaseInferenceError",
-    "PhaseLabelBuildResult",
-    "PhaseLabelingError",
-    "PhaseLabelingService",
     "PhaseLabelBar",
+    "PhaseLabelBuildResult",
     "PhaseLabelConfig",
     "PhaseLabelContext",
     "PhaseLabelCosts",
     "PhaseLabelError",
     "PhaseLabelResult",
+    "PhaseLabelingError",
+    "PhaseLabelingService",
     "PhaseModelAdapter",
     "PhasePublicationStatus",
     "PhaseTrainingConfig",
