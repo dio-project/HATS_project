@@ -6,6 +6,7 @@ import json
 from decimal import Decimal
 
 from hats_api.layer1.contracts import Layer1Assessment
+from hats_api.layer2.contracts import Layer2PhaseDecision
 from hats_api.layer2.features import build_layer2_feature_vector
 from hats_api.layer3.contracts import Layer3EntryContext, Layer3FeatureVector
 
