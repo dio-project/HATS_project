@@ -6,7 +6,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from uuid import uuid4
 
 from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
@@ -20,9 +20,9 @@ from hats_api.layer4.contracts import (
     Layer4RiskAuthorization,
     Layer4RiskPolicy,
     ManualBlackoutConfiguration,
+    PositionSide,
     RiskAccountSnapshot,
     RiskInstrumentMetadata,
-    PositionSide,
     RiskMarketSnapshot,
 )
 from hats_api.layer4.intraday_close import (
@@ -118,8 +118,10 @@ class Layer4ExitPlanner:
         self,
         exit_policy: Layer4ExitPolicy,
         risk_policy: Layer4RiskPolicy,
-        intraday_close_policy: IntradayClosePolicy = IntradayClosePolicy(),
+        intraday_close_policy: IntradayClosePolicy | None = None,
     ) -> None:
+        if intraday_close_policy is None:
+            intraday_close_policy = IntradayClosePolicy()
         if not isinstance(exit_policy, Layer4ExitPolicy):
             raise TypeError("exit_policy must be Layer4ExitPolicy")
         if not isinstance(risk_policy, Layer4RiskPolicy):
@@ -300,8 +302,10 @@ class Layer4RiskEngine:
     def __init__(
         self,
         policy: Layer4RiskPolicy,
-        intraday_close_policy: IntradayClosePolicy = IntradayClosePolicy(),
+        intraday_close_policy: IntradayClosePolicy | None = None,
     ) -> None:
+        if intraday_close_policy is None:
+            intraday_close_policy = IntradayClosePolicy()
         if not isinstance(policy, Layer4RiskPolicy):
             raise TypeError("policy must be Layer4RiskPolicy")
         if not isinstance(intraday_close_policy, IntradayClosePolicy):
@@ -601,13 +605,15 @@ def evaluate_open_position_guard(
     *,
     now_utc: datetime,
     blackout_configuration: ManualBlackoutConfiguration | None,
-    intraday_close_policy: IntradayClosePolicy = IntradayClosePolicy(),
+    intraday_close_policy: IntradayClosePolicy | None = None,
 ) -> Layer4PositionGuardDecision:
     """Combine account-level loss limits with the existing broker-session guard."""
     if not isinstance(account, RiskAccountSnapshot):
         raise TypeError("account must be RiskAccountSnapshot")
     if not isinstance(policy, Layer4RiskPolicy):
         raise TypeError("policy must be Layer4RiskPolicy")
+    if intraday_close_policy is None:
+        intraday_close_policy = IntradayClosePolicy()
     if (
         blackout_configuration is not None
         and not isinstance(blackout_configuration, ManualBlackoutConfiguration)
