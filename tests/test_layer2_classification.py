@@ -298,7 +298,7 @@ def test_layer1_assessment_source_must_match_feature_source():
     other_source = layer1_context(snapshot).model_copy(
         update={"source": "other-feed"}
     )
-    with pytest.raises(PhaseClassificationError, match="symbol and reference timestamp"):
+    with pytest.raises(PhaseClassificationError, match="symbol, source, and reference timestamp"):
         classify_phase(
             snapshot,
             probabilities=probabilities(),
