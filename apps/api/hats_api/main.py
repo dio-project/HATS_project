@@ -14,8 +14,8 @@ from hats_api.features import (
     FeatureSnapshotConflict,
     NoClosedCandles,
 )
-from hats_api.market_data import CandleEvent, MarketDataService, QuoteTickEvent
 from hats_api.layer2.persistence import Layer2PhaseStore
+from hats_api.market_data import CandleEvent, MarketDataService, QuoteTickEvent
 from hats_api.storage import (
     ConfigStore,
     DraftNotFound,
