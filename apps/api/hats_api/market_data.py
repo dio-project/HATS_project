@@ -12,6 +12,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Literal
+from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -26,6 +27,7 @@ from sqlalchemy import (
     func,
     or_,
     select,
+    update,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -250,6 +252,25 @@ class MarketDataQualityEvent(Base):
     event_type: Mapped[str] = mapped_column(String(40), nullable=False)
     severity: Mapped[str] = mapped_column(String(16), nullable=False)
     details_json: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class CompletedCandleOutboxRecord(Base):
+    """Durable delivery record for accepted, explicitly closed candles."""
+
+    __tablename__ = "completed_candle_outbox"
+    __table_args__ = (
+        Index("ix_completed_candle_outbox_status_created", "status", "created_at_utc"),
+    )
+
+    event_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at_utc: Mapped[str] = mapped_column(String(40), nullable=False)
+    lease_token: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    lease_until_utc: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    delivered_at_utc: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class MarketDataService:
@@ -482,13 +503,159 @@ class MarketDataService:
                 quality_events=quality_events,
             )
 
-    def ingest(self, candle: CandleEvent) -> CandleIngestResult:
-        """Persist a candle, then notify the optional completed-candle handler.
+    @staticmethod
+    def _completed_candle_event_key(candle: CandleEvent) -> str:
+        identity = "\\x1f".join(
+            (
+                candle.symbol,
+                candle.timeframe,
+                candle.source,
+                candle.open_time_utc.isoformat(),
+            )
+        )
+        return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
-        The callback runs only after the database transaction has committed.
-        Accepted and identical duplicate closed candles both trigger it, so a
-        caller can safely retry processing after a callback failure.
+    def _enqueue_completed_candle(self, session, candle: CandleEvent) -> None:
+        event_key = self._completed_candle_event_key(candle)
+        if session.get(CompletedCandleOutboxRecord, event_key) is not None:
+            return
+        payload = json.dumps(
+            candle.model_dump(mode="json"),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        session.add(
+            CompletedCandleOutboxRecord(
+                event_key=event_key,
+                payload_json=payload,
+                status="pending",
+                attempts=0,
+                created_at_utc=self._iso(utc_now()),
+            )
+        )
+
+    def dispatch_completed_candles(
+        self,
+        handler: Callable[[CandleEvent], object],
+        *,
+        limit: int = 100,
+        lease_seconds: int = 60,
+        event_key: str | None = None,
+    ) -> int:
+        """Deliver pending outbox events at least once and recover expired leases.
+
+        The handler must be idempotent. A process crash after the handler's
+        side effect but before acknowledgement can cause redelivery.
         """
+        if not callable(handler):
+            raise TypeError("handler must be callable")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("limit must be an integer between 1 and 1000")
+        if (
+            isinstance(lease_seconds, bool)
+            or not isinstance(lease_seconds, int)
+            or not 1 <= lease_seconds <= 3600
+        ):
+            raise ValueError("lease_seconds must be an integer between 1 and 3600")
+        if event_key is not None and (
+            not isinstance(event_key, str) or len(event_key) != 64
+        ):
+            raise ValueError("event_key must be a SHA-256 hex digest")
+
+        delivered = 0
+        for _ in range(limit):
+            now = utc_now()
+            now_iso = self._iso(now)
+            lease_until = self._iso(now + timedelta(seconds=lease_seconds))
+            lease_token = uuid4().hex
+            with self.store.session() as session:
+                statement = select(CompletedCandleOutboxRecord).where(
+                    or_(
+                        CompletedCandleOutboxRecord.status == "pending",
+                        and_(
+                            CompletedCandleOutboxRecord.status == "processing",
+                            CompletedCandleOutboxRecord.lease_until_utc <= now_iso,
+                        ),
+                    )
+                )
+                if event_key is not None:
+                    statement = statement.where(
+                        CompletedCandleOutboxRecord.event_key == event_key
+                    )
+                candidate = session.scalar(
+                    statement.order_by(
+                        CompletedCandleOutboxRecord.created_at_utc.asc(),
+                        CompletedCandleOutboxRecord.event_key.asc(),
+                    ).limit(1)
+                )
+                if candidate is None:
+                    break
+                claimed = session.execute(
+                    update(CompletedCandleOutboxRecord)
+                    .where(
+                        CompletedCandleOutboxRecord.event_key == candidate.event_key,
+                        or_(
+                            CompletedCandleOutboxRecord.status == "pending",
+                            and_(
+                                CompletedCandleOutboxRecord.status == "processing",
+                                CompletedCandleOutboxRecord.lease_until_utc <= now_iso,
+                            ),
+                        ),
+                    )
+                    .values(
+                        status="processing",
+                        attempts=CompletedCandleOutboxRecord.attempts + 1,
+                        lease_token=lease_token,
+                        lease_until_utc=lease_until,
+                        last_error=None,
+                    )
+                )
+                if claimed.rowcount != 1:
+                    continue
+                claimed_key = candidate.event_key
+                payload_json = candidate.payload_json
+
+            try:
+                handler(CandleEvent.model_validate_json(payload_json))
+            except Exception as exc:
+                with self.store.session() as session:
+                    session.execute(
+                        update(CompletedCandleOutboxRecord)
+                        .where(
+                            CompletedCandleOutboxRecord.event_key == claimed_key,
+                            CompletedCandleOutboxRecord.lease_token == lease_token,
+                        )
+                        .values(
+                            status="pending",
+                            lease_token=None,
+                            lease_until_utc=None,
+                            last_error=f"{type(exc).__name__}: {exc}"[:4000],
+                        )
+                    )
+                raise
+
+            with self.store.session() as session:
+                acknowledged = session.execute(
+                    update(CompletedCandleOutboxRecord)
+                    .where(
+                        CompletedCandleOutboxRecord.event_key == claimed_key,
+                        CompletedCandleOutboxRecord.lease_token == lease_token,
+                    )
+                    .values(
+                        status="delivered",
+                        lease_token=None,
+                        lease_until_utc=None,
+                        delivered_at_utc=self._iso(utc_now()),
+                        last_error=None,
+                    )
+                )
+            if acknowledged.rowcount == 1:
+                delivered += 1
+        return delivered
+
+    def ingest(self, candle: CandleEvent) -> CandleIngestResult:
+        """Persist the candle and its outbox event before optional dispatch."""
         if not isinstance(candle, CandleEvent):
             raise TypeError("candle must be a CandleEvent")
         result = self._ingest(candle)
@@ -497,7 +664,11 @@ class MarketDataService:
             and result.status in {"accepted", "duplicate"}
             and self.completed_candle_handler is not None
         ):
-            self.completed_candle_handler(candle)
+            self.dispatch_completed_candles(
+                self.completed_candle_handler,
+                limit=1,
+                event_key=self._completed_candle_event_key(candle),
+            )
         return result
 
     def _ingest(self, candle: CandleEvent) -> CandleIngestResult:
@@ -529,6 +700,8 @@ class MarketDataService:
                     session, candle, event_type, "info" if same else "error",
                     {"existing_candle_id": existing.id},
                 )
+                if same and candle.is_closed:
+                    self._enqueue_completed_candle(session, candle)
                 return CandleIngestResult(
                     status="duplicate" if same else "conflict",
                     candle_id=existing.id,
@@ -593,6 +766,8 @@ class MarketDataService:
             )
             session.add(row)
             session.flush()
+            if candle.is_closed:
+                self._enqueue_completed_candle(session, candle)
             return CandleIngestResult(
                 status="accepted", candle_id=row.id, quality_events=quality_events
             )
