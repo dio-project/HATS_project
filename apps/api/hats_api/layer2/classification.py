@@ -115,7 +115,7 @@ def classify_phase(
     if not isinstance(layer1_assessment, Layer1Assessment):
         raise PhaseClassificationError("layer1_assessment must be Layer1Assessment")
     if (
-        layer1_assessment.symbol != model_input.symbol
+        layer1_assessment.symbol != model_input.symbol.strip().upper()
         or layer1_assessment.reference_time_utc
         != model_input.candle_close_time_utc.astimezone(UTC)
     ):
