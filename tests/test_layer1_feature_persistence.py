@@ -46,6 +46,7 @@ def make_batch(symbol="EURUSD", start=START):
     )
     return calculate_layer1_feature_batch(
         symbol=symbol,
+        source="dukascopy",
         timeframe=Layer1Timeframe.MICRO,
         evaluated_at_utc=observations[-1].timestamp_utc,
         price_observations=observations,
@@ -108,6 +109,7 @@ def test_feature_batch_history_is_chronological_and_scoped(stores):
     )
     later = calculate_layer1_feature_batch(
         symbol="EURUSD",
+        source="dukascopy",
         timeframe=Layer1Timeframe.MICRO,
         evaluated_at_utc=later_observations[-1].timestamp_utc,
         price_observations=later_observations,
@@ -132,6 +134,7 @@ def test_feature_batch_history_is_chronological_and_scoped(stores):
 
     history = feature_store.get_history(
         symbol="eurusd",
+        source="dukascopy",
         timeframe=Layer1Timeframe.MICRO,
     )
     assert history == [first, later]
