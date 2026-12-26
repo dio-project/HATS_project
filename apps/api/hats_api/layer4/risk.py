@@ -44,6 +44,7 @@ class Layer4VetoReason(StrEnum):
     LIMIT_NO_LONGER_PASSIVE = "limit_no_longer_passive"
     NET_EDGE_INSUFFICIENT = "net_edge_insufficient"
     DAILY_LOSS_LIMIT = "daily_loss_limit"
+    DAILY_DRAWDOWN_LIMIT = "daily_drawdown_limit"
     DAILY_TRADE_LIMIT = "daily_trade_limit"
     OPEN_POSITION_LIMIT = "open_position_limit"
     PENDING_ENTRY_LIMIT = "pending_entry_limit"
@@ -139,6 +140,7 @@ class Layer4AccountSnapshot(ImmutableLayer4Model):
     equity: Decimal = Field(gt=0)
     free_margin: Decimal = Field(ge=0)
     daily_start_equity: Decimal = Field(gt=0)
+    daily_peak_equity: Decimal = Field(gt=0)
     daily_realized_pnl: Decimal
     daily_unrealized_pnl: Decimal
     daily_trade_count: int = Field(ge=0)
@@ -156,6 +158,7 @@ class Layer4AccountSnapshot(ImmutableLayer4Model):
         "equity",
         "free_margin",
         "daily_start_equity",
+        "daily_peak_equity",
         "daily_realized_pnl",
         "daily_unrealized_pnl",
         "open_risk_amount",
@@ -187,6 +190,8 @@ class Layer4AccountSnapshot(ImmutableLayer4Model):
             raise Layer4RiskError("status must be an AccountStateStatus")
         if any(not isinstance(item, OpenPosition) for item in self.positions):
             raise Layer4RiskError("positions must contain OpenPosition instances")
+        if self.daily_peak_equity < self.daily_start_equity:
+            raise Layer4RiskError("daily peak equity cannot be below start-of-day equity")
         if any(not isinstance(item, PendingOrder) for item in self.pending_orders):
             raise Layer4RiskError("pending_orders must contain PendingOrder instances")
         if len({item.position_id for item in self.positions}) != len(self.positions):
@@ -627,8 +632,15 @@ def evaluate_layer4_risk(
 
     daily_pnl = account.daily_realized_pnl + account.daily_unrealized_pnl
     daily_loss = max(Decimal(0), -daily_pnl)
-    if daily_loss >= account.daily_start_equity * policy.max_daily_loss_fraction:
+    daily_loss_fraction = daily_loss / account.daily_start_equity
+    daily_drawdown_fraction = max(
+        Decimal(0),
+        (account.daily_peak_equity - account.equity) / account.daily_peak_equity,
+    )
+    if daily_loss_fraction >= policy.max_daily_loss_fraction:
         reasons.append(Layer4VetoReason.DAILY_LOSS_LIMIT)
+    if daily_drawdown_fraction >= policy.max_daily_loss_fraction:
+        reasons.append(Layer4VetoReason.DAILY_DRAWDOWN_LIMIT)
     if account.daily_trade_count >= policy.max_daily_trades:
         reasons.append(Layer4VetoReason.DAILY_TRADE_LIMIT)
     if len(account.positions) >= policy.max_open_positions:
