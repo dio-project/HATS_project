@@ -274,3 +274,22 @@ def test_feature_batch_requires_a_normalized_instrument_symbol():
             input_bar_count=result.input_bar_count,
             input_spread_count=result.input_spread_count,
         )
+
+
+
+def test_price_observation_cannot_predate_spread_summary_availability():
+    observations, bars, spreads = make_inputs()
+    delayed_spreads = (
+        *spreads[:-1],
+        SpreadObservation(
+            timestamp_utc=spreads[-1].timestamp_utc,
+            median_spread=spreads[-1].median_spread,
+            available_at_utc=spreads[-1].available_at_utc + timedelta(minutes=2),
+            quote_count=spreads[-1].quote_count,
+        ),
+    )
+    with pytest.raises(
+        Layer1FeaturePipelineError,
+        match="price observation cannot be available before its spread summary",
+    ):
+        calculate(observations, bars, delayed_spreads)
