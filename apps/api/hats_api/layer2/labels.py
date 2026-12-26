@@ -117,8 +117,8 @@ class PhaseLabelConfig:
     def __post_init__(self) -> None:
         if isinstance(self.horizon_bars, bool) or not isinstance(self.horizon_bars, int):
             raise PhaseLabelError("horizon_bars must be an integer")
-        if not 1 <= self.horizon_bars <= 8:
-            raise PhaseLabelError("horizon_bars must be between 1 and 8")
+        if self.horizon_bars != 4:
+            raise PhaseLabelError("Layer 2 research labels use a fixed four-bar 1H horizon")
         for name in (
             "minimum_net_edge_atr",
             "maximum_adverse_atr",
@@ -154,6 +154,9 @@ class PhaseLabelCosts:
 
 @dataclass(frozen=True, slots=True)
 class PhaseLabelResult:
+    symbol: str
+    source: str
+    session_id: str
     phase: MarketPhase | None
     direction: PhaseDirection
     reason: str
@@ -198,6 +201,9 @@ def _result(
     stop: Decimal | None = None,
 ) -> PhaseLabelResult:
     return PhaseLabelResult(
+        symbol=context.symbol,
+        source=context.source,
+        session_id=context.session_id,
         phase=phase,
         direction=direction,
         reason=reason,
@@ -235,11 +241,16 @@ def label_market_phase(
             context, None, PhaseDirection.NEUTRAL,
             "incomplete_forward_horizon", bars,
         )
-    if (
-        context.market_structure is MarketStructureClass.RANGING
-        and not context.range_low <= context.close <= context.range_high
-    ):
-        raise PhaseLabelError("ranging context close must remain inside its prior range")
+    if context.market_structure is MarketStructureClass.RANGING:
+        if not context.range_low <= context.close <= context.range_high:
+            raise PhaseLabelError("ranging context close must remain inside its prior range")
+        expected_position = (
+            context.close - context.range_low
+        ) / (context.range_high - context.range_low)
+        if abs(expected_position - context.range_position) > Decimal("0.01"):
+            raise PhaseLabelError(
+                "range_position must match close location within the supplied prior range"
+            )
     previous_time = context.reference_time_utc
     for bar in bars:
         if not isinstance(bar, PhaseLabelBar):
@@ -343,7 +354,7 @@ def label_market_phase(
             bars, target_distance, stop_distance,
         )
 
-    if target_distance <= costs.round_trip + required_net_edge:
+    if target_distance < costs.round_trip + required_net_edge:
         return _result(
             context, MarketPhase.NO_TRADE, direction,
             "target_distance_does_not_cover_costs_and_minimum_edge",
