@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from hats_api.main import app, store
+from hats_api.main import app, configured_quote_staleness_seconds, store
 from hats_api.market_data import CandleEvent, MarketDataService, QuoteTickEvent
 
 client = TestClient(app)
@@ -566,3 +566,17 @@ def test_quote_page_api_exposes_keyset_cursor():
     assert len(response.json()["quotes"]) == 2
     assert response.json()["has_more"] is True
     assert response.json()["next_cursor"]
+
+
+
+def test_quote_staleness_configuration_requires_explicit_positive_integer(monkeypatch):
+    monkeypatch.delenv("HATS_MAX_QUOTE_STALENESS_SECONDS", raising=False)
+    assert configured_quote_staleness_seconds() is None
+
+    monkeypatch.setenv("HATS_MAX_QUOTE_STALENESS_SECONDS", "45")
+    assert configured_quote_staleness_seconds() == 45
+
+    for invalid in ("", "0", "-1", "1.5", "045", "+45"):
+        monkeypatch.setenv("HATS_MAX_QUOTE_STALENESS_SECONDS", invalid)
+        with pytest.raises(RuntimeError, match="positive integer"):
+            configured_quote_staleness_seconds()
