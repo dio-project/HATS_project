@@ -11,6 +11,8 @@ from hats_api.layer3.lifecycle import (
     OrderExecution,
     OrderExecutionState,
 )
+from hats_api.layer3.persistence import Layer3DecisionRecord
+from hats_api.layer3.contracts import Layer3Decision, Layer3DecisionStatus
 from hats_api.storage import Base, ConfigStore, utc_now
 
 
@@ -185,6 +187,32 @@ class Layer3OrderExecutionStore:
                 if order.state is not OrderExecutionState.AUTHORIZED:
                     raise Layer3OrderStoreConflict(
                         "OMS event history must begin with Layer 4 authorized state"
+                    )
+                proposal_record = session.scalar(
+                    select(Layer3DecisionRecord).where(
+                        Layer3DecisionRecord.proposal_id == order.proposal_id
+                    )
+                )
+                if proposal_record is None:
+                    raise Layer3OrderStoreConflict(
+                        "authorized order must reference a persisted Layer 3 proposal"
+                    )
+                decision = Layer3Decision.model_validate_json(
+                    proposal_record.payload_json
+                )
+                proposal = decision.proposal
+                if (
+                    decision.status is not Layer3DecisionStatus.PROPOSED
+                    or proposal is None
+                    or proposal.symbol != order.symbol
+                    or proposal.side is not order.side
+                    or proposal.limit_price != order.limit_price
+                    or proposal.tick_size != order.tick_size
+                    or order.created_at_utc < proposal.created_at_utc
+                    or order.created_at_utc >= proposal.expires_at_utc
+                ):
+                    raise Layer3OrderStoreConflict(
+                        "authorized order does not match a live persisted proposal"
                     )
             else:
                 previous = OrderExecution.model_validate_json(
