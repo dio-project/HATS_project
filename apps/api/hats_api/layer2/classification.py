@@ -233,9 +233,11 @@ def classify_phase(
                 reasons.append("layer1_market_structure_mismatch")
             if volatility_class is VolatilityConditionClass.HIGH:
                 reasons.append("layer1_range_rotation_high_volatility")
-        elif candidate is MarketPhase.BREAKOUT:
-            if structure_class is not MarketStructureClass.TRANSITIONAL:
-                reasons.append("layer1_market_structure_mismatch")
+        elif (
+            candidate is MarketPhase.BREAKOUT
+            and structure_class is not MarketStructureClass.TRANSITIONAL
+        ):
+            reasons.append("layer1_market_structure_mismatch")
 
     status = (
         PhasePublicationStatus.ABSTAINED
