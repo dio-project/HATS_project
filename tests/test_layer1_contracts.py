@@ -150,7 +150,7 @@ def test_dimension_probabilities_are_normalized_and_confidence_is_top_probabilit
             confidence=Decimal("0.4"),
         )
 
-    with pytest.raises(ValidationError, match="maximum class probability"):
+    with pytest.raises(ValidationError, match="maximum probability"):
         DimensionAssessment(
             dimension=MarketDimension.VOLATILITY_CONDITION,
             timeframe=Layer1Timeframe.MICRO,
