@@ -67,8 +67,19 @@ class PhaseDecisionPolicy:
 
 def normalized_entropy(probabilities: Mapping[str, Decimal]) -> Decimal:
     """Return Shannon entropy normalized to [0, 1] for five classes."""
-    if len(probabilities) != len(_PHASE_ORDER):
+    if set(probabilities) != set(_PHASE_ORDER):
         raise PhaseClassificationError("all five phase probabilities are required")
+    values = tuple(probabilities.values())
+    if any(
+        isinstance(value, (bool, float))
+        or not isinstance(value, Decimal)
+        or not value.is_finite()
+        or not Decimal(0) <= value <= Decimal(1)
+        for value in values
+    ):
+        raise PhaseClassificationError("entropy inputs must be finite Decimal probabilities")
+    if abs(sum(values, Decimal(0)) - Decimal(1)) > Decimal("0.000001"):
+        raise PhaseClassificationError("entropy probabilities must sum to one")
     with localcontext() as context:
         context.prec = 28
         entropy = Decimal(0)
