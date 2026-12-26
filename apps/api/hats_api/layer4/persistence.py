@@ -142,6 +142,7 @@ class Layer4RiskStore:
                     or authorization.proposal_id != proposal.proposal_id
                     or authorization.account_snapshot_id != decision.account_snapshot_id
                     or authorization.policy_version != decision.policy_version
+                    or authorization.risk_evidence_digest != decision.evidence.digest()
                     or authorization.created_at_utc != decision.evaluated_at_utc
                     or authorization.symbol != proposal.symbol
                     or authorization.side is not proposal.side
