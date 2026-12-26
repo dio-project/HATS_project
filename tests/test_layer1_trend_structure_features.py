@@ -8,7 +8,6 @@ from hats_api.layer1.swing_detection import PriceObservation, detect_confirmed_s
 from hats_api.layer1.trend_structure_features import (
     TREND_STRUCTURE_FEATURE_DEFINITIONS,
     TrendStructureFeatureError,
-    build_retracement_episodes,
     calculate_trend_structure_features,
 )
 
