@@ -262,8 +262,8 @@ def test_persisted_quotes_flow_into_symbol_bound_layer1_feature_batch():
                 QuoteTickEvent(
                     symbol="EURUSD",
                     timestamp_utc=timestamp,
-                    bid=Decimal("1.1000") + Decimal(index) / Decimal("10000"),
-                    ask=Decimal("1.1002") + Decimal(index) / Decimal("10000"),
+                    bid=Decimal("1.1000") + Decimal(index) / Decimal(10000),
+                    ask=Decimal("1.1002") + Decimal(index) / Decimal(10000),
                     source="dukascopy",
                     sequence=index,
                 )
