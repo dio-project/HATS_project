@@ -837,6 +837,76 @@ class MarketDataService:
                 status="accepted", candle_id=row.id, quality_events=quality_events
             )
 
+    def get_candles_range(
+        self,
+        symbol: str,
+        timeframe: str,
+        source: str,
+        start_time_utc: datetime,
+        end_time_utc: datetime,
+        *,
+        limit: int = 1000,
+    ) -> list[dict]:
+        """Return closed, source-specific candles in the half-open open-time range."""
+        if not isinstance(symbol, str) or not symbol.strip():
+            raise ValueError("symbol must be a non-empty string")
+        if not isinstance(timeframe, str) or not timeframe.strip() or len(timeframe) > 8:
+            raise ValueError("timeframe must be a non-empty identifier of at most 8 characters")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError("source must be a non-empty string")
+        if not isinstance(start_time_utc, datetime) or not isinstance(end_time_utc, datetime):
+            raise TypeError("candle range bounds must be datetimes")
+        if (
+            start_time_utc.tzinfo is None
+            or start_time_utc.utcoffset() is None
+            or end_time_utc.tzinfo is None
+            or end_time_utc.utcoffset() is None
+        ):
+            raise ValueError("candle range bounds must be timezone-aware")
+        start = start_time_utc.astimezone(UTC)
+        end = end_time_utc.astimezone(UTC)
+        if end <= start:
+            raise ValueError("end_time_utc must follow start_time_utc")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10_000:
+            raise ValueError("limit must be between 1 and 10000")
+        with self.store.session() as session:
+            rows = session.scalars(
+                select(MarketCandle)
+                .where(
+                    MarketCandle.symbol == symbol.strip().upper(),
+                    MarketCandle.timeframe == timeframe.strip(),
+                    MarketCandle.source == source.strip(),
+                    MarketCandle.is_closed.is_(True),
+                    MarketCandle.open_time_utc >= self._iso(start),
+                    MarketCandle.open_time_utc < self._iso(end),
+                )
+                .order_by(MarketCandle.open_time_utc.asc())
+                .limit(limit + 1)
+            ).all()
+        if len(rows) > limit:
+            raise ValueError("candle range exceeds the configured result limit")
+        return [
+            {
+                "schema_version": row.schema_version,
+                "symbol": row.symbol,
+                "timeframe": row.timeframe,
+                "open_time_utc": row.open_time_utc,
+                "close_time_utc": row.close_time_utc,
+                "open": row.open,
+                "high": row.high,
+                "low": row.low,
+                "close": row.close,
+                "volume": row.volume,
+                "is_closed": row.is_closed,
+                "source": row.source,
+                "sequence": row.sequence,
+                "source_timestamp": row.source_timestamp,
+                "source_timezone": row.source_timezone,
+                "ingested_at": row.ingested_at,
+            }
+            for row in rows
+        ]
+
     def get_candles(
         self, symbol: str, timeframe: str, limit: int = 500
     ) -> list[dict]:
