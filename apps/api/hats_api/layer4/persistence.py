@@ -4,11 +4,14 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime
-from sqlalchemy import Integer, String, Text, select, update
+from sqlalchemy import Index, Integer, String, Text, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
-from hats_api.layer4.contracts import Layer4RiskAuthorization
+from hats_api.layer4.contracts import (
+    Layer4RiskAuthorization,
+    ManualBlackoutConfiguration,
+)
 from hats_api.storage import Base, ConfigStore
 
 
@@ -33,6 +36,21 @@ class Layer4RiskAuthorizationRecord(Base):
     consumed_at_utc: Mapped[str | None] = mapped_column(String(40), nullable=True)
     consumed_by_order_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class Layer4BlackoutConfigurationRecord(Base):
+    __tablename__ = "layer4_manual_blackout_configurations"
+    __table_args__ = (
+        Index(
+            "ix_layer4_manual_blackout_configurations_updated",
+            "updated_at_utc",
+        ),
+    )
+
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    config_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at_utc: Mapped[str] = mapped_column(String(40), nullable=False)
 
 
 def _verify_authorization(authorization: Layer4RiskAuthorization) -> None:
@@ -200,6 +218,94 @@ class Layer4RiskStore:
             return Layer4RiskAuthorization.model_validate(
                 json.loads(record.payload_json)
             )
+
+    def persist_blackout_configuration(
+        self,
+        configuration: ManualBlackoutConfiguration,
+    ) -> str:
+        if not isinstance(configuration, ManualBlackoutConfiguration):
+            raise TypeError("configuration must be ManualBlackoutConfiguration")
+        payload = json.dumps(
+            configuration.model_dump(mode="json"),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+            allow_nan=False,
+        )
+        try:
+            with self.store.session() as session:
+                existing = session.get(
+                    Layer4BlackoutConfigurationRecord,
+                    configuration.version,
+                )
+                if existing is not None:
+                    if (
+                        existing.config_sha256 != configuration.sha256
+                        or existing.payload_json != payload
+                    ):
+                        raise Layer4RiskPersistenceConflict(
+                            "blackout configuration version already exists with different content"
+                        )
+                    return "existing"
+                latest_version = session.scalar(
+                    select(Layer4BlackoutConfigurationRecord.version)
+                    .order_by(Layer4BlackoutConfigurationRecord.version.desc())
+                    .limit(1)
+                )
+                if latest_version is not None and configuration.version <= latest_version:
+                    raise Layer4RiskPersistenceConflict(
+                        "blackout configuration version must increase monotonically"
+                    )
+                session.add(
+                    Layer4BlackoutConfigurationRecord(
+                        version=configuration.version,
+                        config_sha256=configuration.sha256,
+                        payload_json=payload,
+                        updated_at_utc=configuration.updated_at_utc.isoformat(),
+                    )
+                )
+                session.flush()
+                return "stored"
+        except IntegrityError:
+            with self.store.session() as session:
+                existing = session.get(
+                    Layer4BlackoutConfigurationRecord,
+                    configuration.version,
+                )
+                if existing is None:
+                    raise
+                if (
+                    existing.config_sha256 != configuration.sha256
+                    or existing.payload_json != payload
+                ):
+                    raise Layer4RiskPersistenceConflict(
+                        "concurrent blackout configuration version conflict"
+                    )
+                return "existing"
+
+    def get_blackout_configuration(
+        self,
+        version: int | None = None,
+    ) -> ManualBlackoutConfiguration | None:
+        with self.store.session() as session:
+            if version is None:
+                record = session.scalar(
+                    select(Layer4BlackoutConfigurationRecord)
+                    .order_by(Layer4BlackoutConfigurationRecord.version.desc())
+                    .limit(1)
+                )
+            else:
+                record = session.get(Layer4BlackoutConfigurationRecord, version)
+            if record is None:
+                return None
+            configuration = ManualBlackoutConfiguration.model_validate(
+                json.loads(record.payload_json)
+            )
+            if configuration.sha256 != record.config_sha256:
+                raise Layer4RiskPersistenceConflict(
+                    "persisted blackout configuration digest mismatch"
+                )
+            return configuration
 
     def is_consumed(self, authorization_id: str) -> bool:
         with self.store.session() as session:
