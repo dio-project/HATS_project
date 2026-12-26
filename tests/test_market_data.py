@@ -393,3 +393,11 @@ def test_market_data_api_accepts_four_hour_analysis_candles():
     response = client.post("/api/market-data/candles", json=payload)
     assert response.status_code == 200
     assert response.json()["status"] == "accepted"
+
+
+
+def test_quote_staleness_threshold_must_be_an_explicit_positive_integer():
+    with pytest.raises(ValueError, match="positive integer"):
+        MarketDataService(store, max_quote_staleness_seconds=0)
+    with pytest.raises(ValueError, match="positive integer"):
+        MarketDataService(store, max_quote_staleness_seconds=True)
