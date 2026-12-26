@@ -554,3 +554,30 @@ def test_position_guard_requests_immediate_flatten_when_session_schedule_missing
     assert decision.force_flatten is True
     assert decision.cancel_pending_entry_ids == ("entry-schedule-missing",)
     assert decision.manual_intervention_required is True
+
+
+
+def test_layer4_policy_loads_only_explicit_deployment_thresholds(monkeypatch):
+    values = {
+        "MAX_RISK_PER_TRADE_FRACTION": "0.01",
+        "MAX_DAILY_DRAWDOWN_FRACTION": "0.03",
+        "MAX_LEVERAGE": "3",
+        "MAX_NOTIONAL_ACCOUNT_CURRENCY": "100000",
+        "MAX_SPREAD_PRICE": "0.00030",
+        "STOP_LOSS_ATR": "1.0",
+        "TAKE_PROFIT_ATR": "2.0",
+        "MINIMUM_REWARD_RISK_RATIO": "1.5",
+        "MAX_ENTRY_DRIFT_ATR": "0.5",
+        "MAX_DAILY_TRADES": "5",
+        "MAX_OPEN_POSITIONS": "2",
+        "MAX_OPEN_ORDERS": "3",
+        "MAX_QUOTE_AGE_SECONDS": "5",
+        "MAX_ACCOUNT_STATE_AGE_SECONDS": "30",
+        "MAX_SIGNAL_AGE_SECONDS": "3600",
+        "AUTHORIZATION_TTL_SECONDS": "60",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(f"HATS_L4_{name}", value)
+
+    loaded = Layer4RiskPolicy.from_env()
+    assert loaded == policy()
