@@ -8,7 +8,8 @@ HATS is a modular, paper-first intraday FX system under development. The foundat
 - Layer 4 is deterministic risk authorization with absolute veto authority.
 - News feeds, economic-event calendars, news sentiment, and news-driven trading controls are excluded from HATS.
 - Paper mode by default. Canonical candle ingestion and persistence are implemented, but no live OHLCV provider or broker adapter is active.
-- Execution timeframe is 1H; HATS is intraday-only and must not carry positions into the next broker trading day. Layer 4 enforces a broker/instrument-specific pre-close cutoff, cancels pending entries, closes open positions, and reconciles broker state.\n- Entry orders are limit-only; an unfilled entry expires. No market-order fallback. Protective stop/exit mechanisms are distinct from entry type. Daily-close exit order/fallback semantics remain a separate design decision and must satisfy the no-overnight invariant.
+- Execution timeframe is 1H; HATS is intraday-only and must not carry positions into the next broker trading day. Layer 4 enforces a broker/instrument-specific pre-close cutoff, cancels pending entries, closes open positions, and reconciles broker state.
+- Entry orders are limit-only; an unfilled entry expires. No market-order fallback. Protective stop/exit mechanisms are distinct from entry type. Daily-close exit order/fallback semantics remain a separate design decision and must satisfy the no-overnight invariant.
 - Layer settings are editable in the frontend, validated by the backend, and activated only after review and explicit confirmation.
 - Active configuration, version snapshots, pending drafts, audit records, market candles and market-data quality records are stored in a database. SQLite is the local default; PostgreSQL is supported.
 
