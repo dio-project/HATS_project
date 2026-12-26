@@ -40,10 +40,16 @@ def _utc(value: datetime, field: str) -> datetime:
 class PriceObservation:
     timestamp_utc: datetime
     close: Decimal
+    available_at_utc: datetime
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "timestamp_utc", _utc(self.timestamp_utc, "timestamp"))
         object.__setattr__(self, "close", _positive_decimal(self.close, "close"))
+        object.__setattr__(
+            self, "available_at_utc", _utc(self.available_at_utc, "availability time")
+        )
+        if self.available_at_utc < self.timestamp_utc:
+            raise SwingDetectionError("observation cannot be available before its timestamp")
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +112,8 @@ def detect_confirmed_swings(
     for previous, current in pairwise(ordered):
         if current.timestamp_utc <= previous.timestamp_utc:
             raise SwingDetectionError("observation timestamps must be strictly increasing")
+        if current.available_at_utc < previous.available_at_utc:
+            raise SwingDetectionError("observation availability must be non-decreasing")
     if len(ordered) < 2:
         return ()
 
@@ -130,7 +138,7 @@ def detect_confirmed_swings(
                                     initial_low.close,
                                     initial_low.timestamp_utc,
                                     current.timestamp_utc,
-                                    current.timestamp_utc,
+                                    current.available_at_utc,
                                     initial_low_index,
                                     index,
                                 )
@@ -146,7 +154,7 @@ def detect_confirmed_swings(
                                     initial_high.close,
                                     initial_high.timestamp_utc,
                                     current.timestamp_utc,
-                                    current.timestamp_utc,
+                                    current.available_at_utc,
                                     initial_high_index,
                                     index,
                                 )
@@ -165,7 +173,7 @@ def detect_confirmed_swings(
                                 extreme.close,
                                 extreme.timestamp_utc,
                                 current.timestamp_utc,
-                                current.timestamp_utc,
+                                current.available_at_utc,
                                 extreme_index,
                                 index,
                             )
@@ -182,7 +190,7 @@ def detect_confirmed_swings(
                                 extreme.close,
                                 extreme.timestamp_utc,
                                 current.timestamp_utc,
-                                current.timestamp_utc,
+                                current.available_at_utc,
                                 extreme_index,
                                 index,
                             )
