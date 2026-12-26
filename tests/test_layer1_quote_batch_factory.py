@@ -105,12 +105,24 @@ def test_quote_backed_factory_rejects_unmapped_and_misaligned_candles(market_dat
         history_bars=1,
         clock=lambda: EVALUATED,
     )
-    unmapped = completed_candle().model_copy(update={"timeframe": "4h"})
+    unmapped = CompletedCandle(
+        symbol="EURUSD",
+        timeframe="4h",
+        source="dukascopy",
+        open_time_utc=START - timedelta(hours=2),
+        close_time_utc=START + timedelta(hours=2),
+        is_closed=True,
+    )
     with pytest.raises(ValueError, match="has no Layer 1 mapping"):
         factory(unmapped)
 
-    misaligned = completed_candle().model_copy(
-        update={"close_time_utc": START + timedelta(hours=3)}
+    misaligned = CompletedCandle(
+        symbol="EURUSD",
+        timeframe="1h",
+        source="dukascopy",
+        open_time_utc=START,
+        close_time_utc=START + timedelta(hours=2),
+        is_closed=True,
     )
     with pytest.raises(ValueError, match="does not match"):
         factory(misaligned)
