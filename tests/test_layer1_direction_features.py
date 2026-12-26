@@ -35,7 +35,7 @@ def test_flat_window_produces_six_finite_zero_features():
 
 
 def test_monotonic_rising_window_has_positive_direction_and_full_efficiency():
-    closes = [str(Decimal("1.1000") + Decimal(index) / Decimal("10000")) for index in range(21)]
+    closes = [str(Decimal("1.1000") + Decimal(index) / Decimal(10000)) for index in range(21)]
     values = _values(closes)
     assert values["L1.DIR.NET_DISPLACEMENT"] > 0
     assert values["L1.DIR.NORMALIZED_DISPLACEMENT"] > 0
@@ -46,7 +46,7 @@ def test_monotonic_rising_window_has_positive_direction_and_full_efficiency():
 
 
 def test_monotonic_falling_window_has_negative_displacement():
-    closes = [str(Decimal("1.1200") - Decimal(index) / Decimal("10000")) for index in range(21)]
+    closes = [str(Decimal("1.1200") - Decimal(index) / Decimal(10000)) for index in range(21)]
     values = _values(closes)
     assert values["L1.DIR.NET_DISPLACEMENT"] < 0
     assert values["L1.DIR.NORMALIZED_DISPLACEMENT"] < 0
