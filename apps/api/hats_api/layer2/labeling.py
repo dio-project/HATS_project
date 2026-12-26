@@ -193,19 +193,19 @@ def label_forward_outcome(
         and outcome.continuation_after_pullback_atr
         >= policy.pullback_min_continuation_atr
         and outcome.max_adverse_excursion_atr <= policy.pullback_max_adverse_atr
-        and outcome.net_return_atr > 0
+        and outcome.trend_aligned_net_return_atr > 0
     ):
         phase = MarketPhase.TREND_PULLBACK
     elif (
         direction_is_known
-        and outcome.net_return_atr >= policy.impulse_min_move_atr
+        and outcome.trend_aligned_net_return_atr >= policy.impulse_min_move_atr
         and outcome.path_efficiency >= policy.impulse_min_efficiency
         and outcome.max_adverse_excursion_atr <= policy.impulse_max_adverse_atr
         and outcome.pullback_depth_atr <= policy.impulse_max_pullback_depth_atr
     ):
         phase = MarketPhase.TREND_IMPULSE
     elif (
-        abs(outcome.net_return_atr) <= policy.range_max_net_move_atr
+        abs(outcome.trend_aligned_net_return_atr) <= policy.range_max_net_move_atr
         and outcome.max_favorable_excursion_atr >= policy.range_min_excursion_atr
         and outcome.max_adverse_excursion_atr >= policy.range_min_excursion_atr
         and outcome.range_expansion_ratio <= policy.range_max_expansion_ratio
