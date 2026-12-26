@@ -20,22 +20,35 @@ from hats_api.layer2.features import (
     Layer2FeatureProjectionError,
     build_layer2_feature_vector,
 )
+from hats_api.layer2.inference import Layer2Predictor, infer_market_phase
+from hats_api.layer2.persistence import (
+    Layer2AssessmentNotFound,
+    Layer2PersistenceConflict,
+    Layer2PersistenceError,
+    Layer2PhaseStore,
+)
 
 __all__ = [
+    "Layer2AssessmentNotFound",
     "Layer2DatasetError",
     "Layer2DatasetSplit",
     "Layer2DecisionError",
     "Layer2DecisionPolicy",
     "Layer2FeatureProjectionError",
     "Layer2FeatureVector",
+    "Layer2PersistenceConflict",
+    "Layer2PersistenceError",
     "Layer2PhaseDecision",
     "Layer2PhaseLabel",
     "Layer2PhasePrediction",
+    "Layer2PhaseStore",
+    "Layer2Predictor",
     "Layer2SplitPolicy",
     "Layer2TrainingSample",
     "MarketPhase",
     "PhaseDecisionStatus",
     "build_layer2_feature_vector",
     "decide_market_phase",
+    "infer_market_phase",
     "split_layer2_dataset",
 ]
