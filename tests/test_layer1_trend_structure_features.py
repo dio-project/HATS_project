@@ -11,7 +11,6 @@ from hats_api.layer1.trend_structure_features import (
     calculate_trend_structure_features,
 )
 
-
 START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
