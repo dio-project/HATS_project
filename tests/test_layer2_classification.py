@@ -1,0 +1,168 @@
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+
+from hats_api.inference import ValidatedModelInput
+from hats_api.layer1.contracts import DirectionClass
+from hats_api.layer2.classification import (
+    PhaseClassificationError,
+    PhaseDecisionPolicy,
+    classify_phase,
+)
+from hats_api.layer2.contracts import (
+    MarketPhase,
+    PhaseDirection,
+    PhasePublicationStatus,
+)
+from hats_api.layer2.model_contract import PHASE_FEATURES
+
+
+NOW = datetime(2026, 1, 5, 12, tzinfo=UTC)
+ARTIFACT = "a" * 64
+FEATURE_DIGEST = "b" * 64
+
+
+def model_input(**overrides):
+    payload = {
+        "layer": "layer2_phase",
+        "model_id": "phase-catboost",
+        "model_version": "1.2.0",
+        "symbol": "eurusd",
+        "timeframe": "1h",
+        "source": "test-feed",
+        "feature_set_version": "core-v1",
+        "feature_schema_version": 1,
+        "candle_close_time_utc": NOW - timedelta(hours=1),
+        "input_digest": "c" * 64,
+        "feature_digest": FEATURE_DIGEST,
+        "features": {name: Decimal("0.1") for name in PHASE_FEATURES},
+    }
+    payload.update(overrides)
+    return ValidatedModelInput.model_validate(payload)
+
+
+def policy(**overrides):
+    payload = {
+        "minimum_confidence": Decimal("0.60"),
+        "minimum_margin": Decimal("0.15"),
+        "maximum_normalized_entropy": Decimal("0.80"),
+    }
+    payload.update(overrides)
+    return PhaseDecisionPolicy(**payload)
+
+
+def probabilities(candidate=MarketPhase.TREND_CONTINUATION, confidence=Decimal("0.80")):
+    remaining = (Decimal(1) - confidence) / Decimal(4)
+    values = {phase.value: remaining for phase in MarketPhase}
+    values[candidate.value] = confidence
+    return values
+
+
+def test_phase_classifier_publishes_confident_directional_phase():
+    result = classify_phase(
+        model_input(),
+        probabilities=probabilities(),
+        direction=DirectionClass.BULLISH,
+        model_artifact_sha256=ARTIFACT,
+        policy=policy(),
+        available_at_utc=NOW,
+    )
+
+    assert result.symbol == "EURUSD"
+    assert result.timeframe == "1h"
+    assert result.published_phase is MarketPhase.TREND_CONTINUATION
+    assert result.direction is PhaseDirection.BULLISH
+    assert result.publication_status is PhasePublicationStatus.PUBLISHED
+    assert result.confidence == Decimal("0.80")
+    assert len(result.feature_digest) == 64
+
+
+def test_no_trade_class_is_published_even_when_other_gates_are_not_met():
+    result = classify_phase(
+        model_input(),
+        probabilities(MarketPhase.NO_TRADE, Decimal("0.30")),
+        direction=DirectionClass.NEUTRAL,
+        model_artifact_sha256=ARTIFACT,
+        policy=policy(),
+        available_at_utc=NOW,
+    )
+
+    assert result.published_phase is MarketPhase.NO_TRADE
+    assert result.publication_status is PhasePublicationStatus.PUBLISHED
+
+
+def test_low_confidence_and_low_margin_abstain():
+    result = classify_phase(
+        model_input(),
+        probabilities(confidence=Decimal("0.35")),
+        direction=DirectionClass.BULLISH,
+        model_artifact_sha256=ARTIFACT,
+        policy=policy(),
+        available_at_utc=NOW,
+    )
+
+    assert result.published_phase is None
+    assert result.publication_status is PhasePublicationStatus.ABSTAINED
+    assert "below_minimum_confidence" in result.abstention_reasons
+    assert "below_minimum_margin" in result.abstention_reasons
+
+
+def test_directional_phase_abstains_without_directional_layer1_context():
+    result = classify_phase(
+        model_input(),
+        probabilities(),
+        direction=DirectionClass.NEUTRAL,
+        model_artifact_sha256=ARTIFACT,
+        policy=policy(),
+        available_at_utc=NOW,
+    )
+
+    assert result.published_phase is None
+    assert result.abstention_reasons == ("directional_layer1_context_unavailable",)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"trend_continuation": Decimal("1")},
+        {**probabilities(), "no_trade": Decimal("NaN")},
+        {**probabilities(), "no_trade": Decimal("0.5")},
+    ],
+)
+def test_classifier_rejects_incomplete_nonfinite_or_unnormalized_probabilities(values):
+    with pytest.raises(PhaseClassificationError):
+        classify_phase(
+            model_input(),
+            values,
+            direction=DirectionClass.BULLISH,
+            model_artifact_sha256=ARTIFACT,
+            policy=policy(),
+            available_at_utc=NOW,
+        )
+
+
+def test_classifier_rejects_non_1h_or_wrong_layer_inputs():
+    with pytest.raises(PhaseClassificationError, match="1H"):
+        classify_phase(
+            model_input(timeframe="15m"),
+            probabilities(),
+            direction=DirectionClass.BULLISH,
+            model_artifact_sha256=ARTIFACT,
+            policy=policy(),
+            available_at_utc=NOW,
+        )
+    with pytest.raises(PhaseClassificationError, match="Layer 2"):
+        classify_phase(
+            model_input(layer="layer1_environment"),
+            probabilities(),
+            direction=DirectionClass.BULLISH,
+            model_artifact_sha256=ARTIFACT,
+            policy=policy(),
+            available_at_utc=NOW,
+        )
+
+
+def test_phase_policy_rejects_float_thresholds():
+    with pytest.raises(PhaseClassificationError, match="Decimal"):
+        PhaseDecisionPolicy(0.6, Decimal("0.1"), Decimal("0.8"))
