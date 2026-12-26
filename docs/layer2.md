@@ -43,9 +43,15 @@ environment context.
 ## Inference and publication
 
 The `Layer2Predictor` protocol isolates model runtime from domain logic. A
-model adapter must return probabilities for all six phases, the exact feature
-vector ID, model family/ID/version, artifact SHA-256, calibration version,
-health state, and disagreement/shift diagnostics.
+model adapter must expose an immutable `Layer2ModelManifest` and return
+probabilities for all six phases, the exact feature vector ID, model
+family/ID/version, artifact SHA-256, calibration version, health state, and
+disagreement/shift diagnostics. The manifest binds the artifact to the exact
+feature schema and Layer 1 feature-set version, all six phase classes, label
+method/version, calibration version, chronological train/validation/test
+windows, dataset digests, and an evaluation-report digest. Inference rejects
+candidate and retired artifacts; shadow artifacts require explicit shadow
+mode, while approved artifacts are eligible for normal inference.
 
 `decide_market_phase` applies a separate publication policy:
 - model health and calibration must be valid;
@@ -116,7 +122,8 @@ Implemented:
 - phase taxonomy and immutable prediction/decision/label contracts;
 - causal 63-feature Layer 1 projection;
 - calibrated decision publication, abstention, and hysteresis;
-- model adapter protocol and inference orchestration;
+- model adapter protocol, immutable artifact manifest, compatibility checks,
+  and explicit candidate/shadow/approved/retired lifecycle;
 - forward midpoint-candle path measurement and outcome labeling with explicit,
   versioned thresholds;
 - outcome-label and training-sample contracts;
@@ -127,7 +134,7 @@ Implemented:
 Not implemented yet:
 - empirical calibration of forward-path metrics and label-policy thresholds;
 - LightGBM training, calibration fitting, artifact packaging/loading;
-- offline experiment tracking and model registry;
+- durable model-manifest registry and offline experiment tracking;
 - a supervised production inference worker and operational monitoring;
 - paper/shadow evaluation against net trading outcomes.
 
