@@ -99,6 +99,7 @@ def layer1_context(model_snapshot, direction=DirectionClass.BULLISH):
     return Layer1Assessment(
         assessment_id=f"layer1-{model_snapshot.symbol}-{model_snapshot.candle_close_time_utc.isoformat()}",
         symbol=model_snapshot.symbol,
+        source=model_snapshot.source,
         reference_time_utc=model_snapshot.candle_close_time_utc,
         available_at_utc=NOW,
         feature_set_version="layer1-candidate-v1",
