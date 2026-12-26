@@ -77,3 +77,14 @@ def test_feature_specs_expose_provenance_and_dependency_metadata():
         "P.ROLLING.DISPERSION",
         "P.ROLLING.MEDIAN",
     )
+
+
+
+def test_volatility_ratio_supports_both_volatility_targets_but_change_is_dynamics_only():
+    ratio = FEATURE_SPEC_BY_ID["L1.VOL.RATIO"]
+    change = FEATURE_SPEC_BY_ID["L1.VOL.CHANGE"]
+    assert ratio.dimension_targets == (
+        MarketDimension.VOLATILITY_CONDITION,
+        MarketDimension.VOLATILITY_DYNAMICS,
+    )
+    assert change.dimension_targets == (MarketDimension.VOLATILITY_DYNAMICS,)
