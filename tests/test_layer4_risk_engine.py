@@ -502,3 +502,26 @@ def test_layer4_risk_receipt_rejects_wrong_digest_unknown_and_expired(tmp_path):
             client_order_id="oms-order-expired",
             consumed_at_utc=NOW + timedelta(seconds=61),
         )
+
+
+
+def test_layer4_rejects_instrument_currency_and_account_session_mismatch():
+    engine = Layer4RiskEngine(policy())
+    currency_mismatch = engine.authorize(
+        proposal(),
+        account(),
+        instrument(account_currency="EUR"),
+        market(),
+        session=SESSION,
+        now_utc=NOW,
+    )
+    session_mismatch = engine.authorize(
+        proposal(),
+        account(session_id="previous-session"),
+        instrument(),
+        market(),
+        session=SESSION,
+        now_utc=NOW,
+    )
+    assert "instrument_account_currency_mismatch" in currency_mismatch.veto_reasons
+    assert "account_session_mismatch" in session_mismatch.veto_reasons
