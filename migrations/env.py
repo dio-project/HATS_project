@@ -7,6 +7,7 @@ from sqlalchemy import engine_from_config, pool
 from sqlalchemy.engine import make_url
 
 from hats_api.layer1.persistence import Base
+from hats_api.market_data import MarketQuote
 
 config = context.config
 if config.config_file_name is not None:
