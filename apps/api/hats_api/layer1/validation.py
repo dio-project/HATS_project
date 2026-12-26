@@ -147,14 +147,21 @@ def validate_layer1_feature_history(
     maximum_evaluation_lag = max(evaluation_lags)
 
     feature_ids = tuple(item.feature_id for item in history[0].feature_values)
+    expected_feature_ids = set(feature_ids)
+    values_by_batch = tuple(
+        {item.feature_id: item for item in batch.feature_values}
+        for batch in history
+    )
+    if any(set(values) != expected_feature_ids for values in values_by_batch):
+        raise Layer1ValidationError(
+            "feature history must use one consistent feature schema"
+        )
+
     coverage: dict[str, Decimal] = {}
     unavailable: dict[str, int] = {}
     missing_reasons: dict[str, dict[str, int]] = {}
     for feature_id in feature_ids:
-        values = tuple(
-            next(value for value in batch.feature_values if value.feature_id == feature_id)
-            for batch in history
-        )
+        values = tuple(batch[feature_id] for batch in values_by_batch)
         present_count = sum(value.value is not None for value in values)
         coverage[feature_id] = Decimal(present_count) / Decimal(len(history))
         unavailable[feature_id] = len(history) - present_count
