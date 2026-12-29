@@ -1122,6 +1122,7 @@ def test_layer2_manifest_registry_keeps_previous_approved_version_live():
         )
 
         store.register(version_one)
+        store.register(shadow_one)
         store.register(approved_one)
         store.register(version_two)
 
