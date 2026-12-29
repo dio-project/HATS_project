@@ -7,7 +7,6 @@ import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from itertools import product
-from typing import Mapping
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -25,6 +24,21 @@ class Layer3LabelPolicy(BaseModel):
     maximum_limit_offset_ticks: int = Field(ge=0, le=100)
     maximum_order_lifetime_seconds: int = Field(ge=1, le=3600)
     minimum_net_edge_atr: Decimal = Field(gt=0)
+
+    @field_validator("version")
+    @classmethod
+    def normalize_version(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("version must not be empty")
+        return normalized
+
+    @field_validator("maximum_limit_offset_ticks", "maximum_order_lifetime_seconds", mode="before")
+    @classmethod
+    def validate_integer_policy(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError("Layer 3 label policy limits must be integers")
+        return value
 
     @field_validator("minimum_net_edge_atr", mode="before")
     @classmethod
@@ -68,6 +82,20 @@ class Layer3ActionOutcome(BaseModel):
     def validate_action_side(cls, value: Layer3Side) -> Layer3Side:
         if value is Layer3Side.ABSTAIN:
             raise ValueError("action outcomes must be BUY or SELL")
+        return value
+
+    @field_validator("limit_offset_ticks", mode="before")
+    @classmethod
+    def validate_offset_integer(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError("limit_offset_ticks must be an integer")
+        return value
+
+    @field_validator("filled", mode="before")
+    @classmethod
+    def validate_filled_type(cls, value: bool) -> bool:
+        if not isinstance(value, bool):
+            raise TypeError("filled must be boolean")
         return value
 
     @field_validator("realized_net_edge_atr", mode="before")
@@ -144,6 +172,31 @@ class Layer3ExecutionLabel(BaseModel):
             raise ValueError("session schedule version must not be empty")
         if not self.cost_model_version.strip() or not self.execution_source.strip():
             raise ValueError("execution source and cost model version are required")
+        payload = _label_payload(
+            symbol=self.symbol,
+            source_assessment_id=self.source_assessment_id,
+            layer2_decision_id=self.layer2_decision_id,
+            reference_time_utc=self.reference_time_utc,
+            target_end_time_utc=self.target_end_time_utc,
+            session_close_utc=self.session_close_utc,
+            session_schedule_version=self.session_schedule_version,
+            side=self.side,
+            action_outcomes=self.action_outcomes,
+            cost_model_version=self.cost_model_version,
+            execution_source=self.execution_source,
+            label_method=self.label_method,
+            label_version=self.label_version,
+            label_policy_digest=self.label_policy_digest,
+        )
+        serialized = json.dumps(
+            payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        if hashlib.sha256(serialized.encode("utf-8")).hexdigest() != self.label_id:
+            raise ValueError("label_id must match the canonical execution outcome")
         return self
 
 
