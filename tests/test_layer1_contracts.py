@@ -10,6 +10,7 @@ from hats_api.layer1.contracts import (
     CrossTimeframeRelationship,
     DimensionAssessment,
     DirectionClass,
+    EnvironmentalStabilityClass,
     DisagreementSeverity,
     FeatureEligibility,
     FeatureValue,
@@ -163,3 +164,23 @@ def test_dimension_probabilities_are_normalized_and_confidence_is_top_probabilit
             },
             confidence=Decimal("0.5"),
         )
+
+
+
+def test_dimension_classification_enum_is_disambiguated_by_dimension():
+    assessment = DimensionAssessment(
+        dimension=MarketDimension.ENVIRONMENTAL_STABILITY,
+        timeframe=Layer1Timeframe.MACRO,
+        candidate_class=EnvironmentalStabilityClass.STABLE,
+        published_class=EnvironmentalStabilityClass.STABLE,
+        class_probabilities={
+            item.value: Decimal(1) if item is EnvironmentalStabilityClass.STABLE else Decimal(0)
+            for item in EnvironmentalStabilityClass
+        },
+        confidence=Decimal(1),
+        normalized_entropy=Decimal(0),
+        candidate_margin=Decimal(1),
+    )
+
+    assert assessment.candidate_class is EnvironmentalStabilityClass.STABLE
+    assert assessment.published_class is EnvironmentalStabilityClass.STABLE
