@@ -107,12 +107,29 @@ loss, and expected calibration error. It evaluates classification and
 probability quality only; it does not replace execution-aware profitability
 evaluation.
 
-Training, hyperparameter search, calibration fitting, artifact registration,
-and promotion are intentionally separate from the inference contracts. A
-model is not eligible for production use until it passes purged chronological
-validation, per-phase precision/recall and calibration checks, regime-conditional
-net expectancy, and paper/shadow-mode monitoring. No model artifact or
-profitability claim is implied by the current domain implementation.
+The offline `train_layer2_lightgbm` path now fits one deterministic LightGBM
+candidate on the training partition, fits scalar temperature calibration only
+on the validation partition, and evaluates once on the untouched test
+partition. It enforces minimum per-phase sample support, records train,
+validation, test, configuration, calibration, and evaluation digests, and
+returns a CANDIDATE manifest. The baseline uses one CPU thread and no class
+reweighting so calibrated probabilities are not deliberately distorted by
+synthetic class priors. Its hyperparameters are starting points, not tuned
+strategy parameters.
+
+Artifacts are serialized and stored by SHA-256 through
+`Layer2LocalArtifactStore`. Loading verifies the artifact digest, model
+identity, feature schema, class order, calibration version, and training
+configuration digest. Pickle artifacts must only be loaded from the trusted
+training artifact store; a digest provides integrity, not authenticity.
+
+A LightGBM adapter without both an explicit health check and a distribution
+shift detector reports unhealthy/shifted state and therefore abstains. These
+monitors are injected at runtime rather than replaced with guessed thresholds.
+Hyperparameter search, empirical label-threshold calibration, experiment
+tracking, shadow/production workers, and execution-aware paper monitoring
+remain separate tasks. No model artifact or profitability claim is implied
+until an actual dataset has been trained and evaluated.
 
 ## Persistence and model lifecycle
 
@@ -163,14 +180,16 @@ Implemented:
 - idempotent inference orchestration with model/policy-scoped hysteresis history;
 - full prediction probabilities, model health, calibration version, policy digest,
   and prior-decision provenance in each new decision;
-- chronological out-of-sample evaluation with per-phase and calibration metrics.
+- chronological out-of-sample evaluation with per-phase and calibration metrics;
+- deterministic LightGBM candidate training, validation-only temperature scaling,
+  test-only evaluation, content-addressed artifact storage, and digest-checked loading.
 
 Not implemented yet:
 - empirical calibration of forward-path metrics and label-policy thresholds;
-- LightGBM training, calibration fitting, artifact packaging/loading;
-- offline experiment tracking, artifact byte storage/loading, and a supervised
-  shadow-inference worker;
-- a supervised production inference worker and operational monitoring;
+- empirical calibration of forward-path metrics and label-policy thresholds;
+- hyperparameter search and offline experiment tracking;
+- a supervised shadow-inference worker;
+- production health/distribution-shift monitoring and supervised inference worker;
 - paper/shadow evaluation against net trading outcomes.
 
 The missing items require historical forward outcomes and empirical evaluation.
