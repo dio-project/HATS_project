@@ -10,11 +10,11 @@ import json
 import math
 import pickle
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from collections.abc import Callable
 from decimal import Decimal
-from typing import Callable, Protocol
+from typing import Protocol
 
 from hats_api.layer1.contracts import ModelFamily
 from hats_api.layer2.artifact_store import Layer2LocalArtifactStore
