@@ -170,6 +170,13 @@ class Layer3ExecutionLabel(BaseModel):
             raise ValueError("session close must follow the execution reference")
         if not self.session_schedule_version.strip():
             raise ValueError("session schedule version must not be empty")
+        if self.action_outcomes != tuple(
+            sorted(
+                self.action_outcomes,
+                key=lambda item: (item.side.value, item.limit_offset_ticks),
+            )
+        ):
+            raise ValueError("action outcomes must use canonical side/offset ordering")
         if not self.cost_model_version.strip() or not self.execution_source.strip():
             raise ValueError("execution source and cost model version are required")
         payload = _label_payload(
