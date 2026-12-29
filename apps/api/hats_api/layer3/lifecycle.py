@@ -23,6 +23,8 @@ class Layer3LifecycleError(RuntimeError):
 
 
 class OrderLifecycleStatus(StrEnum):
+    PENDING_SUBMISSION = "pending_submission"
+    SUBMISSION_UNKNOWN = "submission_unknown"
     SUBMITTED = "submitted"
     PARTIALLY_FILLED = "partially_filled"
     FILLED = "filled"
@@ -129,7 +131,11 @@ class OrderLifecycle:
         if not isinstance(self.status, OrderLifecycleStatus):
             raise Layer3LifecycleError("status must be OrderLifecycleStatus")
         if (
-            self.status is OrderLifecycleStatus.SUBMITTED
+            self.status in {
+                OrderLifecycleStatus.PENDING_SUBMISSION,
+                OrderLifecycleStatus.SUBMISSION_UNKNOWN,
+                OrderLifecycleStatus.SUBMITTED,
+            }
             and self.filled_quantity != 0
         ):
             raise Layer3LifecycleError("SUBMITTED orders cannot contain fills")
@@ -167,7 +173,7 @@ class OrderLifecycle:
             requested_quantity=authorized_quantity,
             filled_quantity=Decimal(0),
             average_fill_price=None,
-            status=OrderLifecycleStatus.SUBMITTED,
+            status=OrderLifecycleStatus.PENDING_SUBMISSION,
             execution_ids=frozenset(),
             updated_at_utc=submitted_at_utc,
         )
@@ -236,11 +242,40 @@ class OrderLifecycle:
             updated_at_utc=confirmed_at_utc.astimezone(UTC),
         )
 
+    def mark_submitted(self, *, submitted_at_utc: datetime) -> OrderLifecycle:
+        if submitted_at_utc.tzinfo is None or submitted_at_utc.utcoffset() is None:
+            raise Layer3LifecycleError("submission timestamp must be timezone-aware")
+        if self.status not in {
+            OrderLifecycleStatus.PENDING_SUBMISSION,
+            OrderLifecycleStatus.SUBMISSION_UNKNOWN,
+        }:
+            raise Layer3LifecycleError("only a pending or unknown submission can be confirmed")
+        return replace(
+            self,
+            status=OrderLifecycleStatus.SUBMITTED,
+            updated_at_utc=submitted_at_utc.astimezone(UTC),
+        )
+
+    def mark_submission_unknown(self, *, observed_at_utc: datetime) -> OrderLifecycle:
+        if observed_at_utc.tzinfo is None or observed_at_utc.utcoffset() is None:
+            raise Layer3LifecycleError("submission observation timestamp must be timezone-aware")
+        if self.status is not OrderLifecycleStatus.PENDING_SUBMISSION:
+            raise Layer3LifecycleError("only a pending submission can become unknown")
+        return replace(
+            self,
+            status=OrderLifecycleStatus.SUBMISSION_UNKNOWN,
+            updated_at_utc=observed_at_utc.astimezone(UTC),
+        )
+
     def mark_rejected(self, *, rejected_at_utc: datetime) -> OrderLifecycle:
         if rejected_at_utc.tzinfo is None or rejected_at_utc.utcoffset() is None:
             raise Layer3LifecycleError("rejection timestamp must be timezone-aware")
-        if self.status is not OrderLifecycleStatus.SUBMITTED or self.filled_quantity != 0:
-            raise Layer3LifecycleError("only an unfilled SUBMITTED order can be rejected")
+        if self.status not in {
+            OrderLifecycleStatus.PENDING_SUBMISSION,
+            OrderLifecycleStatus.SUBMISSION_UNKNOWN,
+            OrderLifecycleStatus.SUBMITTED,
+        } or self.filled_quantity != 0:
+            raise Layer3LifecycleError("only an unfilled order can be rejected")
         return replace(
             self,
             status=OrderLifecycleStatus.REJECTED,
