@@ -34,7 +34,15 @@ from hats_api.layer2.dataset import (
     Layer2SplitPolicy,
     split_layer2_dataset,
 )
-from hats_api.layer2.decision import decide_market_phase
+from hats_api.layer2.decision import decide_market_phase, layer2_decision_policy_digest
+from hats_api.layer2.feature_persistence import (
+    Layer2FeaturePersistenceError,
+    Layer2FeatureVectorStore,
+)
+from hats_api.layer2.service import (
+    Layer2InferenceService,
+    Layer2ProcessingStatus,
+)
 from hats_api.layer2.evaluation import (
     Layer2EvaluationError,
     Layer2EvaluationSample,
@@ -1090,3 +1098,97 @@ def test_layer2_training_sample_rejects_future_path_not_starting_at_reference():
             atr_at_reference=Decimal(1),
             label_policy=make_label_policy(),
         )
+
+
+
+def make_layer2_service(config):
+    return Layer2InferenceService(
+        assessments=Layer1AssessmentStore(config),
+        feature_vectors=Layer2FeatureVectorStore(config),
+        decisions=Layer2PhaseStore(config),
+    )
+
+
+def test_layer2_feature_vector_store_is_immutable_and_source_linked():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        assessment = make_assessment()
+        Layer1AssessmentStore(config).persist_assessment(assessment)
+        vector = build_layer2_feature_vector(assessment)
+        store = Layer2FeatureVectorStore(config)
+
+        assert store.persist(vector) == "stored"
+        assert store.persist(vector) == "existing"
+        assert store.get(vector.vector_id) == vector
+        assert store.get_for_assessment(assessment.assessment_id) == vector
+
+        conflicting = vector.model_copy(update={"layer1_feature_set_version": "other"})
+        with pytest.raises(Layer2FeaturePersistenceError):
+            store.persist(conflicting)
+    finally:
+        config.engine.dispose()
+
+
+def test_layer2_service_persists_features_and_explicitly_abstains_without_model():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        assessment = make_assessment()
+        Layer1AssessmentStore(config).persist_assessment(assessment)
+        service = make_layer2_service(config)
+
+        result = service.process(
+            assessment.assessment_id,
+            predictor=None,
+            policy=None,
+        )
+
+        assert result.status is Layer2ProcessingStatus.MODEL_UNAVAILABLE
+        assert result.decision is None
+        assert result.feature_vector_status == "stored"
+        assert Layer2FeatureVectorStore(config).get(result.feature_vector_id) is not None
+        assert Layer2PhaseStore(config).get_history(symbol="EURUSD") == []
+    finally:
+        config.engine.dispose()
+
+
+def test_layer2_service_is_idempotent_and_uses_only_immediate_model_history():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        assessments = Layer1AssessmentStore(config)
+        first_assessment = make_assessment(0)
+        second_assessment = make_assessment(1)
+        assessments.persist_assessment(first_assessment)
+        assessments.persist_assessment(second_assessment)
+        service = make_layer2_service(config)
+        predictor = FakeLayer2Predictor(make_model_manifest())
+        policy = make_policy()
+
+        first = service.process(
+            first_assessment.assessment_id,
+            predictor=predictor,
+            policy=policy,
+        )
+        repeated = service.process(
+            first_assessment.assessment_id,
+            predictor=predictor,
+            policy=policy,
+        )
+        second = service.process(
+            second_assessment.assessment_id,
+            predictor=predictor,
+            policy=policy,
+        )
+
+        assert first.status is Layer2ProcessingStatus.DECISION_STORED
+        assert repeated.status is Layer2ProcessingStatus.DECISION_EXISTING
+        assert repeated.decision == first.decision
+        assert second.decision is not None
+        assert second.decision.previous_decision_id == first.decision.decision_id
+        assert second.decision.previous_published_phase is MarketPhase.TREND_PULLBACK
+        assert second.decision.decision_policy_digest == layer2_decision_policy_digest(policy)
+        assert len(Layer2PhaseStore(config).get_history(symbol="EURUSD")) == 2
+    finally:
+        config.engine.dispose()
