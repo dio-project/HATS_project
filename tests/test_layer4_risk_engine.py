@@ -1044,7 +1044,10 @@ def test_layer4_service_gates_oms_lifecycle_with_single_use_receipt(tmp_path):
         )
 
 
-def test_layer4_service_rolls_back_receipt_when_lifecycle_creation_fails(tmp_path):
+def test_layer4_service_rolls_back_receipt_when_lifecycle_creation_fails(
+    tmp_path,
+    monkeypatch,
+):
     config_store = ConfigStore(f"sqlite:///{tmp_path / 'layer4-oms-atomic.db'}")
     layer3_store = Layer3Store(config_store)
     layer4_store = Layer4RiskStore(config_store)
@@ -1068,13 +1071,22 @@ def test_layer4_service_rolls_back_receipt_when_lifecycle_creation_fails(tmp_pat
     authorization = result.decision.authorization
     assert authorization is not None
 
-    with pytest.raises(Layer3PersistenceError, match="client_order_id"):
-        service.create_submitted_order(
-            authorization.authorization_id,
-            authorization.authorization_sha256,
-            client_order_id="",
-            submitted_at_utc=NOW + timedelta(seconds=1),
+    def fail_lifecycle_creation(*args, **kwargs):
+        raise Layer3PersistenceError("forced lifecycle persistence failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            layer3_store,
+            "_create_authorized_order_in_session",
+            fail_lifecycle_creation,
         )
+        with pytest.raises(Layer3PersistenceError, match="forced lifecycle"):
+            service.create_submitted_order(
+                authorization.authorization_id,
+                authorization.authorization_sha256,
+                client_order_id="client-order-atomic",
+                submitted_at_utc=NOW + timedelta(seconds=1),
+            )
 
     assert layer4_store.is_consumed(authorization.authorization_id) is False
     assert layer3_store.get_order("") is None
