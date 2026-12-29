@@ -144,15 +144,15 @@ def _validate_append_only(previous: OrderExecution, current: OrderExecution) -> 
         previous.broker_order_id is not None
         and previous.broker_order_id != current.broker_order_id
     ):
-        raise Layer3OrderStoreConflict("broker order ID cannot change")
+        raise OMSOrderStoreConflict("broker order ID cannot change")
     previous_fills = {fill.fill_id: fill for fill in previous.fills}
     current_fills = {fill.fill_id: fill for fill in current.fills}
     if any(current_fills.get(fill_id) != fill for fill_id, fill in previous_fills.items()):
-        raise Layer3OrderStoreConflict("previously accepted fill events cannot be changed or removed")
+        raise OMSOrderStoreConflict("previously accepted fill events cannot be changed or removed")
     if current.updated_at_utc < previous.updated_at_utc:
-        raise Layer3OrderStoreConflict("order event timestamps must be monotonic")
+        raise OMSOrderStoreConflict("order event timestamps must be monotonic")
     if current.state not in _ALLOWED_STATE_TRANSITIONS[previous.state]:
-        raise Layer3OrderStoreConflict(
+        raise OMSOrderStoreConflict(
             f"invalid OMS state transition: {previous.state.value} -> {current.state.value}"
         )
 
@@ -178,7 +178,7 @@ class OMSOrderExecutionStore:
             )
             if existing is not None:
                 if existing.payload_digest != digest:
-                    raise Layer3OrderStoreConflict(
+                    raise OMSOrderStoreConflict(
                         "OMS event digest is bound to a different payload"
                     )
                 return "existing"
@@ -195,8 +195,40 @@ class OMSOrderExecutionStore:
             )
             if previous_record is None:
                 if order.state is not OrderExecutionState.AUTHORIZED:
-                    raise Layer3OrderStoreConflict(
+                    raise OMSOrderStoreConflict(
                         "OMS event history must begin with Layer 4 authorized state"
+                    )
+                authorization_record = session.get(
+                    Layer4AuthorizationRecord,
+                    order.authorization_id,
+                )
+                if authorization_record is None:
+                    raise OMSOrderStoreConflict(
+                        "Layer 4 authorization must be persisted before OMS order creation"
+                    )
+                authorization = Layer4Authorization.model_validate_json(
+                    authorization_record.payload_json
+                )
+                if (
+                    authorization.authorization_id != order.authorization_id
+                    or authorization.proposal_id != order.proposal_id
+                    or authorization.symbol != order.symbol
+                    or authorization.side is not order.side
+                    or authorization.quantity != order.authorized_quantity
+                    or authorization.limit_price != order.limit_price
+                    or authorization.tick_size != order.tick_size
+                    or authorization.stop_loss_price != order.stop_loss_price
+                    or authorization.take_profit_price != order.take_profit_price
+                    or authorization.max_slippage_ticks != order.max_slippage_ticks
+                    or authorization.policy_version != order.policy_version
+                    or authorization.account_snapshot_id != order.account_snapshot_id
+                    or authorization.risk_evidence_digest != order.risk_evidence_digest
+                    or authorization.expires_at_utc != order.authorization_expires_at_utc
+                    or order.created_at_utc < authorization.created_at_utc
+                    or order.created_at_utc >= authorization.expires_at_utc
+                ):
+                    raise OMSOrderStoreConflict(
+                        "OMS order does not match its persisted Layer 4 authorization"
                     )
                 proposal_record = session.scalar(
                     select(Layer3DecisionRecord).where(
@@ -204,7 +236,7 @@ class OMSOrderExecutionStore:
                     )
                 )
                 if proposal_record is None:
-                    raise Layer3OrderStoreConflict(
+                    raise OMSOrderStoreConflict(
                         "authorized order must reference a persisted Layer 3 proposal"
                     )
                 decision = Layer3Decision.model_validate_json(
@@ -221,7 +253,7 @@ class OMSOrderExecutionStore:
                     or order.created_at_utc < proposal.created_at_utc
                     or order.created_at_utc >= proposal.expires_at_utc
                 ):
-                    raise Layer3OrderStoreConflict(
+                    raise OMSOrderStoreConflict(
                         "authorized order does not match a live persisted proposal"
                     )
             else:
