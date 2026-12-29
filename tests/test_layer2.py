@@ -1605,6 +1605,36 @@ def test_layer2_service_is_idempotent_and_uses_only_immediate_model_history():
 
 
 
+def test_layer2_service_shadow_mode_persists_abstention_only():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        assessment = make_assessment()
+        Layer1AssessmentStore(config).persist_assessment(assessment)
+        service = make_layer2_service(config)
+        candidate = make_model_manifest(
+            model_id="layer2-shadow",
+            model_version="shadow-v1",
+            state=Layer2ModelState.CANDIDATE,
+        )
+        shadow = transition_manifest(candidate, Layer2ModelState.SHADOW)
+        service.manifests.register(candidate)
+        service.manifests.register(shadow)
+
+        result = service.process(
+            assessment.assessment_id,
+            predictor=FakeLayer2Predictor(shadow),
+            policy=make_policy(),
+            allow_shadow=True,
+        )
+
+        assert result.decision is not None
+        assert result.decision.status is PhaseDecisionStatus.ABSTAINED
+        assert result.decision.published_phase is None
+    finally:
+        config.engine.dispose()
+
+
 def test_layer2_service_rejects_unregistered_approved_model_version():
     config = ConfigStore("sqlite:///:memory:")
     config.initialize()
