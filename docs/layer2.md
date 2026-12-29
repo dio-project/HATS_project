@@ -126,6 +126,22 @@ ID with a different payload is a conflict. Both published and abstained
 decisions are retained. History is chronological and indexed by symbol and
 source assessment.
 
+## Runtime orchestration
+
+`Layer2InferenceService` loads a persisted Layer 1 assessment, builds and
+persists its exact 63-value feature vector, then runs a compatible predictor
+when one is available. A missing model produces an explicit
+`model_unavailable` processing result and no phase decision. It never emits a
+synthetic unresolved prediction to imitate model output.
+
+Repeated processing returns the already persisted decision for the same
+assessment, artifact, and publication-policy digest. Hysteresis uses only the
+immediately preceding decision from the same model artifact and policy version;
+an abstention, model replacement, or policy change breaks that continuity.
+New decisions retain all six probabilities and the model/calibration/policy
+provenance required to audit the publication result. Feature vectors must be
+persisted before their decisions.
+
 ## Current implementation boundary
 
 Implemented:
@@ -139,6 +155,10 @@ Implemented:
 - outcome-label and training-sample contracts;
 - chronological train/validation/test splitting with forward-window purging;
 - append-only phase-decision and model-manifest registries with migrations;
+- persisted, immutable Layer 2 feature vectors linked to their exact Layer 1 assessments;
+- idempotent inference orchestration with model/policy-scoped hysteresis history;
+- full prediction probabilities, model health, calibration version, policy digest,
+  and prior-decision provenance in each new decision;
 - chronological out-of-sample evaluation with per-phase and calibration metrics.
 
 Not implemented yet:
