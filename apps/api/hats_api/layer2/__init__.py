@@ -1,4 +1,8 @@
 """Layer 2 market-phase identification contracts and pure domain services."""
+from hats_api.layer2.artifact_store import (
+    Layer2ArtifactStoreError,
+    Layer2LocalArtifactStore,
+)
 from hats_api.layer2.contracts import (
     Layer2DecisionPolicy,
     Layer2FeatureVector,
@@ -68,12 +72,23 @@ from hats_api.layer2.persistence import (
     Layer2PersistenceError,
     Layer2PhaseStore,
 )
+from hats_api.layer2.training import (
+    Layer2DistributionShiftDetector,
+    Layer2HealthCheck,
+    Layer2LightGBMConfig,
+    Layer2LightGBMPredictor,
+    Layer2TrainingError,
+    Layer2TrainingResult,
+    load_layer2_lightgbm_predictor,
+    train_layer2_lightgbm,
+)
 from hats_api.layer2.training_data import (
     Layer2TrainingDataError,
     build_layer2_training_sample,
 )
 
 __all__ = [
+    "Layer2ArtifactStoreError",
     "Layer2AssessmentNotFound",
     "Layer2DatasetError",
     "Layer2DatasetSplit",
@@ -89,6 +104,7 @@ __all__ = [
     "Layer2FeatureVector",
     "Layer2FeatureVectorStore",
     "Layer2InferenceService",
+    "Layer2LocalArtifactStore",
     "Layer2ForwardLabelPolicy",
     "Layer2ForwardOutcome",
     "Layer2LabelingError",
@@ -112,7 +128,13 @@ __all__ = [
     "Layer2ProcessingStatus",
     "Layer2SplitPolicy",
     "Layer2TrainingDataError",
+    "Layer2TrainingError",
+    "Layer2TrainingResult",
     "Layer2TrainingSample",
+    "Layer2LightGBMConfig",
+    "Layer2LightGBMPredictor",
+    "Layer2HealthCheck",
+    "Layer2DistributionShiftDetector",
     "MarketPhase",
     "PhaseDecisionStatus",
     "build_layer2_feature_vector",
@@ -122,7 +144,9 @@ __all__ = [
     "evaluate_layer2_predictions",
     "infer_market_phase",
     "label_forward_outcome",
+    "load_layer2_lightgbm_predictor",
     "measure_forward_outcome",
+    "train_layer2_lightgbm",
     "split_layer2_dataset",
     "validate_layer2_model_compatibility",
 ]
