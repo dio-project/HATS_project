@@ -1509,10 +1509,13 @@ def test_layer2_training_sample_rejects_future_path_not_starting_at_reference():
 
 
 def make_layer2_service(config):
+    manifests = Layer2ModelManifestStore(config)
+    manifests.register(make_model_manifest())
     return Layer2InferenceService(
         assessments=Layer1AssessmentStore(config),
         feature_vectors=Layer2FeatureVectorStore(config),
         decisions=Layer2PhaseStore(config),
+        manifests=manifests,
     )
 
 
