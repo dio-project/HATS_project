@@ -740,6 +740,19 @@ def register_layer2_training_result(
         raise TypeError("artifact_store must be a Layer2LocalArtifactStore")
     if not isinstance(manifest_store, Layer2ModelManifestStore):
         raise TypeError("manifest_store must be a Layer2ModelManifestStore")
+    manifest = result.manifest
+    report = result.evaluation_report
+    if (
+        manifest.state is not Layer2ModelState.CANDIDATE
+        or manifest.model_family is not ModelFamily.LIGHTGBM
+        or _report_digest(report) != manifest.evaluation_report_digest
+        or report.artifact_sha256 != manifest.artifact_sha256
+        or report.label_policy_digest != manifest.label_policy_digest
+        or report.label_version != manifest.label_version
+    ):
+        raise Layer2TrainingError(
+            "training result report and candidate manifest provenance do not match"
+        )
     artifact_digest = artifact_store.put(
         result.artifact_bytes,
         expected_sha256=result.manifest.artifact_sha256,
