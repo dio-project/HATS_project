@@ -98,6 +98,20 @@ class Layer3ActionOutcome(BaseModel):
             raise TypeError("filled must be boolean")
         return value
 
+    @field_validator("limit_offset_ticks", mode="before")
+    @classmethod
+    def validate_offset_integer(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError("limit_offset_ticks must be an integer")
+        return value
+
+    @field_validator("filled", mode="before")
+    @classmethod
+    def validate_filled_boolean(cls, value: bool) -> bool:
+        if not isinstance(value, bool):
+            raise TypeError("filled must be boolean")
+        return value
+
     @field_validator("realized_net_edge_atr", mode="before")
     @classmethod
     def validate_realized_edge(cls, value: Decimal | None) -> Decimal | None:
@@ -149,6 +163,21 @@ class Layer3ExecutionLabel(BaseModel):
         normalized = value.strip().upper()
         if not normalized:
             raise ValueError("symbol must not be empty")
+        return normalized
+
+    @field_validator(
+        "source_assessment_id",
+        "session_schedule_version",
+        "cost_model_version",
+        "execution_source",
+        "label_method",
+        "label_version",
+    )
+    @classmethod
+    def normalize_identifiers(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Layer 3 label identifiers must not be empty")
         return normalized
 
     @field_validator("reference_time_utc", "target_end_time_utc", "session_close_utc")
@@ -329,6 +358,10 @@ def build_layer3_training_sample(
         side = Layer3Side.ABSTAIN
     reference = features.reference_time_utc
     target_end = target_end_time_utc.astimezone(UTC)
+    if target_end - features.reference_time_utc > timedelta(
+        seconds=policy.maximum_order_lifetime_seconds
+    ):
+        raise Layer3TrainingDataError("execution outcome exceeds configured order lifetime")
     session_close = features.session_close_utc
     policy_digest = layer3_label_policy_digest(policy)
     payload = _label_payload(
