@@ -796,6 +796,7 @@ def register_layer2_training_result(
         or _report_digest(report) != manifest.evaluation_report_digest
         or report.artifact_sha256 != manifest.artifact_sha256
         or report.label_policy_digest != manifest.label_policy_digest
+        or report.target_window_bars != manifest.target_window_bars
         or report.label_version != manifest.label_version
     ):
         raise Layer2TrainingError(
