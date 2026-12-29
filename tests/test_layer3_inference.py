@@ -343,7 +343,6 @@ def test_partial_fill_aggregate_is_idempotent_and_quantity_bounded():
         risk_authorization_sha256="a" * 64,
         submitted_at_utc=NOW,
     )
-    order = order.mark_submitted(submitted_at_utc=NOW)
     first_fill = ExecutionFill(
         execution_id="exec-1",
         quantity=Decimal("0.5"),
@@ -354,6 +353,9 @@ def test_partial_fill_aggregate_is_idempotent_and_quantity_bounded():
     assert partial.status is OrderLifecycleStatus.PARTIALLY_FILLED
     assert partial.filled_quantity == Decimal("0.5")
     assert partial.apply_fill(first_fill) is partial
+    assert partial.mark_submitted(
+        submitted_at_utc=NOW + timedelta(seconds=3)
+    ) is partial
 
     completed = partial.apply_fill(
         ExecutionFill(
@@ -388,7 +390,6 @@ def test_cancel_request_allows_racing_partial_fill_until_confirmation():
         risk_authorization_sha256="b" * 64,
         submitted_at_utc=NOW,
     )
-    order = order.mark_submitted(submitted_at_utc=NOW)
     partial = order.apply_fill(
         ExecutionFill(
             execution_id="exec-3",
@@ -410,6 +411,44 @@ def test_cancel_request_allows_racing_partial_fill_until_confirmation():
     cancelled = raced_fill.confirm_cancel(confirmed_at_utc=NOW + timedelta(seconds=4))
     assert cancelled.status is OrderLifecycleStatus.CANCELLED
     assert cancelled.filled_quantity == Decimal("0.6")
+
+
+def test_late_fill_after_cancel_ack_is_reconciled_by_execution_time():
+    proposal, _, _ = build_proposal()
+    order = OrderLifecycle.submitted(
+        client_order_id="client-late-fill",
+        proposal=proposal,
+        authorized_quantity=Decimal("1.0"),
+        risk_authorization_id="risk-auth-late-fill",
+        risk_authorization_sha256="c" * 64,
+        submitted_at_utc=NOW,
+    )
+    submitted = order.mark_submitted(submitted_at_utc=NOW + timedelta(seconds=1))
+    cancelling = submitted.request_cancel(
+        requested_at_utc=NOW + timedelta(seconds=2)
+    )
+    cancelled = cancelling.confirm_cancel(
+        confirmed_at_utc=NOW + timedelta(seconds=5)
+    )
+    delayed_fill = ExecutionFill(
+        execution_id="exec-delayed",
+        quantity=Decimal("0.4"),
+        price=Decimal("1.09985"),
+        executed_at_utc=NOW + timedelta(seconds=4),
+    )
+    reconciled = cancelled.apply_fill(delayed_fill)
+    assert reconciled.status is OrderLifecycleStatus.CANCELLED
+    assert reconciled.filled_quantity == Decimal("0.4")
+    assert reconciled.updated_at_utc == NOW + timedelta(seconds=5)
+
+    impossible_fill = ExecutionFill(
+        execution_id="exec-after-cancel",
+        quantity=Decimal("0.1"),
+        price=Decimal("1.09985"),
+        executed_at_utc=NOW + timedelta(seconds=6),
+    )
+    with pytest.raises(Layer3LifecycleError, match="later than"):
+        reconciled.apply_fill(impossible_fill)
 
 
 def test_signal_decay_and_price_drift_cancel_pending_order():
