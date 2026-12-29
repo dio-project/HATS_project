@@ -440,6 +440,7 @@ class Layer2PhaseLabel(ImmutableLayer2Model):
     target_end_time_utc: datetime
     target_window_bars: int = Field(ge=2)
     outcome_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    outcome_json: str = Field(min_length=2, max_length=12000)
     label_policy_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     phase: MarketPhase
     method: str = Field(min_length=1, max_length=80)
@@ -455,6 +456,26 @@ class Layer2PhaseLabel(ImmutableLayer2Model):
     def validate_timestamps(cls, value: datetime) -> datetime:
         return _utc(value, "timestamp")
 
+    @field_validator("outcome_json")
+    @classmethod
+    def validate_outcome_json(cls, value: str) -> str:
+        try:
+            payload = json.loads(value)
+        except json.JSONDecodeError as exc:
+            raise ValueError("outcome_json must be valid JSON") from exc
+        if not isinstance(payload, dict):
+            raise ValueError("outcome_json must contain an object")
+        canonical = json.dumps(
+            payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        if canonical != value:
+            raise ValueError("outcome_json must use canonical serialization")
+        return value
+
     @field_validator("target_window_bars")
     @classmethod
     def validate_target_window_bars(cls, value: int) -> int:
@@ -465,6 +486,8 @@ class Layer2PhaseLabel(ImmutableLayer2Model):
 
     @model_validator(mode="after")
     def validate_target_window(self) -> Layer2PhaseLabel:
+        if hashlib.sha256(self.outcome_json.encode("utf-8")).hexdigest() != self.outcome_digest:
+            raise ValueError("outcome_digest must match canonical outcome_json")
         if self.target_end_time_utc <= self.reference_time_utc:
             raise ValueError("label target window must end after its input reference time")
         return self
