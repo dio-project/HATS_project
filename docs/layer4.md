@@ -114,6 +114,14 @@ The intended OMS sequence is:
    authorized quantity.
 6. Submit the broker command and reconcile the broker response.
 
+The persisted lifecycle distinguishes locally queued submissions from broker-
+accepted orders. An authoritative fill event can arrive before a REST submission
+acknowledgement; that fill itself confirms acceptance. Later acknowledgements
+cannot regress a partially or fully filled lifecycle. Delayed fills received
+after cancel/expiry confirmation are accepted only when their broker execution
+timestamp is no later than the terminal acknowledgement timestamp. Later
+execution timestamps are rejected for reconciliation.
+
 The OMS and broker adapter are not yet implemented. The stores do not submit
 orders, cancel orders or close positions.
 
