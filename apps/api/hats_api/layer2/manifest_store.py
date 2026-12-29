@@ -189,6 +189,33 @@ class Layer2ModelManifestStore:
                 else None
             )
 
+    def get_current_version(
+        self,
+        *,
+        model_id: str,
+        model_version: str,
+    ) -> Layer2ModelManifest | None:
+        """Return the latest lifecycle state for one immutable model version."""
+        if not isinstance(model_id, str) or not model_id.strip():
+            raise ValueError("model_id must be a non-empty string")
+        if not isinstance(model_version, str) or not model_version.strip():
+            raise ValueError("model_version must be a non-empty string")
+        with self.store.session() as session:
+            record = session.scalar(
+                select(Layer2ModelManifestRecord)
+                .where(
+                    Layer2ModelManifestRecord.model_id == model_id.strip(),
+                    Layer2ModelManifestRecord.model_version == model_version.strip(),
+                )
+                .order_by(Layer2ModelManifestRecord.persisted_at_utc.desc())
+                .limit(1)
+            )
+        return (
+            Layer2ModelManifest.model_validate_json(record.payload_json)
+            if record is not None
+            else None
+        )
+
     def get_approved(self, *, model_id: str) -> Layer2ModelManifest | None:
         if not isinstance(model_id, str) or not model_id.strip():
             raise ValueError("model_id must be a non-empty string")
