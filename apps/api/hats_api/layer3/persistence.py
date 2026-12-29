@@ -18,7 +18,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from hats_api.layer3.contracts import Layer3LimitOrderProposal
 from hats_api.layer3.lifecycle import (
@@ -214,98 +214,110 @@ class Layer3Store:
                 else None
             )
 
-    def create_submitted_order(
+    def _create_authorized_order_in_session(
         self,
+        session: Session,
         *,
         client_order_id: str,
         proposal_id: str,
         authorized_quantity: Decimal,
         risk_authorization_id: str,
         risk_authorization_sha256: str,
-        submitted_at_utc,
+        submitted_at_utc: datetime,
     ) -> OrderLifecycle:
-        """Create order state only after OMS has obtained a Layer 4 authorization receipt."""
-        with self.store.session() as session:
-            proposal_record = session.scalar(
-                select(Layer3ProposalRecord).where(
-                    Layer3ProposalRecord.proposal_id == proposal_id
-                )
+        """Persist a lifecycle within Layer 4's receipt-consumption transaction."""
+        if not isinstance(session, Session):
+            raise TypeError("session must be a SQLAlchemy Session")
+        if (
+            not isinstance(client_order_id, str)
+            or not client_order_id.strip()
+            or len(client_order_id) > 128
+        ):
+            raise Layer3PersistenceError(
+                "client_order_id must contain 1 to 128 non-whitespace characters"
             )
-            if proposal_record is None:
-                raise Layer3PersistenceError("cannot submit an unknown proposal")
-            existing = session.scalar(
+        if not isinstance(submitted_at_utc, datetime):
+            raise Layer3PersistenceError("submission timestamp must be a datetime")
+        proposal_record = session.scalar(
+            select(Layer3ProposalRecord).where(
+                Layer3ProposalRecord.proposal_id == proposal_id
+            )
+        )
+        if proposal_record is None:
+            raise Layer3PersistenceError("cannot submit an unknown proposal")
+        existing = session.scalar(
+            select(Layer3OrderLifecycleRecord).where(
+                Layer3OrderLifecycleRecord.client_order_id == client_order_id
+            )
+        )
+        if existing is None:
+            existing_risk_authorization = session.scalar(
                 select(Layer3OrderLifecycleRecord).where(
-                    Layer3OrderLifecycleRecord.client_order_id == client_order_id
+                    Layer3OrderLifecycleRecord.risk_authorization_id
+                    == risk_authorization_id
                 )
             )
-            if existing is None:
-                existing_risk_authorization = session.scalar(
-                    select(Layer3OrderLifecycleRecord).where(
-                        Layer3OrderLifecycleRecord.risk_authorization_id
-                        == risk_authorization_id
-                    )
+            if existing_risk_authorization is not None:
+                raise Layer3PersistenceConflict(
+                    "risk authorization receipt has already been consumed"
                 )
-                if existing_risk_authorization is not None:
-                    raise Layer3PersistenceConflict(
-                        "risk authorization receipt has already been consumed"
-                    )
-                existing_proposal_order = session.scalar(
-                    select(Layer3OrderLifecycleRecord).where(
-                        Layer3OrderLifecycleRecord.proposal_id == proposal_id
-                    )
+            existing_proposal_order = session.scalar(
+                select(Layer3OrderLifecycleRecord).where(
+                    Layer3OrderLifecycleRecord.proposal_id == proposal_id
                 )
-                if existing_proposal_order is not None:
-                    raise Layer3PersistenceConflict(
-                        "a lifecycle already exists for this proposal"
-                    )
-            if existing is not None:
-                lifecycle = _lifecycle_from_record(existing)
-                if (
-                    lifecycle.proposal_id != proposal_id
-                    or lifecycle.requested_quantity != authorized_quantity
-                    or lifecycle.risk_authorization_id != risk_authorization_id
-                    or lifecycle.risk_authorization_sha256 != risk_authorization_sha256
-                ):
-                    raise Layer3PersistenceConflict(
-                        "client order identity already exists with different authorization"
-                    )
-                return lifecycle
-            proposal = Layer3LimitOrderProposal.model_validate(
-                json.loads(proposal_record.payload_json)
             )
+            if existing_proposal_order is not None:
+                raise Layer3PersistenceConflict(
+                    "a lifecycle already exists for this proposal"
+                )
+        if existing is not None:
+            lifecycle = _lifecycle_from_record(existing)
             if (
-                submitted_at_utc.tzinfo is None
-                or submitted_at_utc.utcoffset() is None
-                or submitted_at_utc.astimezone(UTC) >= proposal.expires_at_utc
-                or submitted_at_utc.astimezone(UTC) >= proposal.session_close_at_utc
+                lifecycle.proposal_id != proposal_id
+                or lifecycle.requested_quantity != authorized_quantity
+                or lifecycle.risk_authorization_id != risk_authorization_id
+                or lifecycle.risk_authorization_sha256 != risk_authorization_sha256
             ):
-                raise Layer3PersistenceError(
-                    "proposal is expired or outside its intraday session"
+                raise Layer3PersistenceConflict(
+                    "client order identity already exists with different authorization"
                 )
-            lifecycle = OrderLifecycle.submitted(
-                client_order_id=client_order_id,
-                proposal=proposal,
-                authorized_quantity=authorized_quantity,
-                risk_authorization_id=risk_authorization_id,
-                risk_authorization_sha256=risk_authorization_sha256,
-                submitted_at_utc=submitted_at_utc,
-            )
-            record = Layer3OrderLifecycleRecord(
-                client_order_id=lifecycle.client_order_id,
-                proposal_id=lifecycle.proposal_id,
-                risk_authorization_id=lifecycle.risk_authorization_id,
-                risk_authorization_sha256=lifecycle.risk_authorization_sha256,
-                requested_quantity=str(lifecycle.requested_quantity),
-                filled_quantity=str(lifecycle.filled_quantity),
-                average_fill_price=None,
-                status=lifecycle.status.value,
-                execution_ids_json="[]",
-                updated_at_utc=lifecycle.updated_at_utc.isoformat(),
-                version=0,
-            )
-            session.add(record)
-            session.flush()
             return lifecycle
+        proposal = Layer3LimitOrderProposal.model_validate(
+            json.loads(proposal_record.payload_json)
+        )
+        if (
+            submitted_at_utc.tzinfo is None
+            or submitted_at_utc.utcoffset() is None
+            or submitted_at_utc.astimezone(UTC) >= proposal.expires_at_utc
+            or submitted_at_utc.astimezone(UTC) >= proposal.session_close_at_utc
+        ):
+            raise Layer3PersistenceError(
+                "proposal is expired or outside its intraday session"
+            )
+        lifecycle = OrderLifecycle.submitted(
+            client_order_id=client_order_id,
+            proposal=proposal,
+            authorized_quantity=authorized_quantity,
+            risk_authorization_id=risk_authorization_id,
+            risk_authorization_sha256=risk_authorization_sha256,
+            submitted_at_utc=submitted_at_utc,
+        )
+        record = Layer3OrderLifecycleRecord(
+            client_order_id=lifecycle.client_order_id,
+            proposal_id=lifecycle.proposal_id,
+            risk_authorization_id=lifecycle.risk_authorization_id,
+            risk_authorization_sha256=lifecycle.risk_authorization_sha256,
+            requested_quantity=str(lifecycle.requested_quantity),
+            filled_quantity=str(lifecycle.filled_quantity),
+            average_fill_price=None,
+            status=lifecycle.status.value,
+            execution_ids_json="[]",
+            updated_at_utc=lifecycle.updated_at_utc.isoformat(),
+            version=0,
+        )
+        session.add(record)
+        session.flush()
+        return lifecycle
 
     @staticmethod
     def _save_lifecycle(
