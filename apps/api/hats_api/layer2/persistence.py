@@ -7,6 +7,7 @@ import re
 from datetime import UTC, datetime
 
 from sqlalchemy import ForeignKey, Index, String, Text, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
 from hats_api.layer1.persistence import Layer1AssessmentRecord
@@ -82,84 +83,93 @@ class Layer2PhaseStore:
         if not isinstance(decision, Layer2PhaseDecision):
             raise TypeError("decision must be a Layer2PhaseDecision")
         payload_json, digest = _canonical_payload(decision)
-        with self.store.session() as session:
-            source = session.get(
-                Layer1AssessmentRecord,
-                decision.source_assessment_id,
-            )
-            if source is None:
-                raise Layer2AssessmentNotFound(
-                    f"Layer 1 assessment {decision.source_assessment_id} is not persisted"
+        try:
+            with self.store.session() as session:
+                source = session.get(
+                    Layer1AssessmentRecord,
+                    decision.source_assessment_id,
                 )
-            if (
-                source.symbol != decision.symbol
-                or source.reference_time_utc != decision.reference_time_utc.isoformat()
-                or source.available_at_utc > decision.available_at_utc.isoformat()
-            ):
-                raise Layer2PersistenceError(
-                    "Layer 2 decision identity/timestamps do not match its Layer 1 source"
+                if source is None:
+                    raise Layer2AssessmentNotFound(
+                        f"Layer 1 assessment {decision.source_assessment_id} is not persisted"
+                    )
+                if (
+                    source.symbol != decision.symbol
+                    or source.reference_time_utc != decision.reference_time_utc.isoformat()
+                    or source.available_at_utc > decision.available_at_utc.isoformat()
+                ):
+                    raise Layer2PersistenceError(
+                        "Layer 2 decision identity/timestamps do not match its Layer 1 source"
+                    )
+                if decision.probabilities is None:
+                    raise Layer2PersistenceError(
+                        "new Layer 2 decisions require complete prediction provenance"
+                    )
+                feature_vector = session.get(
+                    Layer2FeatureVectorRecord,
+                    decision.feature_vector_id,
                 )
-            if decision.probabilities is None:
-                raise Layer2PersistenceError(
-                    "new Layer 2 decisions require complete prediction provenance"
-                )
-            feature_vector = session.get(
-                Layer2FeatureVectorRecord,
-                decision.feature_vector_id,
-            )
-            if feature_vector is None:
-                raise Layer2PersistenceError(
-                    "Layer 2 feature vector must be persisted before its decision"
-                )
-            if (
-                feature_vector.source_assessment_id != decision.source_assessment_id
-                or feature_vector.symbol != decision.symbol
-                or feature_vector.reference_time_utc != decision.reference_time_utc.isoformat()
-            ):
-                raise Layer2PersistenceError(
-                    "Layer 2 decision feature vector does not match its source assessment"
-                )
-            existing = session.get(Layer2PhaseDecisionRecord, decision.decision_id)
-            if existing is None:
-                existing = session.scalar(
-                    select(Layer2PhaseDecisionRecord).where(
-                        Layer2PhaseDecisionRecord.source_assessment_id
-                        == decision.source_assessment_id,
-                        Layer2PhaseDecisionRecord.model_id == decision.model_id,
-                        Layer2PhaseDecisionRecord.model_version == decision.model_version,
-                        Layer2PhaseDecisionRecord.artifact_sha256
-                        == decision.artifact_sha256,
-                        Layer2PhaseDecisionRecord.decision_policy_digest
-                        == decision.decision_policy_digest,
+                if feature_vector is None:
+                    raise Layer2PersistenceError(
+                        "Layer 2 feature vector must be persisted before its decision"
+                    )
+                if (
+                    feature_vector.source_assessment_id != decision.source_assessment_id
+                    or feature_vector.symbol != decision.symbol
+                    or feature_vector.reference_time_utc != decision.reference_time_utc.isoformat()
+                ):
+                    raise Layer2PersistenceError(
+                        "Layer 2 decision feature vector does not match its source assessment"
+                    )
+                existing = session.get(Layer2PhaseDecisionRecord, decision.decision_id)
+                if existing is None:
+                    existing = session.scalar(
+                        select(Layer2PhaseDecisionRecord).where(
+                            Layer2PhaseDecisionRecord.source_assessment_id
+                            == decision.source_assessment_id,
+                            Layer2PhaseDecisionRecord.model_id == decision.model_id,
+                            Layer2PhaseDecisionRecord.model_version == decision.model_version,
+                            Layer2PhaseDecisionRecord.artifact_sha256
+                            == decision.artifact_sha256,
+                            Layer2PhaseDecisionRecord.decision_policy_digest
+                            == decision.decision_policy_digest,
+                        )
+                    )
+                if existing is not None:
+                    if existing.payload_digest != digest:
+                        raise Layer2PersistenceConflict(
+                            "The same assessment/model/policy identity produced a different decision"
+                        )
+                    return "existing"
+                session.add(
+                    Layer2PhaseDecisionRecord(
+                        decision_id=decision.decision_id,
+                        source_assessment_id=decision.source_assessment_id,
+                        symbol=decision.symbol,
+                        reference_time_utc=decision.reference_time_utc.isoformat(),
+                        available_at_utc=decision.available_at_utc.isoformat(),
+                        status=decision.status.value,
+                        published_phase=(
+                            decision.published_phase.value
+                            if decision.published_phase is not None
+                            else None
+                        ),
+                        model_id=decision.model_id,
+                        model_version=decision.model_version,
+                        payload_json=payload_json,
+                        payload_digest=digest,
+                        persisted_at_utc=utc_now().isoformat(),
                     )
                 )
-            if existing is not None:
-                if existing.payload_digest != digest:
-                    raise Layer2PersistenceConflict(
-                        "The same assessment/model/policy identity produced a different decision"
-                    )
+                return "stored"
+    
+        except IntegrityError as exc:
+            existing = self.get(decision.decision_id)
+            if existing == decision:
                 return "existing"
-            session.add(
-                Layer2PhaseDecisionRecord(
-                    decision_id=decision.decision_id,
-                    source_assessment_id=decision.source_assessment_id,
-                    symbol=decision.symbol,
-                    reference_time_utc=decision.reference_time_utc.isoformat(),
-                    available_at_utc=decision.available_at_utc.isoformat(),
-                    status=decision.status.value,
-                    published_phase=(
-                        decision.published_phase.value
-                        if decision.published_phase is not None
-                        else None
-                    ),
-                    model_id=decision.model_id,
-                    model_version=decision.model_version,
-                    payload_json=payload_json,
-                    payload_digest=digest,
-                    persisted_at_utc=utc_now().isoformat(),
-                )
-            )
-            return "stored"
+            raise Layer2PersistenceConflict(
+                f"Concurrent decision persistence conflict for {decision.decision_id}"
+            ) from exc
 
     def get(self, decision_id: str) -> Layer2PhaseDecision | None:
         if not isinstance(decision_id, str) or not re.fullmatch(r"[0-9a-f]{64}", decision_id):
