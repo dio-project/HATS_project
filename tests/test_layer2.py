@@ -655,9 +655,9 @@ def make_bar(index, open_price, high, low, close):
 
 def test_forward_path_measurement_builds_pullback_label_metrics():
     bars = (
-        make_bar(0, 100, 101, 99.5, 100.2),
-        make_bar(1, 100.2, 100.5, 99, 99.5),
-        make_bar(2, 99.5, 101.2, 99.4, 101),
+        make_bar(0, 100, 100.5, 99.5, 100.2),
+        make_bar(1, 100.2, 100.5, 99.5, 99.8),
+        make_bar(2, 99.8, 101.2, 99.5, 101),
         make_bar(3, 101, 102, 100.8, 101.8),
     )
     outcome = measure_forward_outcome(
@@ -675,8 +675,8 @@ def test_forward_path_measurement_builds_pullback_label_metrics():
     )
 
     assert outcome.trend_aligned_net_return_atr == Decimal("1.8")
-    assert outcome.pullback_depth_atr == Decimal(1)
-    assert outcome.continuation_after_pullback_atr == Decimal(3)
+    assert outcome.pullback_depth_atr == Decimal("1.5")
+    assert outcome.continuation_after_pullback_atr == Decimal("2.5")
     assert outcome.breakout_confirmed is False
     assert outcome.reversal_confirmed is False
     assert label_forward_outcome(
@@ -687,10 +687,10 @@ def test_forward_path_measurement_builds_pullback_label_metrics():
 
 def test_forward_path_measurement_detects_breakout_from_past_range():
     bars = (
-        make_bar(0, 100, 101, 99.5, 100.2),
-        make_bar(1, 100.2, 100.5, 99, 99.5),
-        make_bar(2, 99.5, 101.2, 99.4, 101),
-        make_bar(3, 101, 102, 100.8, 101.8),
+        make_bar(0, 100, 100.5, 99.5, 100.2),
+        make_bar(1, 100.2, 100.5, 99.5, 99.8),
+        make_bar(2, 99.8, 101.8, 99.5, 101.6),
+        make_bar(3, 101.6, 102, 100.8, 101.8),
     )
     outcome = measure_forward_outcome(
         symbol="EURUSD",
@@ -812,6 +812,46 @@ def test_forward_path_measurement_rejects_gaps_and_future_boundary_leakage():
             reference_context_available_at_utc=START,
         )
 
+
+
+def test_forward_path_measurement_rejects_future_reference_context():
+    bars = (
+        make_bar(0, 100, 101, 99, 100.5),
+        make_bar(1, 100.5, 102, 100, 101.5),
+    )
+    with pytest.raises(Layer2OutcomeError, match="must be available by"):
+        measure_forward_outcome(
+            symbol="EURUSD",
+            source_assessment_id="l1-assessment-0",
+            reference_time_utc=START,
+            trend_direction=DirectionClass.BULLISH,
+            future_bars=bars,
+            expected_interval=timedelta(hours=1),
+            atr_at_reference=Decimal(1),
+            reference_context_available_at_utc=START + timedelta(seconds=1),
+        )
+
+
+def test_breakout_requires_two_consecutive_closes_outside_prior_range():
+    bars = (
+        make_bar(0, 100, 101, 99, 100.5),
+        make_bar(1, 100.5, 101.6, 100, 101.4),
+        make_bar(2, 101.4, 102, 101, 101.8),
+    )
+    outcome = measure_forward_outcome(
+        symbol="EURUSD",
+        source_assessment_id="l1-assessment-0",
+        reference_time_utc=START,
+        trend_direction=DirectionClass.BULLISH,
+        future_bars=bars,
+        expected_interval=timedelta(hours=1),
+        atr_at_reference=Decimal(1),
+        reference_context_available_at_utc=START,
+        prior_range_high=Decimal("101.5"),
+        prior_range_low=Decimal(98),
+    )
+
+    assert outcome.breakout_confirmed is False
 
 
 def test_forward_path_measurement_uses_bearish_trend_relative_excursions():
