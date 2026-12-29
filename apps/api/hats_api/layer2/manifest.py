@@ -46,6 +46,7 @@ class Layer2ModelManifest(BaseModel):
     validation_data_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     test_data_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     evaluation_report_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    training_config_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     training_sample_count: int
     validation_sample_count: int
     test_sample_count: int
