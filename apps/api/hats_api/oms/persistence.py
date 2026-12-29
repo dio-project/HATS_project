@@ -10,8 +10,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 from hats_api.layer3.contracts import Layer3Decision, Layer3DecisionStatus
 from hats_api.oms.lifecycle import OrderExecution, OrderExecutionState
 from hats_api.layer3.persistence import Layer3DecisionRecord
-from hats_api.layer4.persistence import Layer4AuthorizationRecord
-from hats_api.layer4.risk import Layer4Authorization
+from hats_api.layer4.persistence import (
+    Layer4AuthorizationRecord,
+    Layer4RiskDecisionRecord,
+)
+from hats_api.layer4.risk import (
+    Layer4Authorization,
+    Layer4RiskDecision,
+    Layer4RiskStatus,
+)
 from hats_api.storage import Base, ConfigStore, utc_now
 
 
@@ -209,8 +216,29 @@ class OMSOrderExecutionStore:
                 authorization = Layer4Authorization.model_validate_json(
                     authorization_record.payload_json
                 )
+                risk_decision_record = session.scalar(
+                    select(Layer4RiskDecisionRecord).where(
+                        Layer4RiskDecisionRecord.authorization_id
+                        == order.authorization_id,
+                        Layer4RiskDecisionRecord.status
+                        == Layer4RiskStatus.AUTHORIZED.value,
+                    )
+                )
+                if risk_decision_record is None:
+                    raise OMSOrderStoreConflict(
+                        "OMS order requires a persisted Layer 4 authorized risk decision"
+                    )
+                risk_decision = Layer4RiskDecision.model_validate_json(
+                    risk_decision_record.payload_json
+                )
                 if (
-                    authorization.authorization_id != order.authorization_id
+                    risk_decision.status is not Layer4RiskStatus.AUTHORIZED
+                    or risk_decision.authorization != authorization
+                    or risk_decision.proposal_id != order.proposal_id
+                    or risk_decision.account_snapshot_id != order.account_snapshot_id
+                    or risk_decision.policy_version != order.policy_version
+                    or risk_decision.intraday_close_decision.block_new_entries
+                    or authorization.authorization_id != order.authorization_id
                     or authorization.proposal_id != order.proposal_id
                     or authorization.symbol != order.symbol
                     or authorization.side is not order.side
