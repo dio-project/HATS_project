@@ -129,7 +129,9 @@ class Layer2FeatureVectorStore:
             ) from exc
 
     def get(self, vector_id: str) -> Layer2FeatureVector | None:
-        if not isinstance(vector_id, str) or len(vector_id) != 64:
+        if not isinstance(vector_id, str) or len(vector_id) != 64 or any(
+            character not in "0123456789abcdef" for character in vector_id
+        ):
             raise ValueError("vector_id must be a SHA-256 hex digest")
         with self.store.session() as session:
             record = session.get(Layer2FeatureVectorRecord, vector_id)
