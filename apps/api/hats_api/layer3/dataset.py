@@ -7,7 +7,6 @@ import json
 from collections import Counter
 from dataclasses import dataclass
 from decimal import Decimal
-from datetime import timedelta
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -133,8 +132,8 @@ def split_layer3_dataset(
             raise Layer3DatasetError(f"dataset must use one {name}")
 
     count = len(ordered)
-    validation_count = max(1, int(count * float(policy.validation_fraction)))
-    test_count = max(1, int(count * float(policy.test_fraction)))
+    validation_count = max(1, int(Decimal(count) * policy.validation_fraction))
+    test_count = max(1, int(Decimal(count) * policy.test_fraction))
     train_count = count - validation_count - test_count
     if train_count < 1:
         raise Layer3DatasetError("dataset is too small for chronological partitions")
