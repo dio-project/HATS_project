@@ -79,8 +79,8 @@ versioned in `Layer2ForwardLabelPolicy`, and all samples in one dataset must
 share that horizon. This is a research baseline, not a validated optimum.
 ATR and prior range/structure context must carry an availability timestamp no
 later than the Layer 1 reference time. Each label also requires the actual
-broker-session close timestamp, and the four-bar outcome window must finish
-before it; a label cannot use next-session price action. The broker/session
+broker-session close timestamp and schedule version, and the four-bar outcome
+window must finish before it; a label cannot use next-session price action. The broker/session
 calendar adapter remains a runtime dependency because the execution broker is
 not yet selected. Pullback depth is measured only when a
 completed-bar impulse extreme precedes a later countertrend extreme and a
