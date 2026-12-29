@@ -185,8 +185,9 @@ class Layer2PhaseStore:
         model_id: str,
         model_version: str,
         artifact_sha256: str,
+        decision_policy_digest: str,
     ) -> Layer2PhaseDecision | None:
-        """Return the immediately preceding decision for this exact model artifact."""
+        """Return the immediately preceding decision for this model and policy."""
         normalized_symbol = symbol.strip().upper() if isinstance(symbol, str) else ""
         if not re.fullmatch(r"[A-Z0-9._-]{3,20}", normalized_symbol):
             raise ValueError("symbol must be a normalized instrument identifier")
@@ -198,6 +199,8 @@ class Layer2PhaseStore:
             raise ValueError("model_version must be a non-empty string")
         if not re.fullmatch(r"[0-9a-f]{64}", artifact_sha256):
             raise ValueError("artifact_sha256 must be a SHA-256 hex digest")
+        if not re.fullmatch(r"[0-9a-f]{64}", decision_policy_digest):
+            raise ValueError("decision_policy_digest must be a SHA-256 hex digest")
         with self.store.session() as session:
             record = session.scalar(
                 select(Layer2PhaseDecisionRecord)
@@ -220,7 +223,7 @@ class Layer2PhaseStore:
         decision = Layer2PhaseDecision.model_validate_json(record.payload_json)
         if (
             decision.artifact_sha256 != artifact_sha256
-            or decision.decision_policy_digest is None
+            or decision.decision_policy_digest != decision_policy_digest
         ):
             return None
         return decision
