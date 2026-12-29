@@ -76,10 +76,13 @@ def split_layer2_dataset(
     symbols = {item.features.symbol for item in ordered}
     schemas = {item.features.schema_version for item in ordered}
     feature_sets = {item.features.layer1_feature_set_version for item in ordered}
-    label_methods = {(item.label.method, item.label.version) for item in ordered}
+    label_methods = {
+        (item.label.method, item.label.version, item.label.target_window_bars)
+        for item in ordered
+    }
     if len(symbols) != 1 or len(schemas) != 1 or len(feature_sets) != 1 or len(label_methods) != 1:
         raise Layer2DatasetError(
-            "one dataset must use one symbol, feature schema, Layer 1 feature set, and label method"
+            "one dataset must use one symbol, feature schema, Layer 1 feature set, label method, and forward horizon"
         )
     references = tuple(item.features.reference_time_utc for item in ordered)
     if any(current <= previous for previous, current in pairwise(references)):
