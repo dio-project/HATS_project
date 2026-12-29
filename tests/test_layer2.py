@@ -703,6 +703,45 @@ def test_forward_path_measurement_builds_pullback_label_metrics():
     ).phase is MarketPhase.TREND_PULLBACK
 
 
+def test_forward_label_binds_exact_outcome_and_policy_provenance():
+    bars = (
+        make_bar(0, 100, 100.5, 99.5, 100.2),
+        make_bar(1, 100.2, 100.5, 99.5, 99.8),
+        make_bar(2, 99.8, 101.2, 99.5, 101),
+        make_bar(3, 101, 102, 100.8, 101.8),
+    )
+    outcome = measure_forward_outcome(
+        symbol="EURUSD",
+        source_assessment_id="l1-assessment-0",
+        reference_time_utc=START,
+        trend_direction=DirectionClass.BULLISH,
+        future_bars=bars,
+        expected_interval=timedelta(hours=1),
+        atr_at_reference=Decimal(1),
+        reference_context_available_at_utc=START,
+        prior_range_high=Decimal(103),
+        prior_range_low=Decimal(97),
+        prior_structure_invalidation=Decimal(98),
+    )
+    policy = make_label_policy()
+    label = label_forward_outcome(outcome, policy=policy)
+    changed_policy = policy.model_copy(
+        update={"reversal_min_move_atr": Decimal("1.1")}
+    )
+    changed_label = label_forward_outcome(outcome, policy=changed_policy)
+    changed_outcome = outcome.model_copy(
+        update={"atr_at_reference": Decimal("1.1")}
+    )
+    changed_outcome_label = label_forward_outcome(changed_outcome, policy=policy)
+
+    assert label.target_window_bars == 4
+    assert label.label_policy_digest == layer2_label_policy_digest(policy)
+    assert label.label_policy_digest != changed_label.label_policy_digest
+    assert label.outcome_digest != changed_outcome_label.outcome_digest
+    assert label.label_id != changed_label.label_id
+    assert label.label_id != changed_outcome_label.label_id
+
+
 def test_forward_label_policy_rejects_mismatched_bar_horizon():
     bars = (
         make_bar(0, 100, 100.5, 99.5, 100.2),
