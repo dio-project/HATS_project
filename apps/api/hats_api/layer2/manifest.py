@@ -58,6 +58,10 @@ class Layer2ModelManifest(BaseModel):
     test_end_time_utc: datetime
     trained_at_utc: datetime
     state: Layer2ModelState
+    shadow_started_at_utc: datetime | None = None
+    shadow_ended_at_utc: datetime | None = None
+    shadow_sample_count: int | None = None
+    shadow_evaluation_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     approved_at_utc: datetime | None = None
     classes: tuple[MarketPhase, ...]
 
@@ -68,6 +72,8 @@ class Layer2ModelManifest(BaseModel):
         "test_start_time_utc",
         "test_end_time_utc",
         "trained_at_utc",
+        "shadow_started_at_utc",
+        "shadow_ended_at_utc",
         "approved_at_utc",
     )
     @classmethod
@@ -83,6 +89,15 @@ class Layer2ModelManifest(BaseModel):
     def validate_sample_counts(cls, value: int) -> int:
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise ValueError("model manifest sample counts must be positive integers")
+        return value
+
+    @field_validator("shadow_sample_count")
+    @classmethod
+    def validate_shadow_sample_count(cls, value: int | None) -> int | None:
+        if value is not None and (
+            isinstance(value, bool) or not isinstance(value, int) or value < 1
+        ):
+            raise ValueError("shadow_sample_count must be a positive integer")
         return value
 
     @field_validator("feature_count")
@@ -107,11 +122,50 @@ class Layer2ModelManifest(BaseModel):
             < self.trained_at_utc
         ):
             raise ValueError("model dataset and training timestamps must be strictly chronological")
-        if self.state is Layer2ModelState.APPROVED:
-            if self.approved_at_utc is None or self.approved_at_utc < self.trained_at_utc:
-                raise ValueError("approved models require an approval timestamp after training")
-        elif self.approved_at_utc is not None:
-            raise ValueError("only approved models may declare approved_at_utc")
+        shadow_fields = (
+            self.shadow_started_at_utc,
+            self.shadow_ended_at_utc,
+            self.shadow_sample_count,
+            self.shadow_evaluation_digest,
+        )
+        if self.state is Layer2ModelState.CANDIDATE:
+            if any(value is not None for value in shadow_fields) or self.approved_at_utc is not None:
+                raise ValueError("candidate models cannot declare shadow or approval evidence")
+        elif self.state is Layer2ModelState.SHADOW:
+            if (
+                self.shadow_started_at_utc is None
+                or self.shadow_started_at_utc < self.trained_at_utc
+                or any(value is not None for value in shadow_fields[1:])
+                or self.approved_at_utc is not None
+            ):
+                raise ValueError("shadow models require a start timestamp and no approval evidence")
+        elif self.state is Layer2ModelState.APPROVED:
+            if (
+                self.shadow_started_at_utc is None
+                or self.shadow_ended_at_utc is None
+                or self.shadow_sample_count is None
+                or self.shadow_evaluation_digest is None
+                or self.approved_at_utc is None
+                or self.shadow_started_at_utc < self.trained_at_utc
+                or self.shadow_ended_at_utc < self.shadow_started_at_utc
+                or self.approved_at_utc < self.shadow_ended_at_utc
+            ):
+                raise ValueError(
+                    "approved models require completed shadow evidence and a later approval timestamp"
+                )
+        else:
+            if self.approved_at_utc is not None:
+                raise ValueError("retired models cannot declare an approval timestamp")
+            if self.shadow_ended_at_utc is not None and (
+                self.shadow_started_at_utc is None
+                or self.shadow_sample_count is None
+                or self.shadow_evaluation_digest is None
+            ):
+                raise ValueError("retired shadow evidence must be complete")
+            if self.shadow_started_at_utc is None and any(
+                value is not None for value in shadow_fields[1:]
+            ):
+                raise ValueError("retired model shadow evidence is incomplete")
         return self
 
 
