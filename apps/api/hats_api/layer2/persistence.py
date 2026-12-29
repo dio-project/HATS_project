@@ -210,28 +210,20 @@ class Layer2PhaseStore:
             for record in reversed(records)
         ]
 
-    def get_latest_decision_for_policy(
+    def get_latest_decision_for_model(
         self,
         *,
         symbol: str,
         model_id: str,
         model_version: str,
-        artifact_sha256: str,
-        decision_policy_digest: str,
     ) -> Layer2PhaseDecision | None:
-        """Return the latest decision for one immutable model and policy."""
+        """Return the latest decision for one immutable model version."""
         normalized_symbol = symbol.strip().upper() if isinstance(symbol, str) else ""
         if not re.fullmatch(r"[A-Z0-9._-]{3,20}", normalized_symbol):
             raise ValueError("symbol must be a normalized instrument identifier")
         for name, value in (("model_id", model_id), ("model_version", model_version)):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} must be a non-empty string")
-        for name, value in (
-            ("artifact_sha256", artifact_sha256),
-            ("decision_policy_digest", decision_policy_digest),
-        ):
-            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
-                raise ValueError(f"{name} must be a SHA-256 hex digest")
         with self.store.session() as session:
             record = session.scalar(
                 select(Layer2PhaseDecisionRecord)
@@ -249,11 +241,6 @@ class Layer2PhaseStore:
         if record is None:
             return None
         decision = Layer2PhaseDecision.model_validate_json(record.payload_json)
-        if (
-            decision.artifact_sha256 != artifact_sha256
-            or decision.decision_policy_digest != decision_policy_digest
-        ):
-            return None
         return decision
 
     def get_for_assessment(
