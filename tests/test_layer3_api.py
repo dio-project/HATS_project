@@ -73,8 +73,13 @@ def test_layer3_read_api_exposes_proposals_and_order_lifecycle(monkeypatch, tmp_
     )
     order = client.get("/api/layer3/orders/api-client-order")
     assert order.status_code == 200
-    assert order.json()["status"] == "submitted"
+    assert order.json()["status"] == "pending_submission"
     assert order.json()["requested_quantity"] == "1.0"
+
+    store.mark_submitted("api-client-order", submitted_at_utc=NOW)
+    acknowledged = client.get("/api/layer3/orders/api-client-order")
+    assert acknowledged.status_code == 200
+    assert acknowledged.json()["status"] == "submitted"
 
     assert client.get("/api/layer3/proposals/missing").status_code == 404
     assert client.get("/api/layer3/orders/missing").status_code == 404
