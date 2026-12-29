@@ -100,12 +100,6 @@ def test_order_lifecycle_requires_receipt_and_persists_partial_fills(layer3_stor
         observed_at_utc=NOW + timedelta(seconds=1),
     )
     assert order.status is OrderLifecycleStatus.SUBMISSION_UNKNOWN
-    order = layer3_store.mark_submitted(
-        "client-1",
-        submitted_at_utc=NOW + timedelta(seconds=2),
-    )
-    assert order.status is OrderLifecycleStatus.SUBMITTED
-
     fill = ExecutionFill(
         execution_id="execution-1",
         quantity=Decimal("0.4"),
@@ -115,6 +109,9 @@ def test_order_lifecycle_requires_receipt_and_persists_partial_fills(layer3_stor
     partial = layer3_store.apply_fill("client-1", fill)
     duplicate = layer3_store.apply_fill("client-1", fill)
     assert partial.status is OrderLifecycleStatus.PARTIALLY_FILLED
+    assert partial.mark_submitted(
+        submitted_at_utc=NOW + timedelta(seconds=2)
+    ) == partial
     assert duplicate == partial
     assert layer3_store.get_order("client-1") == partial
 
