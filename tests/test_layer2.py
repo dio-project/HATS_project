@@ -65,6 +65,7 @@ from hats_api.layer2.labeling import (
     Layer2LabelingError,
     Layer2ForwardOutcome,
     label_forward_outcome,
+    layer2_label_policy_digest,
 )
 from hats_api.layer2.manifest import (
     Layer2ModelCompatibilityError,
@@ -577,12 +578,28 @@ def make_evaluation_sample(index, actual_phase, predicted_phase=None):
     }
     prediction = make_prediction(features, probabilities=probabilities)
     reference = features.reference_time_utc
+    target_end = reference + timedelta(hours=4)
+    outcome_json = json.dumps(
+        {
+            "symbol": features.symbol,
+            "source_assessment_id": features.source_assessment_id,
+            "reference_time_utc": reference.isoformat(),
+            "target_end_time_utc": target_end.isoformat(),
+            "target_bar_count": 4,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
     label = Layer2PhaseLabel(
         label_id=f"evaluation-label-{index}",
         symbol=features.symbol,
         source_assessment_id=features.source_assessment_id,
         reference_time_utc=reference,
-        target_end_time_utc=reference + timedelta(hours=8),
+        target_end_time_utc=target_end,
+        target_window_bars=4,
+        outcome_digest=hashlib.sha256(outcome_json.encode("utf-8")).hexdigest(),
+        outcome_json=outcome_json,
+        label_policy_digest="b" * 64,
         phase=actual_phase,
         method="forward-outcome",
         version="v1",
@@ -1394,8 +1411,18 @@ def test_layer2_manifest_registry_rejects_lifecycle_regression():
             approved_at=START + timedelta(days=7),
         )
         store.register(approved_after_shadow)
+        shadow_after_approval_values = approved_after_shadow.model_dump()
+        shadow_after_approval_values.update(
+            state=Layer2ModelState.SHADOW,
+            shadow_started_at_utc=START + timedelta(days=6, hours=1),
+            shadow_ended_at_utc=None,
+            shadow_sample_count=None,
+            shadow_evaluation_digest=None,
+            approved_at_utc=None,
+        )
+        shadow_after_approval = Layer2ModelManifest(**shadow_after_approval_values)
         with pytest.raises(Layer2ModelRegistryConflict, match="invalid model lifecycle"):
-            store.register(shadow)
+            store.register(shadow_after_approval)
     finally:
         config.engine.dispose()
 
@@ -1404,9 +1431,9 @@ def test_layer2_manifest_registry_rejects_lifecycle_regression():
 def test_layer2_training_sample_joins_current_context_to_future_outcome():
     assessment = make_assessment()
     bars = (
-        make_bar(0, 100, 101, 99.5, 100.2),
-        make_bar(1, 100.2, 100.5, 99, 99.5),
-        make_bar(2, 99.5, 101.2, 99.4, 101),
+        make_bar(0, 100, 100.5, 99.5, 100.2),
+        make_bar(1, 100.2, 100.5, 99.5, 99.8),
+        make_bar(2, 99.8, 101.2, 99.5, 101),
         make_bar(3, 101, 102, 100.8, 101.8),
     )
     sample = build_layer2_training_sample(
