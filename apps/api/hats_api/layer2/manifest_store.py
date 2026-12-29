@@ -76,6 +76,7 @@ def _same_artifact_lineage(
         "validation_data_digest",
         "test_data_digest",
         "evaluation_report_digest",
+        "training_config_digest",
         "training_sample_count",
         "validation_sample_count",
         "test_sample_count",
