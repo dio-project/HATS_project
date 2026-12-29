@@ -45,6 +45,7 @@ from hats_api.layer2.feature_persistence import (
 )
 from hats_api.layer2.service import (
     Layer2InferenceService,
+    Layer2OutOfOrderAssessment,
     Layer2ProcessingStatus,
 )
 from hats_api.layer2.evaluation import (
@@ -1458,5 +1459,27 @@ def test_layer2_service_is_idempotent_and_uses_only_immediate_model_history():
         assert second.decision.previous_published_phase is MarketPhase.TREND_PULLBACK
         assert second.decision.decision_policy_digest == layer2_decision_policy_digest(policy)
         assert len(Layer2PhaseStore(config).get_history(symbol="EURUSD")) == 2
+    finally:
+        config.engine.dispose()
+
+
+
+def test_layer2_service_rejects_out_of_order_assessment_state_updates():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        assessments = Layer1AssessmentStore(config)
+        earlier = make_assessment(0)
+        later = make_assessment(1)
+        assessments.persist_assessment(earlier)
+        assessments.persist_assessment(later)
+        service = make_layer2_service(config)
+        predictor = FakeLayer2Predictor(make_model_manifest())
+        policy = make_policy()
+
+        service.process(later.assessment_id, predictor=predictor, policy=policy)
+
+        with pytest.raises(Layer2OutOfOrderAssessment, match="strictly increasing"):
+            service.process(earlier.assessment_id, predictor=predictor, policy=policy)
     finally:
         config.engine.dispose()
