@@ -70,8 +70,8 @@ descriptive context, not trade permission.
 ## Training target and leakage controls
 
 `Layer2PhaseLabel` binds each label to the exact Layer 1 source assessment,
-reference timestamp, future target-window end, labeling method, and label
-version. A valid `Layer2TrainingSample` requires matching symbol, assessment
+reference timestamp, future target-window end, fixed bar horizon, exact
+measured-outcome digest, labeling method/version, and full label-policy digest. A valid `Layer2TrainingSample` requires matching symbol, assessment
 identity, and reference time, with the target window strictly after the input.
 The initial label horizon is four completed 1H bars; it is explicit and
 versioned in `Layer2ForwardLabelPolicy`, and all samples in one dataset must
