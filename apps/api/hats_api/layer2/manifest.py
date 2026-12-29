@@ -162,6 +162,11 @@ class Layer2ModelManifest(BaseModel):
                 or self.shadow_evaluation_digest is None
             ):
                 raise ValueError("retired shadow evidence must be complete")
+            if self.shadow_ended_at_utc is None and (
+                self.shadow_sample_count is not None
+                or self.shadow_evaluation_digest is not None
+            ):
+                raise ValueError("retired shadow evidence cannot be partial")
             if self.shadow_started_at_utc is None and any(
                 value is not None for value in shadow_fields[1:]
             ):
