@@ -810,7 +810,6 @@ def test_forward_path_measurement_rejects_gaps_and_future_boundary_leakage():
             expected_interval=timedelta(hours=1),
             atr_at_reference=Decimal(1),
             reference_context_available_at_utc=START,
-        reference_context_available_at_utc=START,
         )
 
 
