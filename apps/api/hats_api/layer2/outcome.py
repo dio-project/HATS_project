@@ -197,6 +197,7 @@ def measure_forward_outcome(
         source_assessment_id=source_assessment_id,
         reference_time_utc=reference,
         target_end_time_utc=bars[-1].close_time_utc,
+        target_bar_count=len(bars),
         trend_direction=trend_direction,
         trend_aligned_net_return_atr=trend_net,
         max_favorable_excursion_atr=favorable,
