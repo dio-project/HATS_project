@@ -77,6 +77,7 @@ def policy():
         max_quote_age_seconds=5,
         max_account_state_age_seconds=30,
         max_signal_age_seconds=3600,
+        max_blackout_config_age_seconds=86400,
         authorization_ttl_seconds=60,
         stop_loss_atr=Decimal("1.0"),
         take_profit_atr=Decimal("2.0"),
@@ -437,6 +438,7 @@ def test_risk_policy_requires_explicit_environment_configuration(monkeypatch):
         "MAX_QUOTE_AGE_SECONDS",
         "MAX_ACCOUNT_STATE_AGE_SECONDS",
         "MAX_SIGNAL_AGE_SECONDS",
+        "MAX_BLACKOUT_CONFIG_AGE_SECONDS",
         "AUTHORIZATION_TTL_SECONDS",
     )
     for name in names:
@@ -459,6 +461,7 @@ def test_risk_policy_rejects_invalid_stop_target_ratio():
             max_quote_age_seconds=5,
             max_account_state_age_seconds=30,
             max_signal_age_seconds=3600,
+            max_blackout_config_age_seconds=86400,
             authorization_ttl_seconds=60,
             stop_loss_atr=Decimal(2),
             take_profit_atr=Decimal(2),
@@ -620,6 +623,7 @@ def test_layer4_policy_loads_only_explicit_deployment_thresholds(monkeypatch):
         "MAX_QUOTE_AGE_SECONDS": "5",
         "MAX_ACCOUNT_STATE_AGE_SECONDS": "30",
         "MAX_SIGNAL_AGE_SECONDS": "3600",
+        "MAX_BLACKOUT_CONFIG_AGE_SECONDS": "86400",
         "AUTHORIZATION_TTL_SECONDS": "60",
     }
     for name, value in values.items():
@@ -677,6 +681,53 @@ def test_manual_blackout_vetoes_entries_and_cancels_pending_entries_only():
     assert guard.cancel_pending_entry_ids == ("blackout-entry",)
     assert guard.force_flatten is False
     assert guard.close_position_ids == ()
+
+
+@pytest.mark.parametrize(
+    "updated_at_utc",
+    [
+        NOW - timedelta(days=2),
+        NOW + timedelta(seconds=1),
+    ],
+)
+def test_stale_or_future_blackout_configuration_fails_closed(updated_at_utc):
+    configuration = ManualBlackoutConfiguration(
+        version=1,
+        windows=(),
+        updated_at_utc=updated_at_utc,
+    )
+    decision = Layer4RiskEngine(policy()).authorize(
+        proposal(),
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        blackout_configuration=configuration,
+        now_utc=NOW,
+    )
+    assert decision.authorized is False
+    assert decision.veto_reasons == ("manual_blackout_configuration_stale",)
+
+    entry = PendingOrder(
+        order_id="stale-blackout-entry",
+        symbol=SYMBOL,
+        role=PendingOrderRole.ENTRY,
+        submitted_at_utc=NOW - timedelta(seconds=1),
+    )
+    guard = evaluate_open_position_guard(
+        account(open_order_count=1),
+        SYMBOL,
+        SESSION,
+        (),
+        (entry,),
+        policy(),
+        now_utc=NOW,
+        blackout_configuration=configuration,
+    )
+    assert guard.halt_new_entries is True
+    assert guard.cancel_pending_entry_ids == ("stale-blackout-entry",)
+    assert guard.manual_intervention_required is True
+    assert "manual_blackout_configuration_stale" in guard.reasons
 
 
 def test_missing_manual_blackout_configuration_fails_closed():
