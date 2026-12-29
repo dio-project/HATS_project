@@ -4,12 +4,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from hats_api.layer1.persistence import Layer1AssessmentNotFound, Layer1AssessmentStore
+from hats_api.layer1.persistence import Layer1AssessmentStore
 from hats_api.layer2.contracts import Layer2DecisionPolicy, Layer2PhaseDecision
 from hats_api.layer2.decision import layer2_decision_policy_digest
 from hats_api.layer2.features import build_layer2_feature_vector
 from hats_api.layer2.inference import Layer2Predictor, infer_market_phase
-from hats_api.layer2.persistence import Layer2PhaseStore
+from hats_api.layer2.persistence import Layer2AssessmentNotFound, Layer2PhaseStore
 from hats_api.layer2.feature_persistence import Layer2FeatureVectorStore
 
 
@@ -72,7 +72,7 @@ class Layer2InferenceService:
             raise TypeError("allow_shadow must be boolean")
         assessment = self.assessments.get_assessment(assessment_id.strip())
         if assessment is None:
-            raise Layer1AssessmentNotFound(
+            raise Layer2AssessmentNotFound(
                 f"Layer 1 assessment {assessment_id.strip()} is not persisted"
             )
 
