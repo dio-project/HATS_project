@@ -9,6 +9,7 @@ from hats_api.layer2.contracts import Layer2DecisionPolicy, Layer2PhaseDecision
 from hats_api.layer2.decision import layer2_decision_policy_digest
 from hats_api.layer2.features import build_layer2_feature_vector
 from hats_api.layer2.inference import Layer2Predictor, infer_market_phase
+from hats_api.layer2.manifest import validate_layer2_model_compatibility
 from hats_api.layer2.persistence import Layer2AssessmentNotFound, Layer2PhaseStore
 from hats_api.layer2.feature_persistence import Layer2FeatureVectorStore
 
@@ -79,8 +80,6 @@ class Layer2InferenceService:
         features = build_layer2_feature_vector(assessment)
         feature_status = self.feature_vectors.persist(features)
         if predictor is None:
-            if policy is not None:
-                raise ValueError("policy must be None when no predictor is configured")
             return Layer2ProcessingResult(
                 feature_vector_id=features.vector_id,
                 feature_vector_status=feature_status,
@@ -91,6 +90,11 @@ class Layer2InferenceService:
             raise TypeError("policy must be a Layer2DecisionPolicy when a predictor is configured")
 
         manifest = predictor.manifest
+        validate_layer2_model_compatibility(
+            manifest,
+            features,
+            allow_shadow=allow_shadow,
+        )
         policy_digest = layer2_decision_policy_digest(policy)
         existing = self.decisions.get_for_assessment(
             source_assessment_id=assessment.assessment_id,
