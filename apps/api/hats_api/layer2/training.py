@@ -425,6 +425,10 @@ def train_layer2_lightgbm(
     calibration_version = f"temperature-v1-{calibration_digest[:16]}"
     config_payload = asdict(config)
     config_digest = _canonical_digest(config_payload)
+    label_method, label_version = next(
+        iter({(sample.label.method, sample.label.version) for sample in split.train})
+    )
+    label_policy_digest = split.train[0].label.label_policy_digest
 
     artifact_package = {
         "artifact_format_version": 1,
@@ -440,6 +444,13 @@ def train_layer2_lightgbm(
             split.train[0].features.layer1_feature_set_version
         ),
         "training_config": config_payload,
+        "training_config_digest": config_digest,
+        "label_method": label_method,
+        "label_version": label_version,
+        "label_policy_digest": label_policy_digest,
+        "training_data_digest": train_digest,
+        "validation_data_digest": validation_digest,
+        "test_data_digest": test_digest,
     }
     artifact_bytes = pickle.dumps(artifact_package, protocol=pickle.HIGHEST_PROTOCOL)
     artifact_digest = hashlib.sha256(artifact_bytes).hexdigest()
@@ -480,9 +491,6 @@ def train_layer2_lightgbm(
         calibration_bins=config.calibration_bins,
     )
     report_digest = _report_digest(report)
-    label_method, label_version = next(
-        iter({(sample.label.method, sample.label.version) for sample in split.train})
-    )
     training_end = max(
         sample.label.target_end_time_utc for sample in split.train
     )
@@ -652,6 +660,13 @@ def load_layer2_lightgbm_predictor(
     if (
         package.get("model_id") != manifest.model_id
         or package.get("model_version") != manifest.model_version
+        or package.get("training_config_digest") != manifest.training_config_digest
+        or package.get("label_method") != manifest.label_method
+        or package.get("label_version") != manifest.label_version
+        or package.get("label_policy_digest") != manifest.label_policy_digest
+        or package.get("training_data_digest") != manifest.training_data_digest
+        or package.get("validation_data_digest") != manifest.validation_data_digest
+        or package.get("test_data_digest") != manifest.test_data_digest
         or len(feature_order) != manifest.feature_count
         or len(set(feature_order)) != manifest.feature_count
         or any(not isinstance(key, str) or not key for key in feature_order)
