@@ -291,6 +291,13 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
     model_id: str = Field(min_length=1, max_length=100)
     model_version: str = Field(min_length=1, max_length=100)
     artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    calibration_version: str = Field(min_length=1, max_length=100)
+    decision_policy_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    probabilities: Mapping[MarketPhase, Decimal]
+    model_healthy: bool
+    distribution_shift_detected: bool
+    previous_decision_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    previous_published_phase: MarketPhase | None = None
     candidate_phase: MarketPhase
     published_phase: MarketPhase | None
     status: PhaseDecisionStatus
@@ -315,6 +322,40 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
     def normalize_reasons(cls, values: tuple[str, ...]) -> tuple[str, ...]:
         normalized = tuple(dict.fromkeys(item.strip() for item in values if item.strip()))
         return normalized
+
+    @field_validator("probabilities", mode="before")
+    @classmethod
+    def validate_decision_probabilities(
+        cls,
+        values: Mapping[MarketPhase, Decimal],
+    ) -> Mapping[MarketPhase, Decimal]:
+        if not isinstance(values, Mapping):
+            raise ValueError("decision probabilities must be a mapping")
+        copied: dict[MarketPhase, Decimal] = {}
+        for raw_phase, raw_probability in values.items():
+            phase = raw_phase if isinstance(raw_phase, MarketPhase) else MarketPhase(raw_phase)
+            if phase in copied:
+                raise ValueError("decision probabilities must not contain duplicate phases")
+            probability = raw_probability
+            if isinstance(probability, str):
+                probability = Decimal(probability)
+            if isinstance(probability, (bool, float)) or not isinstance(probability, Decimal):
+                raise ValueError("decision probabilities must be Decimal")
+            if not probability.is_finite() or not Decimal(0) <= probability <= Decimal(1):
+                raise ValueError("decision probabilities must be finite and within [0, 1]")
+            copied[phase] = probability
+        if set(copied) != set(MarketPhase):
+            raise ValueError("decision probabilities must contain all phases exactly once")
+        if abs(sum(copied.values(), Decimal(0)) - Decimal(1)) > Decimal("0.000001"):
+            raise ValueError("decision probabilities must sum to one")
+        return MappingProxyType(copied)
+
+    @field_validator("model_healthy", "distribution_shift_detected", mode="before")
+    @classmethod
+    def validate_decision_health_flags(cls, value: bool) -> bool:
+        if not isinstance(value, bool):
+            raise ValueError("decision health and shift flags must be boolean")
+        return value
 
     @field_validator(
         "confidence",
