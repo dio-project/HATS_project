@@ -53,6 +53,7 @@ from hats_api.layer2.labeling import (
     Layer2ForwardOutcome,
     Layer2LabelingError,
     label_forward_outcome,
+    layer2_label_policy_digest,
 )
 from hats_api.layer2.manifest import (
     Layer2ModelCompatibilityError,
@@ -145,6 +146,7 @@ __all__ = [
     "evaluate_layer2_predictions",
     "infer_market_phase",
     "label_forward_outcome",
+    "layer2_label_policy_digest",
     "load_layer2_lightgbm_predictor",
     "register_layer2_training_result",
     "measure_forward_outcome",
