@@ -162,9 +162,14 @@ def make_context(
 ):
     assessment = make_assessment(intermediate_direction=intermediate_direction)
     layer2_features = build_layer2_feature_vector(assessment)
+    secondary_phase = next(item for item in MarketPhase if item is not phase)
     probabilities = {
         item: (
-            Decimal("0.85") if item is phase else Decimal("0.03")
+            Decimal("0.85")
+            if item is phase
+            else Decimal("0.15")
+            if item is secondary_phase
+            else Decimal(0)
         )
         for item in MarketPhase
     }
