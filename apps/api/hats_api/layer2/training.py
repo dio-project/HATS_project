@@ -147,6 +147,8 @@ def _report_digest(report: Layer2EvaluationReport) -> str:
         "artifact_sha256": report.artifact_sha256,
         "label_method": report.label_method,
         "label_version": report.label_version,
+        "label_policy_digest": report.label_policy_digest,
+        "target_window_bars": report.target_window_bars,
         "sample_count": report.sample_count,
         "accuracy": str(report.accuracy),
         "macro_f1": str(report.macro_f1),
