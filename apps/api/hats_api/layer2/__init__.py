@@ -80,6 +80,7 @@ from hats_api.layer2.training import (
     Layer2TrainingError,
     Layer2TrainingResult,
     load_layer2_lightgbm_predictor,
+    register_layer2_training_result,
     train_layer2_lightgbm,
 )
 from hats_api.layer2.training_data import (
@@ -145,6 +146,7 @@ __all__ = [
     "infer_market_phase",
     "label_forward_outcome",
     "load_layer2_lightgbm_predictor",
+    "register_layer2_training_result",
     "measure_forward_outcome",
     "train_layer2_lightgbm",
     "split_layer2_dataset",
