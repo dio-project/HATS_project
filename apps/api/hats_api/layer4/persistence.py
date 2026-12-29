@@ -72,6 +72,22 @@ def _verify_authorization(authorization: Layer4RiskAuthorization) -> None:
         )
 
 
+def _verify_record_binding(
+    record: Layer4RiskAuthorizationRecord,
+    authorization: Layer4RiskAuthorization,
+) -> None:
+    if (
+        authorization.authorization_id != record.authorization_id
+        or authorization.proposal_id != record.proposal_id
+        or authorization.account_id != record.account_id
+        or authorization.issued_at_utc.isoformat() != record.issued_at_utc
+        or authorization.expires_at_utc.isoformat() != record.expires_at_utc
+    ):
+        raise Layer4RiskPersistenceConflict(
+            "risk authorization row metadata does not match its immutable receipt"
+        )
+
+
 def _serialize(
     authorization: Layer4RiskAuthorization,
 ) -> tuple[str, str]:
@@ -162,6 +178,7 @@ class Layer4RiskStore:
                 json.loads(record.payload_json)
             )
             _verify_authorization(authorization)
+            _verify_record_binding(record, authorization)
             if authorization.authorization_sha256 != record.authorization_sha256:
                 raise Layer4RiskPersistenceConflict(
                     "risk authorization database digest does not match receipt payload"
@@ -223,17 +240,18 @@ class Layer4RiskStore:
             json.loads(record.payload_json)
         )
         _verify_authorization(stored_authorization)
+        _verify_record_binding(record, stored_authorization)
         if stored_authorization.authorization_sha256 != record.authorization_sha256:
             raise Layer4RiskPersistenceConflict(
                 "risk authorization database digest does not match receipt payload"
             )
-        if now < datetime.fromisoformat(record.issued_at_utc):
+        if now < stored_authorization.issued_at_utc:
             raise Layer4RiskPersistenceError("risk authorization is not yet valid")
         if record.consumed_at_utc is not None:
             if record.consumed_by_order_id == client_order_id:
                 return stored_authorization
             raise Layer4RiskPersistenceConflict("risk authorization already consumed")
-        if now >= datetime.fromisoformat(record.expires_at_utc):
+        if now >= stored_authorization.expires_at_utc:
             raise Layer4RiskPersistenceError("risk authorization has expired")
         result = session.execute(
             update(Layer4RiskAuthorizationRecord)
@@ -337,9 +355,13 @@ class Layer4RiskStore:
             configuration = ManualBlackoutConfiguration.model_validate(
                 json.loads(record.payload_json)
             )
-            if configuration.sha256 != record.config_sha256:
+            if (
+                configuration.sha256 != record.config_sha256
+                or configuration.version != record.version
+                or configuration.updated_at_utc.isoformat() != record.updated_at_utc
+            ):
                 raise Layer4RiskPersistenceConflict(
-                    "persisted blackout configuration digest mismatch"
+                    "persisted blackout configuration digest or metadata mismatch"
                 )
             return configuration
 
