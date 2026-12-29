@@ -408,6 +408,16 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
                 raise ValueError("candidate phase must match the highest probability")
             if self.confidence != ordered[0] or self.margin != ordered[0] - ordered[1]:
                 raise ValueError("confidence and margin must match the stored probabilities")
+            expected_entropy = -sum(
+                (
+                    probability * probability.ln()
+                    for probability in self.probabilities.values()
+                    if probability > 0
+                ),
+                Decimal(0),
+            ) / Decimal(len(MarketPhase)).ln()
+            if abs(self.normalized_entropy - expected_entropy) > Decimal("0.000001"):
+                raise ValueError("normalized entropy must match the stored probabilities")
             if not self.model_healthy or self.distribution_shift_detected:
                 if self.status is PhaseDecisionStatus.PUBLISHED:
                     raise ValueError("unhealthy or shifted model decisions cannot be published")
