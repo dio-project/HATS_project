@@ -30,6 +30,7 @@ from hats_api.layer2.evaluation import (
     evaluate_layer2_predictions,
 )
 from hats_api.layer2.manifest import Layer2ModelManifest, Layer2ModelState
+from hats_api.layer2.manifest_store import Layer2ModelManifestStore
 
 
 class Layer2TrainingError(RuntimeError):
@@ -669,3 +670,25 @@ def load_layer2_lightgbm_predictor(
         health_check=health_check,
         shift_detector=shift_detector,
     )
+
+
+
+def register_layer2_training_result(
+    result: Layer2TrainingResult,
+    *,
+    artifact_store: Layer2LocalArtifactStore,
+    manifest_store: Layer2ModelManifestStore,
+) -> tuple[str, str]:
+    """Persist verified artifact bytes before registering its candidate manifest."""
+    if not isinstance(result, Layer2TrainingResult):
+        raise TypeError("result must be a Layer2TrainingResult")
+    if not isinstance(artifact_store, Layer2LocalArtifactStore):
+        raise TypeError("artifact_store must be a Layer2LocalArtifactStore")
+    if not isinstance(manifest_store, Layer2ModelManifestStore):
+        raise TypeError("manifest_store must be a Layer2ModelManifestStore")
+    artifact_digest = artifact_store.put(
+        result.artifact_bytes,
+        expected_sha256=result.manifest.artifact_sha256,
+    )
+    manifest_status = manifest_store.register(result.manifest)
+    return artifact_digest, manifest_status
