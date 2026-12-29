@@ -200,6 +200,17 @@ def _validate_split(split: Layer2DatasetSplit) -> tuple[str, ...]:
     if not isinstance(split, Layer2DatasetSplit):
         raise TypeError("split must be a Layer2DatasetSplit")
     all_samples = (*split.train, *split.validation, *split.test)
+    if any(not isinstance(sample, Layer2TrainingSample) for sample in all_samples):
+        raise TypeError("all partitions must contain Layer2TrainingSample instances")
+    if (
+        max(sample.label.target_end_time_utc for sample in split.train)
+        >= min(sample.features.reference_time_utc for sample in split.validation)
+        or max(sample.label.target_end_time_utc for sample in split.validation)
+        >= min(sample.features.reference_time_utc for sample in split.test)
+    ):
+        raise Layer2TrainingError(
+            "forward label windows must end before the next chronological partition"
+        )
     symbols = {sample.features.symbol for sample in all_samples}
     schemas = {sample.features.schema_version for sample in all_samples}
     feature_sets = {sample.features.layer1_feature_set_version for sample in all_samples}
@@ -408,6 +419,8 @@ def train_layer2_lightgbm(
 
     artifact_package = {
         "artifact_format_version": 1,
+        "model_id": config.model_id,
+        "model_version": config.model_version,
         "model": model,
         "feature_order": feature_order,
         "classes": tuple(phase.value for phase in phases),
@@ -621,9 +634,17 @@ def load_layer2_lightgbm_predictor(
         raise Layer2TrainingError("unsupported LightGBM artifact format")
     feature_order = tuple(package.get("feature_order", ()))
     temperature = package.get("temperature")
+    training_config = package.get("training_config")
+    if not isinstance(training_config, dict) or _canonical_digest(training_config) != (
+        manifest.training_config_digest
+    ):
+        raise Layer2TrainingError("artifact training configuration digest does not match manifest")
     if (
-        len(feature_order) != manifest.feature_count
+        package.get("model_id") != manifest.model_id
+        or package.get("model_version") != manifest.model_version
+        or len(feature_order) != manifest.feature_count
         or len(set(feature_order)) != manifest.feature_count
+        or any(not isinstance(key, str) or not key for key in feature_order)
         or package.get("classes") != tuple(phase.value for phase in MarketPhase)
         or package.get("feature_schema_version") != manifest.feature_schema_version
         or package.get("layer1_feature_set_version")
