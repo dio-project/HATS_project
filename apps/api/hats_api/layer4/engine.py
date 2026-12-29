@@ -414,7 +414,15 @@ class Layer4RiskEngine:
 
         if session.symbol != proposal.symbol or session.symbol != market.symbol:
             reasons.append("broker_session_symbol_mismatch")
-        if blackout_configuration.active_windows(proposal.symbol, now):
+        blackout_config_age = (
+            now - blackout_configuration.updated_at_utc
+        ).total_seconds()
+        if (
+            blackout_config_age < 0
+            or blackout_config_age > self.policy.max_blackout_config_age_seconds
+        ):
+            reasons.append("manual_blackout_configuration_stale")
+        elif blackout_configuration.active_windows(proposal.symbol, now):
             reasons.append("manual_blackout_active")
         if (
             account.session_id != session.session_id
@@ -756,7 +764,21 @@ def evaluate_open_position_guard(
         )
         manual = True
     else:
-        if blackout_configuration.active_windows(symbol, now):
+        blackout_config_age = (
+            now - blackout_configuration.updated_at_utc
+        ).total_seconds()
+        if (
+            blackout_config_age < 0
+            or blackout_config_age > policy.max_blackout_config_age_seconds
+        ):
+            reasons.append("manual_blackout_configuration_stale")
+            cancel_entry_ids.update(
+                item.order_id
+                for item in order_tuple
+                if item.role is PendingOrderRole.ENTRY
+            )
+            manual = True
+        elif blackout_configuration.active_windows(symbol, now):
             reasons.append("manual_blackout_active")
             cancel_entry_ids.update(
                 item.order_id
