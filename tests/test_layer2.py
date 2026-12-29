@@ -390,6 +390,25 @@ def test_layer2_persistence_is_idempotent_and_source_linked():
         config.engine.dispose()
 
 
+def test_layer2_persistence_requires_previously_persisted_feature_vector():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        assessment = make_assessment()
+        Layer1AssessmentStore(config).persist_assessment(assessment)
+        features = build_layer2_feature_vector(assessment)
+        decision = decide_market_phase(
+            make_prediction(features),
+            features=features,
+            policy=make_policy(),
+        )
+
+        with pytest.raises(Layer2PersistenceError, match="feature vector must be persisted"):
+            Layer2PhaseStore(config).persist(decision)
+    finally:
+        config.engine.dispose()
+
+
 def test_layer2_persistence_rejects_missing_layer1_assessment():
     config = ConfigStore("sqlite:///:memory:")
     config.initialize()
