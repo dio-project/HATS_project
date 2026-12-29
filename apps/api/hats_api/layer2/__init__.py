@@ -32,6 +32,7 @@ from hats_api.layer2.feature_persistence import (
 )
 from hats_api.layer2.service import (
     Layer2InferenceService,
+    Layer2OutOfOrderAssessment,
     Layer2ProcessingError,
     Layer2ProcessingResult,
     Layer2ProcessingStatus,
@@ -107,6 +108,7 @@ __all__ = [
     "Layer2FeatureVectorStore",
     "Layer2InferenceService",
     "Layer2LocalArtifactStore",
+    "Layer2OutOfOrderAssessment",
     "Layer2ForwardLabelPolicy",
     "Layer2ForwardOutcome",
     "Layer2LabelingError",
