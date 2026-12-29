@@ -202,6 +202,31 @@ class Layer2ForwardLabelPolicy(BaseModel):
         return self
 
 
+def layer2_label_policy_digest(policy: Layer2ForwardLabelPolicy) -> str:
+    """Hash the complete label policy, including its forward horizon."""
+    if not isinstance(policy, Layer2ForwardLabelPolicy):
+        raise TypeError("policy must be a Layer2ForwardLabelPolicy")
+    serialized = json.dumps(
+        policy.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def _canonical_outcome_digest(outcome: Layer2ForwardOutcome) -> str:
+    serialized = json.dumps(
+        outcome.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
 def label_forward_outcome(
     outcome: Layer2ForwardOutcome,
     *,
@@ -270,6 +295,8 @@ def label_forward_outcome(
         "reference_time_utc": outcome.reference_time_utc.isoformat(),
         "target_end_time_utc": outcome.target_end_time_utc.isoformat(),
         "target_window_bars": outcome.target_bar_count,
+        "outcome_digest": _canonical_outcome_digest(outcome),
+        "label_policy_digest": layer2_label_policy_digest(policy),
         "method": "forward-outcome",
         "version": policy.version,
         "phase": phase.value,
@@ -284,6 +311,8 @@ def label_forward_outcome(
         reference_time_utc=outcome.reference_time_utc,
         target_end_time_utc=outcome.target_end_time_utc,
         target_window_bars=outcome.target_bar_count,
+        outcome_digest=_canonical_outcome_digest(outcome),
+        label_policy_digest=layer2_label_policy_digest(policy),
         phase=phase,
         method="forward-outcome",
         version=policy.version,
