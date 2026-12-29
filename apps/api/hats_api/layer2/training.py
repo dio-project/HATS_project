@@ -566,7 +566,8 @@ class Layer2LightGBMPredictor:
         if not callable(getattr(model, "predict_proba", None)):
             raise Layer2TrainingError("model must expose predict_proba")
         if (
-            len(feature_order) != manifest.feature_count
+            not isinstance(feature_order, tuple)
+            or len(feature_order) != manifest.feature_count
             or len(set(feature_order)) != manifest.feature_count
             or any(not isinstance(key, str) or not key for key in feature_order)
         ):
@@ -582,7 +583,9 @@ class Layer2LightGBMPredictor:
             raise TypeError("health_check must be callable or None")
         if shift_detector is not None and not callable(shift_detector):
             raise TypeError("shift_detector must be callable or None")
-        if tuple(int(value) for value in model.classes_) != tuple(range(len(MarketPhase))):
+        if tuple(
+            int(value) for value in getattr(model, "classes_", ())
+        ) != tuple(range(len(MarketPhase))):
             raise Layer2TrainingError("model class order is incompatible with Layer 2")
         self.manifest = manifest
         self._model = model
