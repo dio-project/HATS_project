@@ -183,12 +183,24 @@ class OrderLifecycle:
             raise TypeError("fill must be ExecutionFill")
         if fill.execution_id in self.execution_ids:
             return self
-        if self.status not in {
+        fillable_states = {
+            OrderLifecycleStatus.PENDING_SUBMISSION,
+            OrderLifecycleStatus.SUBMISSION_UNKNOWN,
             OrderLifecycleStatus.SUBMITTED,
             OrderLifecycleStatus.PARTIALLY_FILLED,
             OrderLifecycleStatus.CANCEL_REQUESTED,
-        }:
-            raise Layer3LifecycleError("fills are not accepted for a terminal order")
+            OrderLifecycleStatus.CANCELLED,
+            OrderLifecycleStatus.EXPIRED,
+        }
+        if self.status not in fillable_states:
+            raise Layer3LifecycleError("fills are not accepted for a rejected order")
+        if (
+            self.status in {OrderLifecycleStatus.CANCELLED, OrderLifecycleStatus.EXPIRED}
+            and fill.executed_at_utc > self.updated_at_utc
+        ):
+            raise Layer3LifecycleError(
+                "fill timestamp is later than the broker's terminal order acknowledgement"
+            )
         new_filled = self.filled_quantity + fill.quantity
         if new_filled > self.requested_quantity:
             raise Layer3LifecycleError("execution would overfill the authorized quantity")
@@ -199,20 +211,23 @@ class OrderLifecycle:
                 self.average_fill_price * self.filled_quantity
                 + fill.price * fill.quantity
             ) / new_filled
-        new_status = (
-            OrderLifecycleStatus.FILLED
-            if new_filled == self.requested_quantity
-            else OrderLifecycleStatus.CANCEL_REQUESTED
-            if self.status is OrderLifecycleStatus.CANCEL_REQUESTED
-            else OrderLifecycleStatus.PARTIALLY_FILLED
-        )
+        if new_filled == self.requested_quantity:
+            new_status = OrderLifecycleStatus.FILLED
+        elif self.status in {
+            OrderLifecycleStatus.CANCEL_REQUESTED,
+            OrderLifecycleStatus.CANCELLED,
+            OrderLifecycleStatus.EXPIRED,
+        }:
+            new_status = self.status
+        else:
+            new_status = OrderLifecycleStatus.PARTIALLY_FILLED
         return replace(
             self,
             filled_quantity=new_filled,
             average_fill_price=average,
             status=new_status,
             execution_ids=self.execution_ids | {fill.execution_id},
-            updated_at_utc=fill.executed_at_utc,
+            updated_at_utc=max(self.updated_at_utc, fill.executed_at_utc),
         )
 
     def request_cancel(self, *, requested_at_utc: datetime) -> OrderLifecycle:
@@ -221,6 +236,8 @@ class OrderLifecycle:
         if self.status is OrderLifecycleStatus.CANCEL_REQUESTED:
             return self
         if self.status not in {
+            OrderLifecycleStatus.PENDING_SUBMISSION,
+            OrderLifecycleStatus.SUBMISSION_UNKNOWN,
             OrderLifecycleStatus.SUBMITTED,
             OrderLifecycleStatus.PARTIALLY_FILLED,
         }:
@@ -228,23 +245,42 @@ class OrderLifecycle:
         return replace(
             self,
             status=OrderLifecycleStatus.CANCEL_REQUESTED,
-            updated_at_utc=requested_at_utc.astimezone(UTC),
+            updated_at_utc=max(
+                self.updated_at_utc,
+                requested_at_utc.astimezone(UTC),
+            ),
         )
 
     def confirm_cancel(self, *, confirmed_at_utc: datetime) -> OrderLifecycle:
-        if self.status is not OrderLifecycleStatus.CANCEL_REQUESTED:
-            raise Layer3LifecycleError("cancel confirmation requires CANCEL_REQUESTED state")
         if confirmed_at_utc.tzinfo is None or confirmed_at_utc.utcoffset() is None:
             raise Layer3LifecycleError("cancel confirmation timestamp must be timezone-aware")
+        if self.status in {
+            OrderLifecycleStatus.CANCELLED,
+            OrderLifecycleStatus.EXPIRED,
+            OrderLifecycleStatus.FILLED,
+        }:
+            return self
+        if self.status is not OrderLifecycleStatus.CANCEL_REQUESTED:
+            raise Layer3LifecycleError("cancel confirmation requires CANCEL_REQUESTED state")
         return replace(
             self,
             status=OrderLifecycleStatus.CANCELLED,
-            updated_at_utc=confirmed_at_utc.astimezone(UTC),
+            updated_at_utc=max(
+                self.updated_at_utc,
+                confirmed_at_utc.astimezone(UTC),
+            ),
         )
 
     def mark_submitted(self, *, submitted_at_utc: datetime) -> OrderLifecycle:
         if submitted_at_utc.tzinfo is None or submitted_at_utc.utcoffset() is None:
             raise Layer3LifecycleError("submission timestamp must be timezone-aware")
+        if self.status in {
+            OrderLifecycleStatus.SUBMITTED,
+            OrderLifecycleStatus.PARTIALLY_FILLED,
+            OrderLifecycleStatus.FILLED,
+            OrderLifecycleStatus.CANCEL_REQUESTED,
+        }:
+            return self
         if self.status not in {
             OrderLifecycleStatus.PENDING_SUBMISSION,
             OrderLifecycleStatus.SUBMISSION_UNKNOWN,
@@ -253,47 +289,79 @@ class OrderLifecycle:
         return replace(
             self,
             status=OrderLifecycleStatus.SUBMITTED,
-            updated_at_utc=submitted_at_utc.astimezone(UTC),
+            updated_at_utc=max(
+                self.updated_at_utc,
+                submitted_at_utc.astimezone(UTC),
+            ),
         )
 
     def mark_submission_unknown(self, *, observed_at_utc: datetime) -> OrderLifecycle:
         if observed_at_utc.tzinfo is None or observed_at_utc.utcoffset() is None:
             raise Layer3LifecycleError("submission observation timestamp must be timezone-aware")
+        if self.status in {
+            OrderLifecycleStatus.SUBMISSION_UNKNOWN,
+            OrderLifecycleStatus.SUBMITTED,
+            OrderLifecycleStatus.PARTIALLY_FILLED,
+            OrderLifecycleStatus.FILLED,
+            OrderLifecycleStatus.CANCEL_REQUESTED,
+        }:
+            return self
         if self.status is not OrderLifecycleStatus.PENDING_SUBMISSION:
             raise Layer3LifecycleError("only a pending submission can become unknown")
         return replace(
             self,
             status=OrderLifecycleStatus.SUBMISSION_UNKNOWN,
-            updated_at_utc=observed_at_utc.astimezone(UTC),
+            updated_at_utc=max(
+                self.updated_at_utc,
+                observed_at_utc.astimezone(UTC),
+            ),
         )
 
     def mark_rejected(self, *, rejected_at_utc: datetime) -> OrderLifecycle:
         if rejected_at_utc.tzinfo is None or rejected_at_utc.utcoffset() is None:
             raise Layer3LifecycleError("rejection timestamp must be timezone-aware")
+        if self.status is OrderLifecycleStatus.REJECTED:
+            return self
         if self.status not in {
             OrderLifecycleStatus.PENDING_SUBMISSION,
             OrderLifecycleStatus.SUBMISSION_UNKNOWN,
             OrderLifecycleStatus.SUBMITTED,
+            OrderLifecycleStatus.CANCEL_REQUESTED,
         } or self.filled_quantity != 0:
             raise Layer3LifecycleError("only an unfilled order can be rejected")
         return replace(
             self,
             status=OrderLifecycleStatus.REJECTED,
-            updated_at_utc=rejected_at_utc.astimezone(UTC),
+            updated_at_utc=max(
+                self.updated_at_utc,
+                rejected_at_utc.astimezone(UTC),
+            ),
         )
 
     def mark_expired(self, *, expired_at_utc: datetime) -> OrderLifecycle:
         if expired_at_utc.tzinfo is None or expired_at_utc.utcoffset() is None:
             raise Layer3LifecycleError("expiry timestamp must be timezone-aware")
+        if self.status in {
+            OrderLifecycleStatus.EXPIRED,
+            OrderLifecycleStatus.CANCELLED,
+            OrderLifecycleStatus.FILLED,
+        }:
+            return self
         if self.status not in {
+            OrderLifecycleStatus.PENDING_SUBMISSION,
+            OrderLifecycleStatus.SUBMISSION_UNKNOWN,
             OrderLifecycleStatus.SUBMITTED,
             OrderLifecycleStatus.PARTIALLY_FILLED,
+            OrderLifecycleStatus.CANCEL_REQUESTED,
         }:
             return self
         return replace(
             self,
             status=OrderLifecycleStatus.EXPIRED,
-            updated_at_utc=expired_at_utc.astimezone(UTC),
+            updated_at_utc=max(
+                self.updated_at_utc,
+                expired_at_utc.astimezone(UTC),
+            ),
         )
 
 
