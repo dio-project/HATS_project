@@ -36,6 +36,7 @@ def decide_market_phase(
     features: Layer2FeatureVector,
     policy: Layer2DecisionPolicy,
     previous_published_phase: MarketPhase | None = None,
+    previous_decision_id: str | None = None,
 ) -> Layer2PhaseDecision:
     """Publish a phase only when provenance, model health, and uncertainty pass.
 
@@ -53,6 +54,14 @@ def decide_market_phase(
         previous_published_phase, MarketPhase
     ):
         raise TypeError("previous_published_phase must be a MarketPhase or None")
+    if previous_decision_id is not None and (
+        not isinstance(previous_decision_id, str)
+        or len(previous_decision_id) != 64
+        or any(character not in "0123456789abcdef" for character in previous_decision_id)
+    ):
+        raise ValueError("previous_decision_id must be a SHA-256 hex digest or None")
+    if previous_published_phase is None and previous_decision_id is not None:
+        raise ValueError("previous_decision_id requires a previous published phase")
 
     if (
         prediction.symbol != features.symbol
@@ -115,12 +124,29 @@ def decide_market_phase(
         if published is not None
         else PhaseDecisionStatus.ABSTAINED
     )
+    policy_payload = policy.model_dump(mode="json")
+    policy_serialized = json.dumps(
+        policy_payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    policy_digest = hashlib.sha256(policy_serialized.encode("utf-8")).hexdigest()
     payload = {
         "source_assessment_id": prediction.source_assessment_id,
         "feature_vector_id": prediction.feature_vector_id,
         "model_id": prediction.model_id,
         "model_version": prediction.model_version,
         "artifact_sha256": prediction.artifact_sha256,
+        "calibration_version": prediction.calibration_version,
+        "decision_policy_digest": policy_digest,
+        "previous_decision_id": previous_decision_id,
+        "previous_published_phase": (
+            previous_published_phase.value
+            if previous_published_phase is not None
+            else None
+        ),
         "reference_time_utc": prediction.reference_time_utc.isoformat(),
         "available_at_utc": prediction.available_at_utc.isoformat(),
         "published_phase": published.value if published is not None else None,
@@ -128,6 +154,8 @@ def decide_market_phase(
         "probabilities": {
             phase.value: format(probabilities[phase], "f") for phase in MarketPhase
         },
+        "model_healthy": prediction.model_healthy,
+        "distribution_shift_detected": prediction.distribution_shift_detected,
         "reasons": reasons,
     }
     serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"))
@@ -142,6 +170,13 @@ def decide_market_phase(
         model_id=prediction.model_id,
         model_version=prediction.model_version,
         artifact_sha256=prediction.artifact_sha256,
+        calibration_version=prediction.calibration_version,
+        decision_policy_digest=policy_digest,
+        probabilities=probabilities,
+        model_healthy=prediction.model_healthy,
+        distribution_shift_detected=prediction.distribution_shift_detected,
+        previous_decision_id=previous_decision_id,
+        previous_published_phase=previous_published_phase,
         candidate_phase=candidate,
         published_phase=published,
         status=status,
