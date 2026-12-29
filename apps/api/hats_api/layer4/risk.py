@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -70,7 +70,7 @@ def _decimal(value: Decimal, field: str) -> Decimal:
         except InvalidOperation as exc:
             raise Layer4RiskError(f"{field} must be Decimal") from exc
     if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
-        raise Layer4RiskError(f"{field} must be Decimal")  # noqa: TRY004
+        raise Layer4RiskError(f"{field} must be Decimal")
     if not value.is_finite():
         raise Layer4RiskError(f"{field} must be finite")
     return value
