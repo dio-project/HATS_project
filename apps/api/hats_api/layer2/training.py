@@ -762,8 +762,10 @@ def load_layer2_evaluation_report(
         or report.get("model_id") != manifest.model_id
         or report.get("model_version") != manifest.model_version
         or report.get("artifact_sha256") != manifest.artifact_sha256
+        or report.get("label_method") != manifest.label_method
         or report.get("label_version") != manifest.label_version
         or report.get("label_policy_digest") != manifest.label_policy_digest
+        or report.get("sample_count") != manifest.test_sample_count
     ):
         raise Layer2TrainingError("evaluation report provenance does not match manifest")
     return report
