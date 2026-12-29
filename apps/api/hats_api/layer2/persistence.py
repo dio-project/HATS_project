@@ -233,7 +233,7 @@ class Layer2PhaseStore:
             if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
                 raise ValueError(f"{name} must be a SHA-256 hex digest")
         with self.store.session() as session:
-            records = session.scalars(
+            record = session.scalar(
                 select(Layer2PhaseDecisionRecord)
                 .where(
                     Layer2PhaseDecisionRecord.symbol == normalized_symbol,
@@ -244,15 +244,17 @@ class Layer2PhaseStore:
                     Layer2PhaseDecisionRecord.reference_time_utc.desc(),
                     Layer2PhaseDecisionRecord.persisted_at_utc.desc(),
                 )
-            ).all()
-        for record in records:
-            decision = Layer2PhaseDecision.model_validate_json(record.payload_json)
-            if (
-                decision.artifact_sha256 == artifact_sha256
-                and decision.decision_policy_digest == decision_policy_digest
-            ):
-                return decision
-        return None
+                .limit(1)
+            )
+        if record is None:
+            return None
+        decision = Layer2PhaseDecision.model_validate_json(record.payload_json)
+        if (
+            decision.artifact_sha256 != artifact_sha256
+            or decision.decision_policy_digest != decision_policy_digest
+        ):
+            return None
+        return decision
 
     def get_for_assessment(
         self,
