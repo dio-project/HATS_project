@@ -135,9 +135,8 @@ class Layer4RiskStore:
                 raise Layer4PersistenceError(
                     "Layer 4 decision does not reference an executable Layer 3 proposal"
                 )
-            if authorization is not None:
-                if (
-                    decision.status is not Layer4RiskStatus.AUTHORIZED
+            if authorization is not None and (
+                decision.status is not Layer4RiskStatus.AUTHORIZED
                     or decision.intraday_close_decision.block_new_entries
                     or authorization.proposal_id != proposal.proposal_id
                     or authorization.account_snapshot_id != decision.account_snapshot_id
@@ -151,11 +150,11 @@ class Layer4RiskStore:
                     or authorization.created_at_utc < proposal.created_at_utc
                     or authorization.created_at_utc >= proposal.expires_at_utc
                     or authorization.expires_at_utc > proposal.expires_at_utc
-                    or authorization.session_close_utc != proposal.session_close_utc
-                ):
-                    raise Layer4PersistenceError(
-                        "Layer 4 authorization does not match a live Layer 3 proposal"
-                    )
+                or authorization.session_close_utc != proposal.session_close_utc
+            ):
+                raise Layer4PersistenceError(
+                    "Layer 4 authorization does not match a live Layer 3 proposal"
+                )
 
             existing = session.get(Layer4RiskDecisionRecord, decision.decision_id)
             if existing is not None:
