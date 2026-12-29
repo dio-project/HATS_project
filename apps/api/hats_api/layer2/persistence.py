@@ -41,6 +41,12 @@ class Layer2PhaseDecisionRecord(Base):
             "ix_layer2_phase_source_assessment",
             "source_assessment_id",
         ),
+        Index(
+            "ix_layer2_phase_model_reference",
+            "model_id",
+            "model_version",
+            "reference_time_utc",
+        ),
     )
 
     decision_id: Mapped[str] = mapped_column(String(64), primary_key=True)
