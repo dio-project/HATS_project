@@ -27,6 +27,7 @@ class Layer2ForwardOutcome(BaseModel):
     reference_time_utc: datetime
     reference_context_available_at_utc: datetime
     session_close_time_utc: datetime
+    session_schedule_version: str = Field(min_length=1, max_length=100)
     target_end_time_utc: datetime
     target_bar_count: int = Field(ge=2)
     atr_at_reference: Decimal
@@ -125,6 +126,8 @@ class Layer2ForwardOutcome(BaseModel):
             raise ValueError("forward outcome must end before the configured session close")
         if self.session_close_time_utc <= self.reference_time_utc:
             raise ValueError("session close must follow the input reference time")
+        if not self.session_schedule_version.strip():
+            raise ValueError("session_schedule_version must be a non-empty identifier")
         if self.atr_at_reference <= 0:
             raise ValueError("atr_at_reference must be positive")
         if self.reference_context_available_at_utc > self.reference_time_utc:
