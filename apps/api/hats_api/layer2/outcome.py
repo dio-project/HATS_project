@@ -34,6 +34,7 @@ def measure_forward_outcome(
     atr_at_reference: Decimal,
     reference_context_available_at_utc: datetime,
     session_close_time_utc: datetime,
+    session_schedule_version: str,
     prior_range_high: Decimal | None = None,
     prior_range_low: Decimal | None = None,
     prior_structure_invalidation: Decimal | None = None,
@@ -73,6 +74,12 @@ def measure_forward_outcome(
     ):
         raise Layer2OutcomeError("session_close_time_utc must be timezone-aware")
     session_close = session_close_time_utc.astimezone(UTC)
+    if (
+        not isinstance(session_schedule_version, str)
+        or not session_schedule_version.strip()
+        or len(session_schedule_version.strip()) > 100
+    ):
+        raise Layer2OutcomeError("session_schedule_version must be a non-empty identifier")
     if session_close <= reference:
         raise Layer2OutcomeError("session close must follow the input reference time")
     if context_available > reference:
@@ -212,6 +219,7 @@ def measure_forward_outcome(
         reference_time_utc=reference,
         reference_context_available_at_utc=context_available,
         session_close_time_utc=session_close,
+        session_schedule_version=session_schedule_version.strip(),
         target_end_time_utc=bars[-1].close_time_utc,
         target_bar_count=len(bars),
         atr_at_reference=atr,
