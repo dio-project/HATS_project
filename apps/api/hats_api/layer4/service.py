@@ -87,13 +87,36 @@ class Layer4OrderAuthorizationService:
         proposal = self.layer3_store.get_proposal(proposal_id)
         if proposal is None:
             raise Layer4OrderAuthorizationError("cannot authorize an unknown Layer 3 proposal")
+        if (
+            blackout_configuration is not None
+            and not isinstance(blackout_configuration, ManualBlackoutConfiguration)
+        ):
+            raise TypeError(
+                "blackout_configuration must be ManualBlackoutConfiguration or None"
+            )
+        persisted_blackout = self.risk_store.get_blackout_configuration()
+        if persisted_blackout is None:
+            effective_blackout = None
+        elif (
+            blackout_configuration is not None
+            and (
+                blackout_configuration.version != persisted_blackout.version
+                or blackout_configuration.sha256 != persisted_blackout.sha256
+            )
+        ):
+            return Layer4AuthorizationResult(
+                Layer4RiskDecision(None, ("manual_blackout_configuration_mismatch",)),
+                None,
+            )
+        else:
+            effective_blackout = persisted_blackout
         decision = self.engine.authorize(
             proposal,
             account,
             instrument,
             market,
             session=session,
-            blackout_configuration=blackout_configuration,
+            blackout_configuration=effective_blackout,
             now_utc=now_utc,
         )
         if not decision.authorized:
@@ -154,24 +177,24 @@ class Layer4OrderAuthorizationService:
                 "authorization fields do not match the persisted Layer 3 proposal"
             )
 
-        consumed = self.risk_store.consume_authorization(
-            authorization_id,
-            authorization_sha256,
-            client_order_id=client_order_id,
-            consumed_at_utc=submitted_at,
-        )
-        if consumed != authorization:
-            raise Layer4OrderAuthorizationError(
-                "consumed authorization receipt changed during OMS handoff"
+        with self.layer3_store.store.session() as db_session:
+            consumed = self.risk_store.consume_authorization_in_session(
+                db_session,
+                authorization_id,
+                authorization_sha256,
+                client_order_id=client_order_id,
+                consumed_at_utc=submitted_at,
             )
-        # If lifecycle creation fails after receipt consumption, retrying with
-        # the same client_order_id is safe: receipt consumption and lifecycle
-        # creation are both idempotent for that identity.
-        return self.layer3_store.create_submitted_order(
-            client_order_id=client_order_id,
-            proposal_id=authorization.proposal_id,
-            authorized_quantity=authorization.authorized_quantity,
-            risk_authorization_id=authorization.authorization_id,
-            risk_authorization_sha256=authorization.authorization_sha256,
-            submitted_at_utc=submitted_at,
-        )
+            if consumed != authorization:
+                raise Layer4OrderAuthorizationError(
+                    "consumed authorization receipt changed during OMS handoff"
+                )
+            return self.layer3_store._create_authorized_order_in_session(
+                db_session,
+                client_order_id=client_order_id,
+                proposal_id=authorization.proposal_id,
+                authorized_quantity=authorization.authorized_quantity,
+                risk_authorization_id=authorization.authorization_id,
+                risk_authorization_sha256=authorization.authorization_sha256,
+                submitted_at_utc=submitted_at,
+            )
