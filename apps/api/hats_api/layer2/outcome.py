@@ -32,6 +32,7 @@ def measure_forward_outcome(
     future_bars: Sequence[MidpointOHLC],
     expected_interval: timedelta,
     atr_at_reference: Decimal,
+    reference_context_available_at_utc: datetime,
     prior_range_high: Decimal | None = None,
     prior_range_low: Decimal | None = None,
     prior_structure_invalidation: Decimal | None = None,
@@ -51,6 +52,19 @@ def measure_forward_outcome(
     if reference_time_utc.tzinfo is None or reference_time_utc.utcoffset() is None:
         raise Layer2OutcomeError("reference_time_utc must be timezone-aware")
     reference = reference_time_utc.astimezone(UTC)
+    if (
+        not isinstance(reference_context_available_at_utc, datetime)
+        or reference_context_available_at_utc.tzinfo is None
+        or reference_context_available_at_utc.utcoffset() is None
+    ):
+        raise Layer2OutcomeError(
+            "reference context availability must be timezone-aware"
+        )
+    context_available = reference_context_available_at_utc.astimezone(UTC)
+    if context_available > reference:
+        raise Layer2OutcomeError(
+            "ATR and structural reference context must be available by the input reference time"
+        )
     if not isinstance(expected_interval, timedelta) or expected_interval <= timedelta(0):
         raise Layer2OutcomeError("expected_interval must be positive")
     atr = _positive_decimal(atr_at_reference, "atr_at_reference")
