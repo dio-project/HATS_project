@@ -574,6 +574,8 @@ def test_layer2_evaluation_reports_classification_and_calibration_metrics():
     report = evaluate_layer2_predictions(samples, calibration_bins=10)
 
     assert report.sample_count == 2
+    assert report.label_policy_digest == "b" * 64
+    assert report.target_window_bars == 4
     assert report.accuracy == Decimal(1)
     assert report.balanced_accuracy == Decimal(1)
     assert report.macro_f1 == Decimal(1)
@@ -613,6 +615,24 @@ def test_layer2_evaluation_rejects_non_chronological_samples():
         make_evaluation_sample(0, MarketPhase.TREND_PULLBACK),
     )
     with pytest.raises(Layer2EvaluationError, match="strictly chronological"):
+        evaluate_layer2_predictions(samples, calibration_bins=10)
+
+
+def test_layer2_evaluation_rejects_mixed_label_policies():
+    first = make_evaluation_sample(0, MarketPhase.TREND_PULLBACK)
+    second = make_evaluation_sample(1, MarketPhase.TREND_PULLBACK)
+    changed_label = second.label.model_copy(
+        update={"label_policy_digest": "c" * 64}
+    )
+    samples = (
+        first,
+        Layer2EvaluationSample(
+            prediction=second.prediction,
+            label=changed_label,
+        ),
+    )
+
+    with pytest.raises(Layer2EvaluationError, match="one symbol"):
         evaluate_layer2_predictions(samples, calibration_bins=10)
 
 
