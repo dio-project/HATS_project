@@ -429,6 +429,8 @@ class Layer2PhaseLabel(ImmutableLayer2Model):
     reference_time_utc: datetime
     target_end_time_utc: datetime
     target_window_bars: int = Field(ge=2)
+    outcome_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    label_policy_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     phase: MarketPhase
     method: str = Field(min_length=1, max_length=80)
     version: str = Field(min_length=1, max_length=40)
