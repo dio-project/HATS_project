@@ -89,6 +89,8 @@ def test_order_lifecycle_requires_receipt_and_persists_partial_fills(layer3_stor
         risk_authorization_sha256="e" * 64,
         submitted_at_utc=NOW,
     )
+    assert order.status is OrderLifecycleStatus.PENDING_SUBMISSION
+    order = layer3_store.mark_submitted("client-1", submitted_at_utc=NOW)
     assert order.status is OrderLifecycleStatus.SUBMITTED
 
     fill = ExecutionFill(
@@ -126,6 +128,7 @@ def test_execution_id_reuse_with_different_payload_is_a_conflict(layer3_store):
         risk_authorization_sha256="f" * 64,
         submitted_at_utc=NOW,
     )
+    layer3_store.mark_submitted("client-2", submitted_at_utc=NOW)
     fill = ExecutionFill(
         execution_id="execution-2",
         quantity=Decimal("0.2"),
