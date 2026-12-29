@@ -141,6 +141,18 @@ tracking, shadow/production workers, and execution-aware paper monitoring
 remain separate tasks. No model artifact or profitability claim is implied
 until an actual dataset has been trained and evaluated.
 
+## Inference orchestration
+
+`Layer2InferenceService` persists the feature vector before a decision and
+requires the predictor's manifest to match the current registered lifecycle
+record. Approved inference additionally requires that exact version to be the
+registry's currently approved version. Candidate, retired, and unregistered
+artifacts cannot publish. Shadow inference is explicit and always abstains.
+Hysteresis uses the immediately preceding published decision from the same
+model version and policy; state updates are strictly chronological per model
+version, including across policy changes. Reprocessing the same assessment,
+artifact, and policy is idempotent.
+
 ## Persistence and model lifecycle
 
 `Layer2PhaseStore` is append-only and links each decision to an already
