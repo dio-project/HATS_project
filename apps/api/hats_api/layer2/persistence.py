@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from hats_api.layer1.persistence import Layer1AssessmentRecord
 from hats_api.layer2.contracts import Layer2PhaseDecision
+from hats_api.layer2.feature_persistence import Layer2FeatureVectorRecord
 from hats_api.storage import Base, ConfigStore, utc_now
 
 
@@ -97,6 +98,26 @@ class Layer2PhaseStore:
             ):
                 raise Layer2PersistenceError(
                     "Layer 2 decision identity/timestamps do not match its Layer 1 source"
+                )
+            if decision.probabilities is None:
+                raise Layer2PersistenceError(
+                    "new Layer 2 decisions require complete prediction provenance"
+                )
+            feature_vector = session.get(
+                Layer2FeatureVectorRecord,
+                decision.feature_vector_id,
+            )
+            if feature_vector is None:
+                raise Layer2PersistenceError(
+                    "Layer 2 feature vector must be persisted before its decision"
+                )
+            if (
+                feature_vector.source_assessment_id != decision.source_assessment_id
+                or feature_vector.symbol != decision.symbol
+                or feature_vector.reference_time_utc != decision.reference_time_utc.isoformat()
+            ):
+                raise Layer2PersistenceError(
+                    "Layer 2 decision feature vector does not match its source assessment"
                 )
             existing = session.get(Layer2PhaseDecisionRecord, decision.decision_id)
             if existing is None:
