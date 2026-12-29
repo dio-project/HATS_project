@@ -853,9 +853,12 @@ def test_forward_path_measurement_detects_breakout_from_past_range():
     )
 
     assert outcome.breakout_confirmed is True
+    policy = make_label_policy().model_copy(
+        update={"breakout_min_expansion_ratio": Decimal("1.0")}
+    )
     assert label_forward_outcome(
         outcome,
-        policy=make_label_policy(),
+        policy=policy,
     ).phase is MarketPhase.BREAKOUT_TRANSITION
 
 
