@@ -88,7 +88,7 @@ class Layer2PhaseStore:
                 decision.model_dump(mode="json", exclude={"decision_id"})
             )
             if decision.decision_id != expected_decision_id:
-                raise Layer2PersistenceError(
+                raise Layer2PersistenceConflict(
                     "decision ID does not match its complete immutable payload"
                 )
         payload_json, digest = _canonical_payload(decision)
