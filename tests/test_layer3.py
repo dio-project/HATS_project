@@ -22,10 +22,8 @@ from hats_api.layer1.market_primitives import MidpointOHLC
 from hats_api.layer1.persistence import Layer1AssessmentStore
 from hats_api.layer2.contracts import (
     Layer2DecisionPolicy,
-    Layer2PhaseDecision,
     Layer2PhasePrediction,
     MarketPhase,
-    PhaseDecisionStatus,
 )
 from hats_api.layer2.decision import decide_market_phase
 from hats_api.layer2.feature_persistence import Layer2FeatureVectorStore
