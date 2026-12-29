@@ -1,6 +1,6 @@
 # Architecture baseline
 
-Layer 1 predicts environment/regime. Layer 2 identifies the tactical market phase from a complete Layer 1 assessment. Layer 3 produces a tactical entry proposal and never issues a broker command. Layer 4 is deterministic risk authorization with absolute veto authority.
+Layer 1 predicts environment/regime. Layer 2 identifies the tactical market phase from a complete Layer 1 assessment. Layer 3 produces a tactical entry proposal and never issues a broker command. Layer 4 is deterministic risk authorization with absolute veto authority. OMS order creation requires the matching persisted Layer 4 authorized risk decision and authorization, and revalidates the authorized proposal, quantity, prices, policy, account snapshot, evidence digest, and expiry before accepting the initial order event.
 
 ## Explicit scope exclusions
 
