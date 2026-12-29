@@ -215,7 +215,14 @@ def _validate_split(split: Layer2DatasetSplit) -> tuple[str, ...]:
     symbols = {sample.features.symbol for sample in all_samples}
     schemas = {sample.features.schema_version for sample in all_samples}
     feature_sets = {sample.features.layer1_feature_set_version for sample in all_samples}
-    label_methods = {(sample.label.method, sample.label.version) for sample in all_samples}
+    label_methods = {
+        (
+            sample.label.method,
+            sample.label.version,
+            sample.label.target_window_bars,
+        )
+        for sample in all_samples
+    }
     if (
         len(symbols) != 1
         or len(schemas) != 1
@@ -223,7 +230,7 @@ def _validate_split(split: Layer2DatasetSplit) -> tuple[str, ...]:
         or len(label_methods) != 1
     ):
         raise Layer2TrainingError(
-            "training partitions must share symbol, feature schema, Layer 1 feature set, and label version"
+            "training partitions must share symbol, feature schema, Layer 1 feature set, label version, and forward horizon"
         )
     feature_order = tuple(sorted(split.train[0].features.values))
     expected = set(feature_order)
