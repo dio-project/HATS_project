@@ -113,7 +113,7 @@ class Layer2ForwardOutcome(BaseModel):
         if isinstance(value, str):
             value = Decimal(value)
         if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
-            raise ValueError("reference structure prices must be Decimal")
+            raise TypeError("reference structure prices must be Decimal")
         if not value.is_finite() or value <= 0:
             raise ValueError("reference structure prices must be finite and positive")
         return value
