@@ -90,7 +90,15 @@ def test_order_lifecycle_requires_receipt_and_persists_partial_fills(layer3_stor
         submitted_at_utc=NOW,
     )
     assert order.status is OrderLifecycleStatus.PENDING_SUBMISSION
-    order = layer3_store.mark_submitted("client-1", submitted_at_utc=NOW)
+    order = layer3_store.mark_submission_unknown(
+        "client-1",
+        observed_at_utc=NOW + timedelta(seconds=1),
+    )
+    assert order.status is OrderLifecycleStatus.SUBMISSION_UNKNOWN
+    order = layer3_store.mark_submitted(
+        "client-1",
+        submitted_at_utc=NOW + timedelta(seconds=2),
+    )
     assert order.status is OrderLifecycleStatus.SUBMITTED
 
     fill = ExecutionFill(
