@@ -357,6 +357,7 @@ def test_layer2_persistence_is_idempotent_and_source_linked():
             features=features,
             policy=make_policy(),
         )
+        Layer2FeatureVectorStore(config).persist(features)
         store = Layer2PhaseStore(config)
 
         assert store.persist(decision) == "stored"
