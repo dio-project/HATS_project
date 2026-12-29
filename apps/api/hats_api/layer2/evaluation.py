@@ -58,6 +58,8 @@ class Layer2EvaluationReport:
     artifact_sha256: str
     label_method: str
     label_version: str
+    label_policy_digest: str
+    target_window_bars: int
     sample_count: int
     accuracy: Decimal
     macro_f1: Decimal
@@ -111,6 +113,8 @@ def evaluate_layer2_predictions(
         first.prediction.artifact_sha256,
         first.label.method,
         first.label.version,
+        first.label.label_policy_digest,
+        first.label.target_window_bars,
     )
     for item in history:
         current = (
@@ -120,6 +124,8 @@ def evaluate_layer2_predictions(
             item.prediction.artifact_sha256,
             item.label.method,
             item.label.version,
+            item.label.label_policy_digest,
+            item.label.target_window_bars,
         )
         if current != identity:
             raise Layer2EvaluationError(
