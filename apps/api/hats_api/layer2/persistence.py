@@ -248,56 +248,6 @@ class Layer2PhaseStore:
                 return decision
         return None
 
-    def get_previous_decision(
-        self,
-        *,
-        symbol: str,
-        reference_time_utc: datetime,
-        model_id: str,
-        model_version: str,
-        artifact_sha256: str,
-        decision_policy_digest: str,
-    ) -> Layer2PhaseDecision | None:
-        """Return the immediately preceding decision for this model and policy."""
-        normalized_symbol = symbol.strip().upper() if isinstance(symbol, str) else ""
-        if not re.fullmatch(r"[A-Z0-9._-]{3,20}", normalized_symbol):
-            raise ValueError("symbol must be a normalized instrument identifier")
-        if not isinstance(reference_time_utc, datetime) or reference_time_utc.tzinfo is None:
-            raise ValueError("reference_time_utc must be timezone-aware")
-        if not isinstance(model_id, str) or not model_id.strip():
-            raise ValueError("model_id must be a non-empty string")
-        if not isinstance(model_version, str) or not model_version.strip():
-            raise ValueError("model_version must be a non-empty string")
-        if not re.fullmatch(r"[0-9a-f]{64}", artifact_sha256):
-            raise ValueError("artifact_sha256 must be a SHA-256 hex digest")
-        if not re.fullmatch(r"[0-9a-f]{64}", decision_policy_digest):
-            raise ValueError("decision_policy_digest must be a SHA-256 hex digest")
-        with self.store.session() as session:
-            record = session.scalar(
-                select(Layer2PhaseDecisionRecord)
-                .where(
-                    Layer2PhaseDecisionRecord.symbol == normalized_symbol,
-                    Layer2PhaseDecisionRecord.model_id == model_id.strip(),
-                    Layer2PhaseDecisionRecord.model_version == model_version.strip(),
-                    Layer2PhaseDecisionRecord.reference_time_utc
-                    < reference_time_utc.astimezone(UTC).isoformat(),
-                )
-                .order_by(
-                    Layer2PhaseDecisionRecord.reference_time_utc.desc(),
-                    Layer2PhaseDecisionRecord.persisted_at_utc.desc(),
-                )
-                .limit(1)
-            )
-        if record is None:
-            return None
-        decision = Layer2PhaseDecision.model_validate_json(record.payload_json)
-        if (
-            decision.artifact_sha256 != artifact_sha256
-            or decision.decision_policy_digest != decision_policy_digest
-        ):
-            return None
-        return decision
-
     def get_for_assessment(
         self,
         *,
