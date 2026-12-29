@@ -109,9 +109,11 @@ def test_order_lifecycle_requires_receipt_and_persists_partial_fills(layer3_stor
     partial = layer3_store.apply_fill("client-1", fill)
     duplicate = layer3_store.apply_fill("client-1", fill)
     assert partial.status is OrderLifecycleStatus.PARTIALLY_FILLED
-    assert partial.mark_submitted(
-        submitted_at_utc=NOW + timedelta(seconds=2)
-    ) == partial
+    acknowledged = layer3_store.mark_submitted(
+        "client-1",
+        submitted_at_utc=NOW + timedelta(seconds=2),
+    )
+    assert acknowledged == partial
     assert duplicate == partial
     assert layer3_store.get_order("client-1") == partial
 
