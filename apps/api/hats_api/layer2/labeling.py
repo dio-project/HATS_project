@@ -26,6 +26,7 @@ class Layer2ForwardOutcome(BaseModel):
     source_assessment_id: str = Field(min_length=1, max_length=160)
     reference_time_utc: datetime
     target_end_time_utc: datetime
+    target_bar_count: int = Field(ge=2)
     trend_direction: DirectionClass
     trend_aligned_net_return_atr: Decimal
     max_favorable_excursion_atr: Decimal = Field(ge=0)
@@ -92,6 +93,7 @@ class Layer2ForwardLabelPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     version: str = Field(min_length=1, max_length=40)
+    target_window_bars: int = Field(default=4, ge=2)
     reversal_min_move_atr: Decimal = Field(gt=0)
     reversal_min_efficiency: Decimal = Field(ge=0, le=1)
     breakout_min_move_atr: Decimal = Field(gt=0)
@@ -136,6 +138,13 @@ class Layer2ForwardLabelPolicy(BaseModel):
             raise ValueError("label thresholds must be finite")
         return value
 
+    @field_validator("target_window_bars")
+    @classmethod
+    def validate_target_window_bars(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 2:
+            raise ValueError("target_window_bars must be an integer of at least two")
+        return value
+
     @model_validator(mode="after")
     def validate_threshold_relationships(self) -> Layer2ForwardLabelPolicy:
         if self.pullback_min_depth_atr >= self.pullback_max_depth_atr:
@@ -164,6 +173,10 @@ def label_forward_outcome(
         raise TypeError("outcome must be a Layer2ForwardOutcome")
     if not isinstance(policy, Layer2ForwardLabelPolicy):
         raise TypeError("policy must be a Layer2ForwardLabelPolicy")
+    if outcome.target_bar_count != policy.target_window_bars:
+        raise Layer2LabelingError(
+            "forward outcome bar count does not match the versioned label horizon"
+        )
 
     direction_is_known = outcome.trend_direction is not DirectionClass.NEUTRAL
     phase = MarketPhase.UNRESOLVED
@@ -212,6 +225,7 @@ def label_forward_outcome(
         "source_assessment_id": outcome.source_assessment_id,
         "reference_time_utc": outcome.reference_time_utc.isoformat(),
         "target_end_time_utc": outcome.target_end_time_utc.isoformat(),
+        "target_window_bars": outcome.target_bar_count,
         "method": "forward-outcome",
         "version": policy.version,
         "phase": phase.value,
@@ -225,6 +239,7 @@ def label_forward_outcome(
         source_assessment_id=outcome.source_assessment_id,
         reference_time_utc=outcome.reference_time_utc,
         target_end_time_utc=outcome.target_end_time_utc,
+        target_window_bars=outcome.target_bar_count,
         phase=phase,
         method="forward-outcome",
         version=policy.version,
