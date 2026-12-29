@@ -545,6 +545,7 @@ class ManualBlackoutConfiguration(BaseModel):
         payload = json.dumps(
             {
                 "version": self.version,
+                "updated_at_utc": self.updated_at_utc.isoformat(),
                 "windows": [
                     item.model_dump(mode="json") for item in self.windows
                 ],
