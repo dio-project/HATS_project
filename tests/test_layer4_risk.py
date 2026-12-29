@@ -80,15 +80,15 @@ def make_account(**overrides):
         "account_currency": "USD",
         "status": AccountStateStatus.RECONCILED,
         "as_of_utc": NOW - timedelta(seconds=2),
-        "equity": Decimal("100000"),
-        "free_margin": Decimal("90000"),
-        "daily_start_equity": Decimal("100000"),
-        "daily_peak_equity": Decimal("100000"),
+        "equity": Decimal(100000),
+        "free_margin": Decimal(90000),
+        "daily_start_equity": Decimal(100000),
+        "daily_peak_equity": Decimal(100000),
         "daily_realized_pnl": Decimal(0),
         "daily_unrealized_pnl": Decimal(0),
         "daily_trade_count": 2,
-        "open_risk_amount": Decimal("500"),
-        "open_notional_amount": Decimal("20000"),
+        "open_risk_amount": Decimal(500),
+        "open_notional_amount": Decimal(20000),
         "positions": (),
         "pending_orders": (),
     }
@@ -110,7 +110,7 @@ def make_market(
         instrument=Layer4InstrumentSpec(
             symbol="EURUSD",
             tick_size=Decimal("0.0001"),
-            contract_size=Decimal("100000"),
+            contract_size=Decimal(100000),
             quantity_step=Decimal("0.01"),
             minimum_quantity=Decimal("0.01"),
             quote_to_account_rate=Decimal(1),
@@ -175,7 +175,7 @@ def test_layer4_authorizes_sized_limit_order_with_protective_prices():
     assert authorization.take_profit_price == Decimal("1.1021")
     assert authorization.limit_price == Decimal("1.0998")
     assert authorization.risk_amount_account == Decimal("67.50000")
-    assert authorization.contract_size == Decimal("100000")
+    assert authorization.contract_size == Decimal(100000)
     assert authorization.margin_rate == Decimal("0.02")
     assert authorization.notional_amount_account == Decimal("49491.000000")
     assert authorization.margin_required_account == Decimal("989.82000000")
@@ -200,11 +200,11 @@ def test_layer4_authorizes_sell_with_stop_and_target_on_correct_sides():
             Layer4VetoReason.ACCOUNT_UNRECONCILED,
         ),
         (
-            {"daily_realized_pnl": Decimal("-6000")},
+            {"daily_realized_pnl": Decimal(-6000)},
             Layer4VetoReason.DAILY_LOSS_LIMIT,
         ),
         (
-            {"daily_peak_equity": Decimal("110000")},
+            {"daily_peak_equity": Decimal(110000)},
             Layer4VetoReason.DAILY_DRAWDOWN_LIMIT,
         ),
         (
@@ -212,15 +212,15 @@ def test_layer4_authorizes_sell_with_stop_and_target_on_correct_sides():
             Layer4VetoReason.DAILY_TRADE_LIMIT,
         ),
         (
-            {"open_risk_amount": Decimal("3000")},
+            {"open_risk_amount": Decimal(3000)},
             Layer4VetoReason.TOTAL_OPEN_RISK_LIMIT,
         ),
         (
-            {"open_notional_amount": Decimal("500000")},
+            {"open_notional_amount": Decimal(500000)},
             Layer4VetoReason.TOTAL_LEVERAGE_LIMIT,
         ),
         (
-            {"free_margin": Decimal("1000")},
+            {"free_margin": Decimal(1000)},
             Layer4VetoReason.FREE_MARGIN_LIMIT,
         ),
     ],
