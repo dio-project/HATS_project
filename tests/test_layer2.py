@@ -728,6 +728,7 @@ def test_forward_path_measurement_builds_pullback_label_metrics():
         expected_interval=timedelta(hours=1),
         atr_at_reference=Decimal(1),
         reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         prior_range_high=Decimal(103),
         prior_range_low=Decimal(97),
         prior_structure_invalidation=Decimal(98),
@@ -760,6 +761,7 @@ def test_forward_label_binds_exact_outcome_and_policy_provenance():
         expected_interval=timedelta(hours=1),
         atr_at_reference=Decimal(1),
         reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         prior_range_high=Decimal(103),
         prior_range_low=Decimal(97),
         prior_structure_invalidation=Decimal(98),
@@ -799,6 +801,7 @@ def test_forward_label_policy_rejects_mismatched_bar_horizon():
         expected_interval=timedelta(hours=1),
         atr_at_reference=Decimal(1),
         reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
     )
     wrong_horizon = make_label_policy().model_copy(
         update={"target_window_bars": 3}
@@ -824,6 +827,7 @@ def test_forward_path_measurement_detects_breakout_from_past_range():
         expected_interval=timedelta(hours=1),
         atr_at_reference=Decimal(1),
         reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         prior_range_high=Decimal("101.5"),
         prior_range_low=Decimal(97),
     )
@@ -851,6 +855,7 @@ def test_forward_path_measurement_detects_reversal_transition():
         expected_interval=timedelta(hours=1),
         atr_at_reference=Decimal(1),
         reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         prior_structure_invalidation=Decimal(99),
     )
 
@@ -878,6 +883,7 @@ def test_forward_path_measurement_detects_clean_impulse():
         expected_interval=timedelta(hours=1),
         atr_at_reference=Decimal(1),
         reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         prior_range_high=Decimal(104),
         prior_range_low=Decimal(96),
     )
@@ -905,6 +911,7 @@ def test_forward_path_measurement_detects_range_rotation():
         expected_interval=timedelta(hours=1),
         atr_at_reference=Decimal(1),
         reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         prior_range_high=Decimal(102),
         prior_range_low=Decimal(98),
     )
@@ -933,6 +940,7 @@ def test_forward_path_measurement_rejects_gaps_and_future_boundary_leakage():
             expected_interval=timedelta(hours=1),
             atr_at_reference=Decimal(1),
             reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         )
 
 
@@ -952,6 +960,7 @@ def test_forward_path_measurement_rejects_non_1h_label_candles():
             expected_interval=timedelta(minutes=15),
             atr_at_reference=Decimal(1),
             reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         )
 
 
@@ -988,6 +997,7 @@ def test_breakout_requires_two_consecutive_closes_outside_prior_range():
         expected_interval=timedelta(hours=1),
         atr_at_reference=Decimal(1),
         reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         prior_range_high=Decimal("101.5"),
         prior_range_low=Decimal(98),
     )
@@ -1011,6 +1021,7 @@ def test_forward_path_measurement_uses_bearish_trend_relative_excursions():
         expected_interval=timedelta(hours=1),
         atr_at_reference=Decimal(1),
         reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         prior_range_high=Decimal(102),
         prior_range_low=Decimal(98),
     )
@@ -1379,6 +1390,7 @@ def test_layer2_training_sample_joins_current_context_to_future_outcome():
         expected_interval=timedelta(hours=1),
         atr_at_reference=Decimal(1),
         reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
         label_policy=make_label_policy(),
         prior_range_high=Decimal(103),
         prior_range_low=Decimal(97),
@@ -1404,6 +1416,7 @@ def test_layer2_training_sample_rejects_future_path_not_starting_at_reference():
             expected_interval=timedelta(hours=1),
             atr_at_reference=Decimal(1),
             reference_context_available_at_utc=START,
+        session_close_time_utc=START + timedelta(days=1),
             label_policy=make_label_policy(),
         )
 
