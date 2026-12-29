@@ -994,6 +994,14 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
             now_utc=authorization.created_at_utc + timedelta(seconds=1),
         )
         order_start = order.created_at_utc
+        mismatched_authorization = order.model_copy(
+            update={"authorized_quantity": order.authorized_quantity / Decimal(2)}
+        )
+        with pytest.raises(
+            OMSOrderStoreConflict,
+            match="does not match its persisted Layer 4 authorization",
+        ):
+            store.append(mismatched_authorization)
         assert store.append(order) == "stored"
         assert store.append(order) == "existing"
 
