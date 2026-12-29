@@ -21,10 +21,15 @@ from hats_api.layer1.contracts import (
 from hats_api.layer1.market_primitives import MidpointOHLC
 from hats_api.layer1.persistence import Layer1AssessmentStore
 from hats_api.layer2.contracts import (
+    Layer2DecisionPolicy,
     Layer2PhaseDecision,
+    Layer2PhasePrediction,
     MarketPhase,
     PhaseDecisionStatus,
 )
+from hats_api.layer2.decision import decide_market_phase
+from hats_api.layer2.feature_persistence import Layer2FeatureVectorStore
+from hats_api.layer2.features import build_layer2_feature_vector
 from hats_api.layer2.persistence import Layer2PhaseStore
 from hats_api.layer3.cancellation import evaluate_proposal_cancellation
 from hats_api.layer3.contracts import (
@@ -158,30 +163,42 @@ def make_context(
     session_close_offset=21600,
 ):
     assessment = make_assessment(intermediate_direction=intermediate_direction)
-    phase_decision = Layer2PhaseDecision(
-        decision_id="b" * 64,
-        symbol="EURUSD",
+    layer2_features = build_layer2_feature_vector(assessment)
+    probabilities = {
+        item: (
+            Decimal("0.85") if item is phase else Decimal("0.03")
+        )
+        for item in MarketPhase
+    }
+    phase_prediction = Layer2PhasePrediction(
+        symbol=assessment.symbol,
         source_assessment_id=assessment.assessment_id,
-        feature_vector_id="c" * 64,
-        reference_time_utc=START,
+        feature_vector_id=layer2_features.vector_id,
+        reference_time_utc=assessment.reference_time_utc,
         available_at_utc=START + timedelta(seconds=5),
+        model_family=ModelFamily.LIGHTGBM,
         model_id="layer2-phase",
         model_version="v1",
         artifact_sha256="d" * 64,
-        candidate_phase=phase,
-        published_phase=(
-            None if phase is MarketPhase.UNRESOLVED else phase
-        ),
-        status=(
-            PhaseDecisionStatus.ABSTAINED
-            if phase is MarketPhase.UNRESOLVED
-            else PhaseDecisionStatus.PUBLISHED
-        ),
-        confidence=Decimal("0.85"),
-        margin=Decimal("0.70"),
-        normalized_entropy=Decimal("0.25"),
+        calibration_version="cal-v1",
+        probabilities=probabilities,
         model_disagreement=Decimal("0.05"),
-        reasons=("phase_unresolved",) if phase is MarketPhase.UNRESOLVED else (),
+        model_healthy=True,
+        distribution_shift_detected=False,
+    )
+    layer2_policy = Layer2DecisionPolicy(
+        entry_min_confidence=Decimal("0.65"),
+        exit_min_confidence=Decimal("0.45"),
+        entry_min_margin=Decimal("0.25"),
+        exit_min_margin=Decimal("-0.05"),
+        entry_max_entropy=Decimal("0.90"),
+        exit_max_entropy=Decimal("0.95"),
+        max_model_disagreement=Decimal("0.20"),
+    )
+    phase_decision = decide_market_phase(
+        phase_prediction,
+        features=layer2_features,
+        policy=layer2_policy,
     )
     return Layer3EntryContext(
         assessment=assessment,
@@ -210,6 +227,15 @@ def make_context(
         now_utc=START + timedelta(seconds=now_offset),
         session_close_utc=START + timedelta(seconds=session_close_offset),
     )
+
+
+
+def persist_layer2_context(config, context):
+    Layer1AssessmentStore(config).persist_assessment(context.assessment)
+    Layer2FeatureVectorStore(config).persist(
+        build_layer2_feature_vector(context.assessment)
+    )
+    Layer2PhaseStore(config).persist(context.phase_decision)
 
 
 def make_policy():
@@ -821,8 +847,7 @@ def test_layer3_decision_store_persists_proposals_with_layer1_layer2_lineage():
     config = ConfigStore("sqlite:///:memory:")
     config.initialize()
     try:
-        Layer1AssessmentStore(config).persist_assessment(context.assessment)
-        Layer2PhaseStore(config).persist(context.phase_decision)
+        persist_layer2_context(config, context)
         feature_store = Layer3FeatureVectorStore(config)
         assert feature_store.persist(features) == "stored"
         assert feature_store.persist(features) == "existing"
