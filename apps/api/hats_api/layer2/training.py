@@ -559,10 +559,35 @@ class Layer2LightGBMPredictor:
         health_check: Layer2HealthCheck | None,
         shift_detector: Layer2DistributionShiftDetector | None,
     ) -> None:
+        if not isinstance(manifest, Layer2ModelManifest):
+            raise TypeError("manifest must be a Layer2ModelManifest")
+        if manifest.model_family is not ModelFamily.LIGHTGBM:
+            raise Layer2TrainingError("manifest is not a LightGBM model")
+        if not callable(getattr(model, "predict_proba", None)):
+            raise Layer2TrainingError("model must expose predict_proba")
+        if (
+            len(feature_order) != manifest.feature_count
+            or len(set(feature_order)) != manifest.feature_count
+            or any(not isinstance(key, str) or not key for key in feature_order)
+        ):
+            raise Layer2TrainingError("feature order does not match the model manifest")
+        if (
+            isinstance(temperature, bool)
+            or not isinstance(temperature, (int, float))
+            or not math.isfinite(temperature)
+            or temperature <= 0
+        ):
+            raise Layer2TrainingError("calibration temperature must be finite and positive")
+        if health_check is not None and not callable(health_check):
+            raise TypeError("health_check must be callable or None")
+        if shift_detector is not None and not callable(shift_detector):
+            raise TypeError("shift_detector must be callable or None")
+        if tuple(int(value) for value in model.classes_) != tuple(range(len(MarketPhase))):
+            raise Layer2TrainingError("model class order is incompatible with Layer 2")
         self.manifest = manifest
         self._model = model
         self._feature_order = feature_order
-        self._temperature = temperature
+        self._temperature = float(temperature)
         self._health_check = health_check
         self._shift_detector = shift_detector
 
