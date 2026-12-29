@@ -536,6 +536,7 @@ def train_layer2_lightgbm(
         label_method=label_method,
         label_version=label_version,
         label_policy_digest=split.train[0].label.label_policy_digest,
+        target_window_bars=split.train[0].label.target_window_bars,
         calibration_version=calibration_version,
         training_data_digest=train_digest,
         validation_data_digest=validation_digest,
@@ -765,6 +766,7 @@ def load_layer2_evaluation_report(
         or report.get("label_method") != manifest.label_method
         or report.get("label_version") != manifest.label_version
         or report.get("label_policy_digest") != manifest.label_policy_digest
+        or report.get("target_window_bars") != manifest.target_window_bars
         or report.get("sample_count") != manifest.test_sample_count
     ):
         raise Layer2TrainingError("evaluation report provenance does not match manifest")
