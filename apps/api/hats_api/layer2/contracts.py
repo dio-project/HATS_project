@@ -291,11 +291,11 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
     model_id: str = Field(min_length=1, max_length=100)
     model_version: str = Field(min_length=1, max_length=100)
     artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    calibration_version: str = Field(min_length=1, max_length=100)
-    decision_policy_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
-    probabilities: Mapping[MarketPhase, Decimal]
-    model_healthy: bool
-    distribution_shift_detected: bool
+    calibration_version: str | None = Field(default=None, min_length=1, max_length=100)
+    decision_policy_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    probabilities: Mapping[MarketPhase, Decimal] | None = None
+    model_healthy: bool | None = None
+    distribution_shift_detected: bool | None = None
     previous_decision_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     previous_published_phase: MarketPhase | None = None
     candidate_phase: MarketPhase
@@ -328,7 +328,9 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
     def validate_decision_probabilities(
         cls,
         values: Mapping[MarketPhase, Decimal],
-    ) -> Mapping[MarketPhase, Decimal]:
+    ) -> Mapping[MarketPhase, Decimal] | None:
+        if values is None:
+            return None
         if not isinstance(values, Mapping):
             raise ValueError("decision probabilities must be a mapping")
         copied: dict[MarketPhase, Decimal] = {}
@@ -352,8 +354,8 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
 
     @field_validator("model_healthy", "distribution_shift_detected", mode="before")
     @classmethod
-    def validate_decision_health_flags(cls, value: bool) -> bool:
-        if not isinstance(value, bool):
+    def validate_decision_health_flags(cls, value: bool | None) -> bool | None:
+        if value is not None and not isinstance(value, bool):
             raise ValueError("decision health and shift flags must be boolean")
         return value
 
@@ -378,6 +380,19 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
     def validate_decision(self) -> Layer2PhaseDecision:
         if self.available_at_utc < self.reference_time_utc:
             raise ValueError("decision cannot be available before its reference time")
+        audit_fields = (
+            self.calibration_version,
+            self.decision_policy_digest,
+            self.probabilities,
+            self.model_healthy,
+            self.distribution_shift_detected,
+        )
+        if any(value is None for value in audit_fields) and not all(
+            value is None for value in audit_fields
+        ):
+            raise ValueError("decision prediction provenance must be complete or entirely legacy")
+        if self.previous_decision_id is not None and self.previous_published_phase is None:
+            raise ValueError("previous decision ID requires a previous published phase")
         if self.status is PhaseDecisionStatus.PUBLISHED:
             if self.published_phase is None or self.published_phase is MarketPhase.UNRESOLVED:
                 raise ValueError("published decisions require a resolved market phase")
