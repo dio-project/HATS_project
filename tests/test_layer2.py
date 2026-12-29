@@ -1022,7 +1022,7 @@ def test_layer2_manifest_registry_enforces_append_only_lifecycle():
         )
         shadow = transition_manifest(candidate, Layer2ModelState.SHADOW)
         approved = transition_manifest(
-            candidate,
+            shadow,
             Layer2ModelState.APPROVED,
             approved_at=START + timedelta(days=7),
         )
@@ -1054,8 +1054,9 @@ def test_layer2_manifest_registry_keeps_previous_approved_version_live():
             state=Layer2ModelState.CANDIDATE,
             approved_at_utc=None,
         )
+        shadow_one = transition_manifest(version_one, Layer2ModelState.SHADOW)
         approved_one = transition_manifest(
-            version_one,
+            shadow_one,
             Layer2ModelState.APPROVED,
             approved_at=START + timedelta(days=7),
         )
