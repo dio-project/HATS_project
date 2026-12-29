@@ -137,19 +137,19 @@ class Layer4RiskStore:
                 )
             if authorization is not None and (
                 decision.status is not Layer4RiskStatus.AUTHORIZED
-                    or decision.intraday_close_decision.block_new_entries
-                    or authorization.proposal_id != proposal.proposal_id
-                    or authorization.account_snapshot_id != decision.account_snapshot_id
-                    or authorization.policy_version != decision.policy_version
-                    or authorization.risk_evidence_digest != decision.evidence.digest()
-                    or authorization.created_at_utc != decision.evaluated_at_utc
-                    or authorization.symbol != proposal.symbol
-                    or authorization.side is not proposal.side
-                    or authorization.limit_price != proposal.limit_price
-                    or authorization.tick_size != proposal.tick_size
-                    or authorization.created_at_utc < proposal.created_at_utc
-                    or authorization.created_at_utc >= proposal.expires_at_utc
-                    or authorization.expires_at_utc > proposal.expires_at_utc
+                or decision.intraday_close_decision.block_new_entries
+                or authorization.proposal_id != proposal.proposal_id
+                or authorization.account_snapshot_id != decision.account_snapshot_id
+                or authorization.policy_version != decision.policy_version
+                or authorization.risk_evidence_digest != decision.evidence.digest()
+                or authorization.created_at_utc != decision.evaluated_at_utc
+                or authorization.symbol != proposal.symbol
+                or authorization.side is not proposal.side
+                or authorization.limit_price != proposal.limit_price
+                or authorization.tick_size != proposal.tick_size
+                or authorization.created_at_utc < proposal.created_at_utc
+                or authorization.created_at_utc >= proposal.expires_at_utc
+                or authorization.expires_at_utc > proposal.expires_at_utc
                 or authorization.session_close_utc != proposal.session_close_utc
             ):
                 raise Layer4PersistenceError(
