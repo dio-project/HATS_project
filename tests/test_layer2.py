@@ -945,6 +945,27 @@ def test_forward_path_measurement_rejects_gaps_and_future_boundary_leakage():
 
 
 
+def test_forward_path_measurement_rejects_session_close_crossing():
+    bars = (
+        make_bar(0, 100, 101, 99, 100.5),
+        make_bar(1, 100.5, 102, 100, 101.5),
+        make_bar(2, 101.5, 103, 101, 102.5),
+        make_bar(3, 102.5, 104, 102, 103.5),
+    )
+    with pytest.raises(Layer2OutcomeError, match="configured session close"):
+        measure_forward_outcome(
+            symbol="EURUSD",
+            source_assessment_id="l1-assessment-0",
+            reference_time_utc=START,
+            trend_direction=DirectionClass.BULLISH,
+            future_bars=bars,
+            expected_interval=timedelta(hours=1),
+            atr_at_reference=Decimal(1),
+            reference_context_available_at_utc=START,
+            session_close_time_utc=START + timedelta(hours=3),
+        )
+
+
 def test_forward_path_measurement_rejects_non_1h_label_candles():
     bars = (
         make_bar(0, 100, 101, 99, 100.5),
