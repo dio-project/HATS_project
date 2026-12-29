@@ -92,7 +92,7 @@ def test_temperature_fitting_uses_only_supplied_validation_probabilities():
         (0.04, 0.10, 0.03, 0.02, 0.80, 0.01),
         (0.04, 0.10, 0.03, 0.02, 0.01, 0.80),
     )
-    labels = (0, 1, 2, 3, 4, 5)
+    labels = (0, 0, 2, 2, 5, 5)
 
     temperature = _fit_temperature(
         rows,
