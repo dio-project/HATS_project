@@ -8,7 +8,6 @@ from sqlalchemy import ForeignKey, Index, Integer, String, Text, UniqueConstrain
 from sqlalchemy.orm import Mapped, mapped_column
 
 from hats_api.layer3.contracts import Layer3Decision, Layer3DecisionStatus
-from hats_api.oms.lifecycle import OrderExecution, OrderExecutionState
 from hats_api.layer3.persistence import Layer3DecisionRecord
 from hats_api.layer4.persistence import (
     Layer4AuthorizationRecord,
@@ -19,6 +18,7 @@ from hats_api.layer4.risk import (
     Layer4RiskDecision,
     Layer4RiskStatus,
 )
+from hats_api.oms.lifecycle import OrderExecution, OrderExecutionState
 from hats_api.storage import Base, ConfigStore, utc_now
 
 
