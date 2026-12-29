@@ -208,7 +208,6 @@ class Layer2PhaseStore:
                     Layer2PhaseDecisionRecord.symbol == normalized_symbol,
                     Layer2PhaseDecisionRecord.model_id == model_id.strip(),
                     Layer2PhaseDecisionRecord.model_version == model_version.strip(),
-                    Layer2PhaseDecisionRecord.artifact_sha256 == artifact_sha256,
                     Layer2PhaseDecisionRecord.reference_time_utc
                     < reference_time_utc.astimezone(UTC).isoformat(),
                 )
