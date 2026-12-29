@@ -228,6 +228,8 @@ class Layer3Store:
         """Persist a lifecycle within Layer 4's receipt-consumption transaction."""
         if not isinstance(session, Session):
             raise TypeError("session must be a SQLAlchemy Session")
+        if session.get_bind() is not self.store.engine:
+            raise ValueError("session must use this Layer 3 store's database engine")
         if (
             not isinstance(client_order_id, str)
             or not client_order_id.strip()
