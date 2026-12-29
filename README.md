@@ -7,11 +7,12 @@ HATS is a modular, paper-first intraday FX system under development. The foundat
 - Predictive Layer 1 (environment), Layer 2 (phase), and Layer 3 (entry proposal).
 - Layer 4 is deterministic risk authorization with absolute veto authority.
 - News feeds, economic-event calendars, news sentiment, and news-driven trading controls are excluded from HATS.
-- Paper mode by default. Canonical candle ingestion and persistence are implemented, but no live OHLCV provider or broker adapter is active.
-- Execution timeframe is 1H; HATS is intraday-only and must not carry positions into the next broker trading day. Layer 4 enforces a broker/instrument-specific pre-close cutoff, cancels pending entries, closes open positions, and reconciles broker state.
-- Entry orders are limit-only; an unfilled entry expires. No market-order fallback. Protective stop/exit mechanisms are distinct from entry type. Daily-close exit order/fallback semantics remain a separate design decision and must satisfy the no-overnight invariant.
-- Layer settings are editable in the frontend, validated by the backend, and activated only after review and explicit confirmation.
-- Active configuration, version snapshots, pending drafts, audit records, market candles and market-data quality records are stored in a database. SQLite is the local default; PostgreSQL is supported.
+- Paper mode by default. Canonical candle/quote ingestion and persistence are implemented, but no live market-data provider or broker adapter is active.
+- Execution timeframe is 1H; HATS is intraday-only and must not carry positions into the next broker trading day. The broker-session close guard uses a 90-minute pre-close cutoff and emits entry-cancel/position-close intents. These intents are not operational until an OMS dispatcher and broker adapter are connected.
+- Entry orders are limit-only; unfilled entries expire. Market-order fallback is prohibited for entries. Layer 4 independently plans reduce-only marketable-limit IOC routine exits and market IOC emergency exits; protective orders must remain active until broker-confirmed flatness. Exit plans are not yet dispatched.
+- Layer 4 contains deterministic risk authorization, single-use persisted receipts, transactional receipt-to-lifecycle creation, versioned manual blackout configuration, and explicit configuration freshness checks. The manual blackout schedule is the only event restriction source; no external news/calendar service is included.
+- Layer 4 risk thresholds are loaded from mandatory deployment environment settings. The frontend configuration plane is not yet wired to the Layer 4 risk engine, and frontend configuration changes must not be treated as active trading-risk policy.
+- Active configuration, version snapshots, pending drafts, audit records, market candles/quotes, Layer 1 feature batches, Layer 2 assessments, Layer 3 proposals/order lifecycles and Layer 4 authorization/blackout records are stored in a database. SQLite is the local default; PostgreSQL is supported.
 
 ## Run in Codespaces or locally
 
@@ -31,7 +32,7 @@ Open forwarded port 5173. The API runs on port 8000; Vite proxies API requests t
 
 By default, local development uses .hats/hats.db. Set HATS_DATABASE_URL to override the database URL. For PostgreSQL, install the project dependencies and set a URL such as postgresql+psycopg://user:password@host:5432/hats. Do not commit credentials or database files.
 
-The initial risk values (1% default trade risk, 0.5% drawdown throttle, 2% daily equity loss lockout, 5% rolling drawdown trigger) are provisional defaults, not validated trading recommendations. Codespaces is a development environment, not a live execution host.
+The frontend's initial risk values (including 1% default trade risk, 0.5% drawdown throttle and 2% daily equity loss lockout) are provisional configuration values, not the active Layer 4 policy and not validated trading recommendations. The Layer 4 engine requires its own explicit deployment thresholds and is not yet wired into the runtime authorization path. Codespaces is a development environment, not a live execution host.
 
 Market-data contracts and quality semantics are documented in docs/market-data.md. The Broker & Data UI reads candle, health, and quality endpoints; Overview reads system status and backend time; configuration and audit views use their respective APIs. The endpoint-to-screen mapping is documented in docs/frontend-api.md. Market data is not yet wired to Layers 1–4. Do not expose development endpoints publicly.
 
