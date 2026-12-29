@@ -332,7 +332,7 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
         if values is None:
             return None
         if not isinstance(values, Mapping):
-            raise ValueError("decision probabilities must be a mapping")
+            raise TypeError("decision probabilities must be a mapping")
         copied: dict[MarketPhase, Decimal] = {}
         for raw_phase, raw_probability in values.items():
             phase = raw_phase if isinstance(raw_phase, MarketPhase) else MarketPhase(raw_phase)
@@ -342,7 +342,7 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
             if isinstance(probability, str):
                 probability = Decimal(probability)
             if isinstance(probability, (bool, float)) or not isinstance(probability, Decimal):
-                raise ValueError("decision probabilities must be Decimal")
+                raise TypeError("decision probabilities must be Decimal")
             if not probability.is_finite() or not Decimal(0) <= probability <= Decimal(1):
                 raise ValueError("decision probabilities must be finite and within [0, 1]")
             copied[phase] = probability
@@ -418,9 +418,11 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
             ) / Decimal(len(MarketPhase)).ln()
             if abs(self.normalized_entropy - expected_entropy) > Decimal("0.000001"):
                 raise ValueError("normalized entropy must match the stored probabilities")
-            if not self.model_healthy or self.distribution_shift_detected:
-                if self.status is PhaseDecisionStatus.PUBLISHED:
-                    raise ValueError("unhealthy or shifted model decisions cannot be published")
+            if (
+                (not self.model_healthy or self.distribution_shift_detected)
+                and self.status is PhaseDecisionStatus.PUBLISHED
+            ):
+                raise ValueError("unhealthy or shifted model decisions cannot be published")
             if (
                 self.published_phase is not None
                 and self.published_phase is not self.candidate_phase
@@ -464,7 +466,7 @@ class Layer2PhaseLabel(ImmutableLayer2Model):
         except json.JSONDecodeError as exc:
             raise ValueError("outcome_json must be valid JSON") from exc
         if not isinstance(payload, dict):
-            raise ValueError("outcome_json must contain an object")
+            raise TypeError("outcome_json must contain an object")
         canonical = json.dumps(
             payload,
             sort_keys=True,
