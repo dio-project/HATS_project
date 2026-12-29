@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 from datetime import UTC, datetime
-from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_FLOOR
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
