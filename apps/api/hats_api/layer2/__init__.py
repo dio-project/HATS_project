@@ -15,7 +15,23 @@ from hats_api.layer2.dataset import (
     Layer2SplitPolicy,
     split_layer2_dataset,
 )
-from hats_api.layer2.decision import Layer2DecisionError, decide_market_phase
+from hats_api.layer2.decision import (
+    Layer2DecisionError,
+    decide_market_phase,
+    layer2_decision_policy_digest,
+)
+from hats_api.layer2.feature_persistence import (
+    Layer2FeaturePersistenceConflict,
+    Layer2FeaturePersistenceError,
+    Layer2FeatureSourceNotFound,
+    Layer2FeatureVectorStore,
+)
+from hats_api.layer2.service import (
+    Layer2InferenceService,
+    Layer2ProcessingError,
+    Layer2ProcessingResult,
+    Layer2ProcessingStatus,
+)
 from hats_api.layer2.evaluation import (
     Layer2EvaluationError,
     Layer2EvaluationReport,
@@ -66,8 +82,13 @@ __all__ = [
     "Layer2EvaluationError",
     "Layer2EvaluationReport",
     "Layer2EvaluationSample",
+    "Layer2FeaturePersistenceConflict",
+    "Layer2FeaturePersistenceError",
     "Layer2FeatureProjectionError",
+    "Layer2FeatureSourceNotFound",
     "Layer2FeatureVector",
+    "Layer2FeatureVectorStore",
+    "Layer2InferenceService",
     "Layer2ForwardLabelPolicy",
     "Layer2ForwardOutcome",
     "Layer2LabelingError",
@@ -86,6 +107,9 @@ __all__ = [
     "Layer2PhasePrediction",
     "Layer2PhaseStore",
     "Layer2Predictor",
+    "Layer2ProcessingError",
+    "Layer2ProcessingResult",
+    "Layer2ProcessingStatus",
     "Layer2SplitPolicy",
     "Layer2TrainingDataError",
     "Layer2TrainingSample",
@@ -94,6 +118,7 @@ __all__ = [
     "build_layer2_feature_vector",
     "build_layer2_training_sample",
     "decide_market_phase",
+    "layer2_decision_policy_digest",
     "evaluate_layer2_predictions",
     "infer_market_phase",
     "label_forward_outcome",
