@@ -790,6 +790,10 @@ def evaluate_open_position_guard(
     if close_decision.escalation.value == "session_schedule_unavailable":
         manual = True
 
+    close_deadline = close_decision.close_deadline_utc
+    if daily_limit_reached and close_position_ids:
+        close_deadline = now
+
     return Layer4PositionGuardDecision(
         halt_new_entries=close_decision.block_new_entries or bool(reasons),
         force_flatten=bool(close_position_ids),
@@ -797,7 +801,7 @@ def evaluate_open_position_guard(
         cancel_pending_entry_ids=tuple(sorted(cancel_entry_ids)),
         close_position_ids=tuple(sorted(close_position_ids)),
         reconcile_required=close_decision.reconcile_required or count_mismatch,
-        close_deadline_utc=close_decision.close_deadline_utc,
+        close_deadline_utc=close_deadline,
         intraday_status=close_decision.status,
         reasons=tuple(dict.fromkeys(reasons)),
     )
