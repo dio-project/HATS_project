@@ -119,12 +119,10 @@ class Layer2InferenceService:
                 decision=existing,
             )
 
-        previous = self.decisions.get_latest_decision_for_policy(
+        previous = self.decisions.get_latest_decision_for_model(
             symbol=assessment.symbol,
             model_id=manifest.model_id,
             model_version=manifest.model_version,
-            artifact_sha256=manifest.artifact_sha256,
-            decision_policy_digest=policy_digest,
         )
         if (
             previous is not None
@@ -133,9 +131,14 @@ class Layer2InferenceService:
             raise Layer2OutOfOrderAssessment(
                 "Layer 2 assessments must be processed in strictly increasing reference-time order"
             )
+        if previous is not None and previous.artifact_sha256 != manifest.artifact_sha256:
+            raise Layer2ProcessingError(
+                "an immutable model version resolved to multiple artifact digests"
+            )
         previous_phase = (
             previous.published_phase
             if previous is not None
+            and previous.decision_policy_digest == policy_digest
             and previous.status.value == "published"
             else None
         )
