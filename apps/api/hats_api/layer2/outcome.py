@@ -33,6 +33,7 @@ def measure_forward_outcome(
     expected_interval: timedelta,
     atr_at_reference: Decimal,
     reference_context_available_at_utc: datetime,
+    session_close_time_utc: datetime,
     prior_range_high: Decimal | None = None,
     prior_range_low: Decimal | None = None,
     prior_structure_invalidation: Decimal | None = None,
@@ -65,6 +66,15 @@ def measure_forward_outcome(
             "reference context availability must be timezone-aware"
         )
     context_available = reference_context_available_at_utc.astimezone(UTC)
+    if (
+        not isinstance(session_close_time_utc, datetime)
+        or session_close_time_utc.tzinfo is None
+        or session_close_time_utc.utcoffset() is None
+    ):
+        raise Layer2OutcomeError("session_close_time_utc must be timezone-aware")
+    session_close = session_close_time_utc.astimezone(UTC)
+    if session_close <= reference:
+        raise Layer2OutcomeError("session close must follow the input reference time")
     if context_available > reference:
         raise Layer2OutcomeError(
             "ATR and structural reference context must be available by the input reference time"
@@ -197,6 +207,7 @@ def measure_forward_outcome(
         source_assessment_id=source_assessment_id,
         reference_time_utc=reference,
         reference_context_available_at_utc=context_available,
+        session_close_time_utc=session_close,
         target_end_time_utc=bars[-1].close_time_utc,
         target_bar_count=len(bars),
         atr_at_reference=atr,
