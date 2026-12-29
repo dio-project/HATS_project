@@ -491,10 +491,10 @@ class Layer2PhaseLabel(ImmutableLayer2Model):
         outcome = json.loads(self.outcome_json)
         try:
             outcome_reference = datetime.fromisoformat(
-                str(outcome["reference_time_utc"]).replace("Z", "+00:00")
+                str(outcome["reference_time_utc"])
             ).astimezone(UTC)
             outcome_end = datetime.fromisoformat(
-                str(outcome["target_end_time_utc"]).replace("Z", "+00:00")
+                str(outcome["target_end_time_utc"])
             ).astimezone(UTC)
         except (KeyError, ValueError) as exc:
             raise ValueError("outcome_json lacks valid target identity timestamps") from exc
