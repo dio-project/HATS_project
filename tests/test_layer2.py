@@ -77,6 +77,7 @@ from hats_api.layer2.persistence import (
     Layer2PersistenceConflict,
     Layer2PhaseStore,
 )
+from hats_api.layer2.training import Layer2LightGBMPredictor
 from hats_api.layer2.training_data import build_layer2_training_sample
 from hats_api.storage import ConfigStore
 
@@ -936,6 +937,58 @@ class FakeLayer2Predictor:
 
     def predict(self, features):
         return make_prediction(features)
+
+
+class FakeLightGBMModel:
+    classes_ = tuple(range(len(MarketPhase)))
+
+    def predict_proba(self, rows):
+        return [[0.05, 0.85, 0.03, 0.03, 0.02, 0.02] for _ in rows]
+
+
+def test_layer2_lightgbm_adapter_fails_closed_without_health_and_shift_monitors():
+    features = build_layer2_feature_vector(make_assessment())
+    predictor = Layer2LightGBMPredictor(
+        manifest=make_model_manifest(),
+        model=FakeLightGBMModel(),
+        feature_order=tuple(sorted(features.values)),
+        temperature=1.0,
+        health_check=None,
+        shift_detector=None,
+    )
+
+    prediction = predictor.predict(features)
+
+    assert prediction.model_healthy is False
+    assert prediction.distribution_shift_detected is True
+    decision = infer_market_phase(
+        features,
+        predictor=predictor,
+        policy=make_policy(),
+    )
+    assert decision.status is PhaseDecisionStatus.ABSTAINED
+    assert decision.published_phase is None
+
+
+def test_layer2_lightgbm_adapter_publishes_only_with_explicit_monitors():
+    features = build_layer2_feature_vector(make_assessment())
+    predictor = Layer2LightGBMPredictor(
+        manifest=make_model_manifest(),
+        model=FakeLightGBMModel(),
+        feature_order=tuple(sorted(features.values)),
+        temperature=1.0,
+        health_check=lambda: True,
+        shift_detector=lambda _: False,
+    )
+
+    decision = infer_market_phase(
+        features,
+        predictor=predictor,
+        policy=make_policy(),
+    )
+
+    assert decision.status is PhaseDecisionStatus.PUBLISHED
+    assert decision.published_phase is MarketPhase.TREND_PULLBACK
 
 
 def test_layer2_inference_requires_approved_compatible_model_manifest():
