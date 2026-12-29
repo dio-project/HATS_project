@@ -6,6 +6,7 @@ import json
 import re
 
 from sqlalchemy import ForeignKey, Index, String, Text, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
 from hats_api.layer1.persistence import Layer1AssessmentRecord
@@ -37,6 +38,22 @@ class Layer2PhaseDecisionRecord(Base):
             "ix_layer2_phase_source_assessment",
             "source_assessment_id",
         ),
+        Index(
+            "uq_layer2_phase_assessment_model_policy",
+            "source_assessment_id",
+            "model_id",
+            "model_version",
+            "artifact_sha256",
+            "decision_policy_digest",
+            unique=True,
+        ),
+        Index(
+            "ix_layer2_phase_model_reference",
+            "model_id",
+            "model_version",
+            "artifact_sha256",
+            "reference_time_utc",
+        ),
     )
 
     decision_id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -51,6 +68,10 @@ class Layer2PhaseDecisionRecord(Base):
     published_phase: Mapped[str | None] = mapped_column(String(32), nullable=True)
     model_id: Mapped[str] = mapped_column(String(100), nullable=False)
     model_version: Mapped[str] = mapped_column(String(100), nullable=False)
+    artifact_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    feature_vector_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    calibration_version: Mapped[str] = mapped_column(String(100), nullable=False)
+    decision_policy_digest: Mapped[str] = mapped_column(String(64), nullable=False)
     payload_json: Mapped[str] = mapped_column(Text, nullable=False)
     payload_digest: Mapped[str] = mapped_column(String(64), nullable=False)
     persisted_at_utc: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -98,10 +119,23 @@ class Layer2PhaseStore:
                     "Layer 2 decision identity/timestamps do not match its Layer 1 source"
                 )
             existing = session.get(Layer2PhaseDecisionRecord, decision.decision_id)
+            if existing is None:
+                existing = session.scalar(
+                    select(Layer2PhaseDecisionRecord).where(
+                        Layer2PhaseDecisionRecord.source_assessment_id
+                        == decision.source_assessment_id,
+                        Layer2PhaseDecisionRecord.model_id == decision.model_id,
+                        Layer2PhaseDecisionRecord.model_version == decision.model_version,
+                        Layer2PhaseDecisionRecord.artifact_sha256
+                        == decision.artifact_sha256,
+                        Layer2PhaseDecisionRecord.decision_policy_digest
+                        == decision.decision_policy_digest,
+                    )
+                )
             if existing is not None:
                 if existing.payload_digest != digest:
                     raise Layer2PersistenceConflict(
-                        f"Decision ID {decision.decision_id} has a different payload"
+                        "The same assessment/model/policy identity produced a different decision"
                     )
                 return "existing"
             session.add(
@@ -119,6 +153,10 @@ class Layer2PhaseStore:
                     ),
                     model_id=decision.model_id,
                     model_version=decision.model_version,
+                    artifact_sha256=decision.artifact_sha256,
+                    feature_vector_id=decision.feature_vector_id,
+                    calibration_version=decision.calibration_version,
+                    decision_policy_digest=decision.decision_policy_digest,
                     payload_json=payload_json,
                     payload_digest=digest,
                     persisted_at_utc=utc_now().isoformat(),
@@ -162,3 +200,89 @@ class Layer2PhaseStore:
             Layer2PhaseDecision.model_validate_json(record.payload_json)
             for record in reversed(records)
         ]
+
+    def get_previous_decision(
+        self,
+        *,
+        symbol: str,
+        reference_time_utc,
+        model_id: str,
+        model_version: str,
+        artifact_sha256: str,
+    ) -> Layer2PhaseDecision | None:
+        """Return the immediately preceding decision for this exact model artifact."""
+        normalized_symbol = symbol.strip().upper() if isinstance(symbol, str) else ""
+        if not re.fullmatch(r"[A-Z0-9._-]{3,20}", normalized_symbol):
+            raise ValueError("symbol must be a normalized instrument identifier")
+        if not isinstance(reference_time_utc, datetime) or reference_time_utc.tzinfo is None:
+            raise ValueError("reference_time_utc must be timezone-aware")
+        if not isinstance(model_id, str) or not model_id.strip():
+            raise ValueError("model_id must be a non-empty string")
+        if not isinstance(model_version, str) or not model_version.strip():
+            raise ValueError("model_version must be a non-empty string")
+        if not re.fullmatch(r"[0-9a-f]{64}", artifact_sha256):
+            raise ValueError("artifact_sha256 must be a SHA-256 hex digest")
+        with self.store.session() as session:
+            record = session.scalar(
+                select(Layer2PhaseDecisionRecord)
+                .where(
+                    Layer2PhaseDecisionRecord.symbol == normalized_symbol,
+                    Layer2PhaseDecisionRecord.model_id == model_id.strip(),
+                    Layer2PhaseDecisionRecord.model_version == model_version.strip(),
+                    Layer2PhaseDecisionRecord.artifact_sha256 == artifact_sha256,
+                    Layer2PhaseDecisionRecord.reference_time_utc
+                    < reference_time_utc.astimezone(UTC).isoformat(),
+                )
+                .order_by(
+                    Layer2PhaseDecisionRecord.reference_time_utc.desc(),
+                    Layer2PhaseDecisionRecord.persisted_at_utc.desc(),
+                )
+                .limit(1)
+            )
+        return (
+            Layer2PhaseDecision.model_validate_json(record.payload_json)
+            if record is not None
+            else None
+        )
+
+    def get_for_assessment(
+        self,
+        *,
+        source_assessment_id: str,
+        model_id: str,
+        model_version: str,
+        artifact_sha256: str,
+        decision_policy_digest: str,
+    ) -> Layer2PhaseDecision | None:
+        """Find an immutable result for an already processed assessment/model/policy."""
+        if not isinstance(source_assessment_id, str) or not source_assessment_id.strip():
+            raise ValueError("source_assessment_id must be a non-empty string")
+        for name, value in (
+            ("model_id", model_id),
+            ("model_version", model_version),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+        for name, value in (
+            ("artifact_sha256", artifact_sha256),
+            ("decision_policy_digest", decision_policy_digest),
+        ):
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                raise ValueError(f"{name} must be a SHA-256 hex digest")
+        with self.store.session() as session:
+            record = session.scalar(
+                select(Layer2PhaseDecisionRecord).where(
+                    Layer2PhaseDecisionRecord.source_assessment_id
+                    == source_assessment_id.strip(),
+                    Layer2PhaseDecisionRecord.model_id == model_id.strip(),
+                    Layer2PhaseDecisionRecord.model_version == model_version.strip(),
+                    Layer2PhaseDecisionRecord.artifact_sha256 == artifact_sha256,
+                    Layer2PhaseDecisionRecord.decision_policy_digest
+                    == decision_policy_digest,
+                )
+            )
+        return (
+            Layer2PhaseDecision.model_validate_json(record.payload_json)
+            if record is not None
+            else None
+        )
