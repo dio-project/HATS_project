@@ -191,6 +191,7 @@ def make_sample(index, horizon=timedelta(minutes=30)):
         source_assessment_id=features.source_assessment_id,
         reference_time_utc=reference,
         target_end_time_utc=reference + horizon,
+        target_window_bars=4,
         phase=MarketPhase.TREND_PULLBACK,
         method="forward-path-outcome",
         version="v1",
@@ -405,6 +406,7 @@ def test_layer2_persistence_rejects_missing_layer1_assessment():
 def make_label_policy():
     return Layer2ForwardLabelPolicy(
         version="forward-outcome-v1",
+        target_window_bars=4,
         reversal_min_move_atr=Decimal("1.0"),
         reversal_min_efficiency=Decimal("0.55"),
         breakout_min_move_atr=Decimal("1.2"),
