@@ -11,7 +11,7 @@ from hats_api.layer2.contracts import (
     MarketPhase,
     PhaseDecisionStatus,
 )
-from hats_api.layer2.decision import decide_market_phase
+from hats_api.layer2.decision import decide_market_phase, layer2_phase_decision_id
 from hats_api.layer2.manifest import (
     Layer2ModelManifest,
     Layer2ModelState,
@@ -63,11 +63,18 @@ def infer_market_phase(
         previous_published_phase=previous_published_phase,
     )
     if manifest.state is Layer2ModelState.SHADOW:
-        values = decision.model_dump()
-        values["status"] = PhaseDecisionStatus.ABSTAINED
+        values = decision.model_dump(mode="json")
+        values["status"] = PhaseDecisionStatus.ABSTAINED.value
         values["published_phase"] = None
-        values["reasons"] = tuple(
+        values["reasons"] = list(
             dict.fromkeys((*decision.reasons, "shadow_model_non_executable"))
         )
-        return Layer2PhaseDecision(**values)
+        values["decision_id"] = layer2_phase_decision_id(
+            {
+                key: value
+                for key, value in values.items()
+                if key != "decision_id"
+            }
+        )
+        return Layer2PhaseDecision.model_validate(values)
     return decision
