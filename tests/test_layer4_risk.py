@@ -17,7 +17,6 @@ from hats_api.layer4.risk import (
     Layer4AccountSnapshot,
     Layer4InstrumentSpec,
     Layer4MarketSnapshot,
-    Layer4RiskDecision,
     Layer4RiskPolicy,
     Layer4RiskStatus,
     Layer4VetoReason,
