@@ -909,8 +909,7 @@ def test_oms_event_store_persists_monotonic_append_only_snapshots():
     config = ConfigStore("sqlite:///:memory:")
     config.initialize()
     try:
-        Layer1AssessmentStore(config).persist_assessment(context.assessment)
-        Layer2PhaseStore(config).persist(context.phase_decision)
+        persist_layer2_context(config, context)
         Layer3FeatureVectorStore(config).persist(features)
         Layer3DecisionStore(config).persist(decision)
         risk_store = Layer4RiskStore(config)
@@ -1111,8 +1110,7 @@ def test_layer3_inference_service_persists_features_before_decisions():
     config = ConfigStore("sqlite:///:memory:")
     config.initialize()
     try:
-        Layer1AssessmentStore(config).persist_assessment(context.assessment)
-        Layer2PhaseStore(config).persist(context.phase_decision)
+        persist_layer2_context(config, context)
         service = Layer3InferenceService(
             predictor=FakeLayer3Predictor(make_model_manifest()),
             policy=make_policy(),
@@ -1148,8 +1146,7 @@ def test_oms_rejects_execution_without_persisted_layer4_authorization():
     config = ConfigStore("sqlite:///:memory:")
     config.initialize()
     try:
-        Layer1AssessmentStore(config).persist_assessment(context.assessment)
-        Layer2PhaseStore(config).persist(context.phase_decision)
+        persist_layer2_context(config, context)
         Layer3FeatureVectorStore(config).persist(features)
         Layer3DecisionStore(config).persist(decision)
         authorization = make_authorization(
