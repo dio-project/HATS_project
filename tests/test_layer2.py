@@ -62,12 +62,6 @@ from hats_api.layer2.labeling import (
     label_forward_outcome,
     layer2_label_policy_digest,
 )
-from hats_api.layer2.service import (
-    Layer2InferenceService,
-    Layer2OutOfOrderAssessment,
-    Layer2ProcessingError,
-    Layer2ProcessingStatus,
-)
 from hats_api.layer2.manifest import (
     Layer2ModelCompatibilityError,
     Layer2ModelManifest,
@@ -83,6 +77,12 @@ from hats_api.layer2.persistence import (
     Layer2PersistenceConflict,
     Layer2PersistenceError,
     Layer2PhaseStore,
+)
+from hats_api.layer2.service import (
+    Layer2InferenceService,
+    Layer2OutOfOrderAssessment,
+    Layer2ProcessingError,
+    Layer2ProcessingStatus,
 )
 from hats_api.layer2.training import Layer2LightGBMPredictor
 from hats_api.layer2.training_data import build_layer2_training_sample
