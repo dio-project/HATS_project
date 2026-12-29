@@ -41,6 +41,7 @@ class Layer2ModelManifest(BaseModel):
     layer1_feature_set_version: str = Field(min_length=1, max_length=40)
     label_method: str = Field(min_length=1, max_length=80)
     label_version: str = Field(min_length=1, max_length=40)
+    label_policy_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     calibration_version: str = Field(min_length=1, max_length=100)
     training_data_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     validation_data_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
