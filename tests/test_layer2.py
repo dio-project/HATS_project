@@ -1019,6 +1019,7 @@ def make_model_manifest(**overrides):
         "label_method": "forward-outcome",
         "label_version": "v1",
         "label_policy_digest": "b" * 64,
+        "target_window_bars": 4,
         "calibration_version": "cal-v1",
         "training_data_digest": "1" * 64,
         "validation_data_digest": "2" * 64,
