@@ -25,8 +25,13 @@ class Layer2ForwardOutcome(BaseModel):
     symbol: str = Field(min_length=3, max_length=20)
     source_assessment_id: str = Field(min_length=1, max_length=160)
     reference_time_utc: datetime
+    reference_context_available_at_utc: datetime
     target_end_time_utc: datetime
     target_bar_count: int = Field(ge=2)
+    atr_at_reference: Decimal
+    prior_range_high: Decimal | None = None
+    prior_range_low: Decimal | None = None
+    prior_structure_invalidation: Decimal | None = None
     trend_direction: DirectionClass
     trend_aligned_net_return_atr: Decimal
     max_favorable_excursion_atr: Decimal = Field(ge=0)
@@ -46,7 +51,11 @@ class Layer2ForwardOutcome(BaseModel):
             raise ValueError("symbol must be a normalized instrument identifier")
         return normalized
 
-    @field_validator("reference_time_utc", "target_end_time_utc")
+    @field_validator(
+        "reference_time_utc",
+        "reference_context_available_at_utc",
+        "target_end_time_utc",
+    )
     @classmethod
     def validate_timestamps(cls, value: datetime) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
@@ -61,6 +70,7 @@ class Layer2ForwardOutcome(BaseModel):
         return value
 
     @field_validator(
+        "atr_at_reference",
         "trend_aligned_net_return_atr",
         "max_favorable_excursion_atr",
         "max_adverse_excursion_atr",
@@ -87,10 +97,37 @@ class Layer2ForwardOutcome(BaseModel):
             raise ValueError("confirmation flags must be boolean")  # noqa: TRY004
         return value
 
+    @field_validator(
+        "prior_range_high",
+        "prior_range_low",
+        "prior_structure_invalidation",
+        mode="before",
+    )
+    @classmethod
+    def validate_optional_reference_prices(cls, value: Decimal | None) -> Decimal | None:
+        if value is None:
+            return None
+        if isinstance(value, str):
+            value = Decimal(value)
+        if isinstance(value, (bool, float)) or not isinstance(value, Decimal):
+            raise ValueError("reference structure prices must be Decimal")
+        if not value.is_finite() or value <= 0:
+            raise ValueError("reference structure prices must be finite and positive")
+        return value
+
     @model_validator(mode="after")
     def validate_outcome(self) -> Layer2ForwardOutcome:
         if self.target_end_time_utc <= self.reference_time_utc:
             raise ValueError("forward outcome must end after its reference time")
+        if self.reference_context_available_at_utc > self.reference_time_utc:
+            raise ValueError("reference context must be available by the input reference time")
+        if (self.prior_range_high is None) != (self.prior_range_low is None):
+            raise ValueError("prior range high and low must be supplied together")
+        if (
+            self.prior_range_high is not None
+            and self.prior_range_high <= self.prior_range_low
+        ):
+            raise ValueError("prior range high must exceed prior range low")
         return self
 
 
