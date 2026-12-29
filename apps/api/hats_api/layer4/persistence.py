@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import Index, Integer, String, Text, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from hats_api.layer4.contracts import (
     Layer4RiskAuthorization,
@@ -176,6 +176,27 @@ class Layer4RiskStore:
         client_order_id: str,
         consumed_at_utc: datetime,
     ) -> Layer4RiskAuthorization:
+        with self.store.session() as session:
+            return self.consume_authorization_in_session(
+                session,
+                authorization_id,
+                authorization_sha256,
+                client_order_id=client_order_id,
+                consumed_at_utc=consumed_at_utc,
+            )
+
+    def consume_authorization_in_session(
+        self,
+        session: Session,
+        authorization_id: str,
+        authorization_sha256: str,
+        *,
+        client_order_id: str,
+        consumed_at_utc: datetime,
+    ) -> Layer4RiskAuthorization:
+        """Consume a receipt inside the caller's transaction."""
+        if not isinstance(session, Session):
+            raise TypeError("session must be a SQLAlchemy Session")
         if consumed_at_utc.tzinfo is None or consumed_at_utc.utcoffset() is None:
             raise ValueError("consumed_at_utc must be timezone-aware")
         if (
@@ -189,53 +210,48 @@ class Layer4RiskStore:
         if not re.fullmatch(r"[0-9a-f]{64}", authorization_sha256):
             raise ValueError("authorization_sha256 must be a 64-character lowercase hex digest")
         now = consumed_at_utc.astimezone(UTC)
-        with self.store.session() as session:
-            record = session.scalar(
-                select(Layer4RiskAuthorizationRecord)
-                .where(Layer4RiskAuthorizationRecord.authorization_id == authorization_id)
-                .with_for_update()
+        record = session.scalar(
+            select(Layer4RiskAuthorizationRecord)
+            .where(Layer4RiskAuthorizationRecord.authorization_id == authorization_id)
+            .with_for_update()
+        )
+        if record is None:
+            raise Layer4RiskPersistenceError("unknown risk authorization")
+        if record.authorization_sha256 != authorization_sha256:
+            raise Layer4RiskPersistenceConflict("risk authorization digest mismatch")
+        stored_authorization = Layer4RiskAuthorization.model_validate(
+            json.loads(record.payload_json)
+        )
+        _verify_authorization(stored_authorization)
+        if stored_authorization.authorization_sha256 != record.authorization_sha256:
+            raise Layer4RiskPersistenceConflict(
+                "risk authorization database digest does not match receipt payload"
             )
-            if record is None:
-                raise Layer4RiskPersistenceError("unknown risk authorization")
-            if record.authorization_sha256 != authorization_sha256:
-                raise Layer4RiskPersistenceConflict("risk authorization digest mismatch")
-            stored_authorization = Layer4RiskAuthorization.model_validate(
-                json.loads(record.payload_json)
+        if record.consumed_at_utc is not None:
+            if record.consumed_by_order_id == client_order_id:
+                return stored_authorization
+            raise Layer4RiskPersistenceConflict("risk authorization already consumed")
+        if now >= datetime.fromisoformat(record.expires_at_utc):
+            raise Layer4RiskPersistenceError("risk authorization has expired")
+        result = session.execute(
+            update(Layer4RiskAuthorizationRecord)
+            .where(
+                Layer4RiskAuthorizationRecord.authorization_id == authorization_id,
+                Layer4RiskAuthorizationRecord.version == record.version,
+                Layer4RiskAuthorizationRecord.consumed_at_utc.is_(None),
             )
-            _verify_authorization(stored_authorization)
-            if stored_authorization.authorization_sha256 != record.authorization_sha256:
-                raise Layer4RiskPersistenceConflict(
-                    "risk authorization database digest does not match receipt payload"
-                )
-            if record.consumed_at_utc is not None:
-                if record.consumed_by_order_id == client_order_id:
-                    return Layer4RiskAuthorization.model_validate(
-                        json.loads(record.payload_json)
-                    )
-                raise Layer4RiskPersistenceConflict("risk authorization already consumed")
-            if now >= datetime.fromisoformat(record.expires_at_utc):
-                raise Layer4RiskPersistenceError("risk authorization has expired")
-            result = session.execute(
-                update(Layer4RiskAuthorizationRecord)
-                .where(
-                    Layer4RiskAuthorizationRecord.authorization_id == authorization_id,
-                    Layer4RiskAuthorizationRecord.version == record.version,
-                    Layer4RiskAuthorizationRecord.consumed_at_utc.is_(None),
-                )
-                .values(
-                    consumed_at_utc=now.isoformat(),
-                    consumed_by_order_id=client_order_id,
-                    version=record.version + 1,
-                )
+            .values(
+                consumed_at_utc=now.isoformat(),
+                consumed_by_order_id=client_order_id,
+                version=record.version + 1,
             )
-            if result.rowcount != 1:
-                raise Layer4RiskPersistenceConflict(
-                    "concurrent risk authorization consumption; reload and retry"
-                )
-            session.flush()
-            return Layer4RiskAuthorization.model_validate(
-                json.loads(record.payload_json)
+        )
+        if result.rowcount != 1:
+            raise Layer4RiskPersistenceConflict(
+                "concurrent risk authorization consumption; reload and retry"
             )
+        session.flush()
+        return stored_authorization
 
     def persist_blackout_configuration(
         self,
