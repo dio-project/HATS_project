@@ -73,6 +73,12 @@ descriptive context, not trade permission.
 reference timestamp, future target-window end, labeling method, and label
 version. A valid `Layer2TrainingSample` requires matching symbol, assessment
 identity, and reference time, with the target window strictly after the input.
+ATR and prior range/structure context must carry an availability timestamp no
+later than the Layer 1 reference time. Pullback depth is measured only when a
+completed-bar impulse extreme precedes a later countertrend extreme and a
+subsequent continuation; OHLC intrabar ordering is never inferred. Breakout
+and reversal transitions require two consecutive closes beyond the respective
+prior structural boundary.
 
 `split_layer2_dataset` sorts by reference time and never shuffles. It creates
 train/validation/test partitions and purges earlier samples whose future label
