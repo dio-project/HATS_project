@@ -126,10 +126,11 @@ reweighting so calibrated probabilities are not deliberately distorted by
 synthetic class priors. Its hyperparameters are starting points, not tuned
 strategy parameters.
 
-Artifacts are serialized and stored by SHA-256 through
-`Layer2LocalArtifactStore`. Loading verifies the artifact digest, model
-identity, feature schema, class order, calibration version, and training
-configuration digest. Pickle artifacts must only be loaded from the trusted
+Artifacts and their immutable test-evaluation reports are serialized and
+stored by SHA-256 through `Layer2LocalArtifactStore` before the candidate
+manifest is registered. Loading verifies the artifact and report digests,
+model identity, feature schema, class order, label policy/horizon, calibration
+version, dataset digests, and training configuration digest. Pickle artifacts must only be loaded from the trusted
 training artifact store; a digest provides integrity, not authenticity.
 
 A LightGBM adapter without both an explicit health check and a distribution
