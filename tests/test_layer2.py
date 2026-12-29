@@ -191,6 +191,18 @@ def make_prediction(features, probabilities=None, **overrides):
 def make_sample(index, horizon=timedelta(minutes=30)):
     features = build_layer2_feature_vector(make_assessment(index))
     reference = features.reference_time_utc
+    outcome_json = json.dumps(
+        {
+            "symbol": features.symbol,
+            "source_assessment_id": features.source_assessment_id,
+            "reference_time_utc": reference.isoformat(),
+            "target_end_time_utc": (reference + horizon).isoformat(),
+            "target_bar_count": 4,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    outcome_digest = hashlib.sha256(outcome_json.encode("utf-8")).hexdigest()
     label = Layer2PhaseLabel(
         label_id=f"label-{index}",
         symbol=features.symbol,
@@ -458,7 +470,11 @@ def make_forward_outcome(**overrides):
         "symbol": "EURUSD",
         "source_assessment_id": "l1-assessment-0",
         "reference_time_utc": START,
+        "reference_context_available_at_utc": START,
+        "session_close_time_utc": START + timedelta(days=1),
         "target_end_time_utc": START + timedelta(hours=8),
+        "target_bar_count": 4,
+        "atr_at_reference": Decimal(1),
         "trend_direction": DirectionClass.BULLISH,
         "trend_aligned_net_return_atr": Decimal("1.0"),
         "max_favorable_excursion_atr": Decimal("1.4"),
