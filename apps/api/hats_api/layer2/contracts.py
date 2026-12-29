@@ -443,6 +443,14 @@ class Layer2PhaseLabel(ImmutableLayer2Model):
     def validate_timestamps(cls, value: datetime) -> datetime:
         return _utc(value, "timestamp")
 
+    @field_validator("target_window_bars")
+    @classmethod
+    def validate_target_window_bars(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 2:
+            raise ValueError("target_window_bars must be an integer of at least two")
+        return value
+
+
     @model_validator(mode="after")
     def validate_target_window(self) -> Layer2PhaseLabel:
         if self.target_end_time_utc <= self.reference_time_utc:
