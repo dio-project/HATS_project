@@ -428,6 +428,7 @@ class Layer2PhaseLabel(ImmutableLayer2Model):
     source_assessment_id: str = Field(min_length=1, max_length=160)
     reference_time_utc: datetime
     target_end_time_utc: datetime
+    target_window_bars: int = Field(ge=2)
     phase: MarketPhase
     method: str = Field(min_length=1, max_length=80)
     version: str = Field(min_length=1, max_length=40)
