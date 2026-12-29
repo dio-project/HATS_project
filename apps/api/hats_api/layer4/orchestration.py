@@ -30,17 +30,19 @@ class Layer4RiskService:
         *,
         policy: Layer4RiskPolicy,
         store: Layer4RiskStore,
-        close_policy: IntradayClosePolicy = IntradayClosePolicy(),
+        close_policy: IntradayClosePolicy | None = None,
     ) -> None:
         if not isinstance(policy, Layer4RiskPolicy):
             raise TypeError("policy must be a Layer4RiskPolicy")
         if not isinstance(store, Layer4RiskStore):
             raise TypeError("store must be a Layer4RiskStore")
-        if not isinstance(close_policy, IntradayClosePolicy):
+        if close_policy is not None and not isinstance(close_policy, IntradayClosePolicy):
             raise TypeError("close_policy must be an IntradayClosePolicy")
         self.policy = policy
         self.store = store
-        self.close_policy = close_policy
+        self.close_policy = (
+            close_policy if close_policy is not None else IntradayClosePolicy()
+        )
 
     def evaluate(
         self,
