@@ -34,6 +34,7 @@ def infer_market_phase(
     predictor: Layer2Predictor,
     policy: Layer2DecisionPolicy,
     previous_published_phase: MarketPhase | None = None,
+    previous_decision_id: str | None = None,
     allow_shadow: bool = False,
 ) -> Layer2PhaseDecision:
     """Run one prediction and apply the independent publication/abstention policy."""
@@ -61,6 +62,7 @@ def infer_market_phase(
         features=features,
         policy=policy,
         previous_published_phase=previous_published_phase,
+        previous_decision_id=previous_decision_id,
     )
     if manifest.state is Layer2ModelState.SHADOW:
         values = decision.model_dump(mode="json")
