@@ -42,6 +42,7 @@ class Layer2ModelManifest(BaseModel):
     label_method: str = Field(min_length=1, max_length=80)
     label_version: str = Field(min_length=1, max_length=40)
     label_policy_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    target_window_bars: int = Field(ge=2)
     calibration_version: str = Field(min_length=1, max_length=100)
     training_data_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     validation_data_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -98,6 +99,13 @@ class Layer2ModelManifest(BaseModel):
             isinstance(value, bool) or not isinstance(value, int) or value < 1
         ):
             raise ValueError("shadow_sample_count must be a positive integer")
+        return value
+
+    @field_validator("target_window_bars")
+    @classmethod
+    def validate_target_window_bars(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 2:
+            raise ValueError("target_window_bars must be an integer of at least two")
         return value
 
     @field_validator("feature_count")
