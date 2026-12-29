@@ -13,7 +13,6 @@ from hats_api.layer4.intraday_close import (
     TradingSessionWindow,
     evaluate_intraday_close,
 )
-
 from hats_api.layer4.orchestration import (
     Layer4RiskEvaluationResult,
     Layer4RiskService,
@@ -39,6 +38,8 @@ from hats_api.layer4.risk import (
 
 __all__ = [
     "AccountStateStatus",
+    "evaluate_intraday_close",
+    "evaluate_layer4_risk",
     "IntradayCloseDecision",
     "IntradayClosePolicy",
     "IntradayCloseStatus",
@@ -63,6 +64,4 @@ __all__ = [
     "PendingOrder",
     "PendingOrderRole",
     "TradingSessionWindow",
-    "evaluate_intraday_close",
-    "evaluate_layer4_risk",
 ]
