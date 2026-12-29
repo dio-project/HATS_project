@@ -15,7 +15,6 @@ from hats_api.layer4.intraday_close import (
     AccountStateStatus,
     IntradayCloseDecision,
     IntradayClosePolicy,
-    IntradayCloseStatus,
     OpenPosition,
     PendingOrder,
     PendingOrderRole,
@@ -648,7 +647,7 @@ def evaluate_layer4_risk(
     market: Layer4MarketSnapshot,
     policy: Layer4RiskPolicy,
     now_utc: datetime,
-    close_policy: IntradayClosePolicy = IntradayClosePolicy(),
+    close_policy: IntradayClosePolicy | None = None,
 ) -> Layer4RiskDecision:
     """Veto or size a proposal using deterministic account, market, and session data."""
     if not isinstance(proposal, Layer3OrderProposal):
@@ -659,7 +658,9 @@ def evaluate_layer4_risk(
         raise TypeError("market must be a Layer4MarketSnapshot")
     if not isinstance(policy, Layer4RiskPolicy):
         raise TypeError("policy must be a Layer4RiskPolicy")
-    if not isinstance(close_policy, IntradayClosePolicy):
+    if close_policy is None:
+        close_policy = IntradayClosePolicy()
+    elif not isinstance(close_policy, IntradayClosePolicy):
         raise TypeError("close_policy must be an IntradayClosePolicy")
     now = _utc(now_utc, "risk evaluation time")
     quote = market.quote
