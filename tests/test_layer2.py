@@ -912,6 +912,7 @@ def make_model_manifest(**overrides):
         "validation_data_digest": "2" * 64,
         "test_data_digest": "3" * 64,
         "evaluation_report_digest": "4" * 64,
+        "training_config_digest": "5" * 64,
         "training_sample_count": 1000,
         "validation_sample_count": 200,
         "test_sample_count": 200,
