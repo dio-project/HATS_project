@@ -443,6 +443,29 @@ class Layer3Store:
             ),
         )
 
+    def mark_submitted(self, client_order_id: str, *, submitted_at_utc) -> OrderLifecycle:
+        """Record an authoritative broker acknowledgement for a queued submission."""
+        return self._transition(
+            client_order_id,
+            lambda lifecycle: lifecycle.mark_submitted(
+                submitted_at_utc=submitted_at_utc
+            ),
+        )
+
+    def mark_submission_unknown(
+        self,
+        client_order_id: str,
+        *,
+        observed_at_utc,
+    ) -> OrderLifecycle:
+        """Fail closed when submission outcome is ambiguous pending reconciliation."""
+        return self._transition(
+            client_order_id,
+            lambda lifecycle: lifecycle.mark_submission_unknown(
+                observed_at_utc=observed_at_utc
+            ),
+        )
+
     def mark_expired(self, client_order_id: str, *, expired_at_utc) -> OrderLifecycle:
         return self._transition(
             client_order_id,
