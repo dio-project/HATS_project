@@ -78,7 +78,11 @@ The initial label horizon is four completed 1H bars; it is explicit and
 versioned in `Layer2ForwardLabelPolicy`, and all samples in one dataset must
 share that horizon. This is a research baseline, not a validated optimum.
 ATR and prior range/structure context must carry an availability timestamp no
-later than the Layer 1 reference time. Pullback depth is measured only when a
+later than the Layer 1 reference time. Each label also requires the actual
+broker-session close timestamp, and the four-bar outcome window must finish
+before it; a label cannot use next-session price action. The broker/session
+calendar adapter remains a runtime dependency because the execution broker is
+not yet selected. Pullback depth is measured only when a
 completed-bar impulse extreme precedes a later countertrend extreme and a
 subsequent continuation; OHLC intrabar ordering is never inferred. Breakout
 and reversal transitions require two consecutive closes beyond the respective
