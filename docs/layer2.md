@@ -48,8 +48,9 @@ probabilities for all six phases, the exact feature vector ID, model
 family/ID/version, artifact SHA-256, calibration version, health state, and
 disagreement/shift diagnostics. The manifest binds the artifact to the exact
 feature schema and Layer 1 feature-set version, all six phase classes, label
-method/version, calibration version, chronological train/validation/test
-windows, dataset digests, and an evaluation-report digest. Inference rejects
+method/version and exact label-policy digest, calibration version, chronological
+train/validation/test windows, dataset and training-configuration digests, and
+an evaluation-report digest. Inference rejects
 candidate and retired artifacts; shadow artifacts require explicit shadow
 mode, while approved artifacts are eligible for normal inference.
 
