@@ -204,6 +204,50 @@ class Layer2PhaseStore:
             for record in reversed(records)
         ]
 
+    def get_latest_decision_for_policy(
+        self,
+        *,
+        symbol: str,
+        model_id: str,
+        model_version: str,
+        artifact_sha256: str,
+        decision_policy_digest: str,
+    ) -> Layer2PhaseDecision | None:
+        """Return the latest decision for one immutable model and policy."""
+        normalized_symbol = symbol.strip().upper() if isinstance(symbol, str) else ""
+        if not re.fullmatch(r"[A-Z0-9._-]{3,20}", normalized_symbol):
+            raise ValueError("symbol must be a normalized instrument identifier")
+        for name, value in (("model_id", model_id), ("model_version", model_version)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+        for name, value in (
+            ("artifact_sha256", artifact_sha256),
+            ("decision_policy_digest", decision_policy_digest),
+        ):
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                raise ValueError(f"{name} must be a SHA-256 hex digest")
+        with self.store.session() as session:
+            records = session.scalars(
+                select(Layer2PhaseDecisionRecord)
+                .where(
+                    Layer2PhaseDecisionRecord.symbol == normalized_symbol,
+                    Layer2PhaseDecisionRecord.model_id == model_id.strip(),
+                    Layer2PhaseDecisionRecord.model_version == model_version.strip(),
+                )
+                .order_by(
+                    Layer2PhaseDecisionRecord.reference_time_utc.desc(),
+                    Layer2PhaseDecisionRecord.persisted_at_utc.desc(),
+                )
+            ).all()
+        for record in records:
+            decision = Layer2PhaseDecision.model_validate_json(record.payload_json)
+            if (
+                decision.artifact_sha256 == artifact_sha256
+                and decision.decision_policy_digest == decision_policy_digest
+            ):
+                return decision
+        return None
+
     def get_previous_decision(
         self,
         *,
