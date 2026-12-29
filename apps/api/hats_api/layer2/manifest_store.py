@@ -96,7 +96,6 @@ def _same_artifact_lineage(
 _ALLOWED_TRANSITIONS = {
     Layer2ModelState.CANDIDATE: {
         Layer2ModelState.SHADOW,
-        Layer2ModelState.APPROVED,
         Layer2ModelState.RETIRED,
     },
     Layer2ModelState.SHADOW: {
