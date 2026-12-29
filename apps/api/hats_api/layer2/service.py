@@ -110,8 +110,7 @@ class Layer2InferenceService:
         )
         if (
             registered_manifest is None
-            or registered_manifest.manifest_id != manifest.manifest_id
-            or registered_manifest.artifact_sha256 != manifest.artifact_sha256
+            or registered_manifest != manifest
         ):
             raise Layer2ProcessingError(
                 "predictor manifest is not the current registered model version"
@@ -120,7 +119,7 @@ class Layer2InferenceService:
             approved_manifest = self.manifests.get_approved(model_id=manifest.model_id)
             if (
                 approved_manifest is None
-                or approved_manifest.manifest_id != manifest.manifest_id
+                or approved_manifest != manifest
             ):
                 raise Layer2ProcessingError(
                     "only the currently registered approved model may publish phase decisions"
