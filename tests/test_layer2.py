@@ -1146,7 +1146,6 @@ def test_layer2_training_sample_rejects_future_path_not_starting_at_reference():
             expected_interval=timedelta(hours=1),
             atr_at_reference=Decimal(1),
             reference_context_available_at_utc=START,
-        reference_context_available_at_utc=START,
             label_policy=make_label_policy(),
         )
 
