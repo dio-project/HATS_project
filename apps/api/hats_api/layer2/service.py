@@ -9,7 +9,8 @@ from hats_api.layer2.contracts import Layer2DecisionPolicy, Layer2PhaseDecision
 from hats_api.layer2.decision import layer2_decision_policy_digest
 from hats_api.layer2.features import build_layer2_feature_vector
 from hats_api.layer2.inference import Layer2Predictor, infer_market_phase
-from hats_api.layer2.manifest import validate_layer2_model_compatibility
+from hats_api.layer2.manifest import Layer2ModelState, validate_layer2_model_compatibility
+from hats_api.layer2.manifest_store import Layer2ModelManifestStore
 from hats_api.layer2.persistence import Layer2AssessmentNotFound, Layer2PhaseStore
 from hats_api.layer2.feature_persistence import Layer2FeatureVectorStore
 
@@ -52,6 +53,7 @@ class Layer2InferenceService:
         assessments: Layer1AssessmentStore,
         feature_vectors: Layer2FeatureVectorStore,
         decisions: Layer2PhaseStore,
+        manifests: Layer2ModelManifestStore,
     ) -> None:
         if not isinstance(assessments, Layer1AssessmentStore):
             raise TypeError("assessments must be a Layer1AssessmentStore")
@@ -59,9 +61,12 @@ class Layer2InferenceService:
             raise TypeError("feature_vectors must be a Layer2FeatureVectorStore")
         if not isinstance(decisions, Layer2PhaseStore):
             raise TypeError("decisions must be a Layer2PhaseStore")
+        if not isinstance(manifests, Layer2ModelManifestStore):
+            raise TypeError("manifests must be a Layer2ModelManifestStore")
         self.assessments = assessments
         self.feature_vectors = feature_vectors
         self.decisions = decisions
+        self.manifests = manifests
 
     def process(
         self,
@@ -99,6 +104,29 @@ class Layer2InferenceService:
             features,
             allow_shadow=allow_shadow,
         )
+        registered_manifest = self.manifests.get_current_version(
+            model_id=manifest.model_id,
+            model_version=manifest.model_version,
+        )
+        if (
+            registered_manifest is None
+            or registered_manifest.manifest_id != manifest.manifest_id
+            or registered_manifest.artifact_sha256 != manifest.artifact_sha256
+        ):
+            raise Layer2ProcessingError(
+                "predictor manifest is not the current registered model version"
+            )
+        if manifest.state is Layer2ModelState.APPROVED:
+            approved_manifest = self.manifests.get_approved(model_id=manifest.model_id)
+            if (
+                approved_manifest is None
+                or approved_manifest.manifest_id != manifest.manifest_id
+            ):
+                raise Layer2ProcessingError(
+                    "only the currently registered approved model may publish phase decisions"
+                )
+        elif manifest.state is not Layer2ModelState.SHADOW or not allow_shadow:
+            raise Layer2ProcessingError("model lifecycle state is not inference-eligible")
         policy_digest = layer2_decision_policy_digest(policy)
         existing = self.decisions.get_for_assessment(
             source_assessment_id=assessment.assessment_id,
