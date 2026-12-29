@@ -762,6 +762,13 @@ def test_manual_blackout_configuration_is_versioned_and_persisted(tmp_path):
     assert store.persist_blackout_configuration(initial) == "existing"
     assert store.get_blackout_configuration() == initial
 
+    refreshed_same_windows = ManualBlackoutConfiguration(
+        version=1,
+        windows=initial.windows,
+        updated_at_utc=NOW,
+    )
+    assert refreshed_same_windows.sha256 != initial.sha256
+
     updated = ManualBlackoutConfiguration(
         version=2,
         windows=(
