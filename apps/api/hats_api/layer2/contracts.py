@@ -398,6 +398,25 @@ class Layer2PhaseDecision(ImmutableLayer2Model):
                 raise ValueError("published decisions require a resolved market phase")
         elif self.published_phase is not None:
             raise ValueError("abstained decisions must not publish a market phase")
+        if self.probabilities is not None:
+            ordered = sorted(self.probabilities.values(), reverse=True)
+            expected_candidate = max(
+                MarketPhase,
+                key=lambda phase: self.probabilities[phase],
+            )
+            if self.candidate_phase is not expected_candidate:
+                raise ValueError("candidate phase must match the highest probability")
+            if self.confidence != ordered[0] or self.margin != ordered[0] - ordered[1]:
+                raise ValueError("confidence and margin must match the stored probabilities")
+            if not self.model_healthy or self.distribution_shift_detected:
+                if self.status is PhaseDecisionStatus.PUBLISHED:
+                    raise ValueError("unhealthy or shifted model decisions cannot be published")
+            if (
+                self.published_phase is not None
+                and self.published_phase is not self.candidate_phase
+                and self.published_phase is not self.previous_published_phase
+            ):
+                raise ValueError("only hysteresis may retain a phase other than the candidate")
         return self
 
 
