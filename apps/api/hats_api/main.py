@@ -321,7 +321,14 @@ def system_status():
         "pipeline": ["market_data", "features", "layer1", "layer2", "layer3", "layer4_risk"],
         "broker_connected": False,
         "trading_enabled": False,
-        "note": "Market-data and feature snapshots are available; features are not wired to model inference, and no provider or broker execution is active.",
+        "layer4_risk_engine_wired": False,
+        "oms_adapter_available": False,
+        "broker_reconciliation_active": False,
+        "note": (
+            "Market-data and feature snapshots are available, but predictive "
+            "inference, Layer 4 authorization, OMS submission, and broker "
+            "reconciliation are not wired. Trading remains disabled."
+        ),
     }
 
 
