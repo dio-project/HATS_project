@@ -63,14 +63,16 @@ def test_layer3_read_api_exposes_proposals_and_order_lifecycle(monkeypatch, tmp_
     assert detail.status_code == 200
     assert detail.json()["proposal_id"] == proposal.proposal_id
 
-    store.create_submitted_order(
-        client_order_id="api-client-order",
-        proposal_id=proposal.proposal_id,
-        authorized_quantity=Decimal("1.0"),
-        risk_authorization_id="risk-auth-api",
-        risk_authorization_sha256="e" * 64,
-        submitted_at_utc=NOW,
-    )
+    with store.store.session() as session:
+        store._create_authorized_order_in_session(
+            session,
+            client_order_id="api-client-order",
+            proposal_id=proposal.proposal_id,
+            authorized_quantity=Decimal("1.0"),
+            risk_authorization_id="risk-auth-api",
+            risk_authorization_sha256="e" * 64,
+            submitted_at_utc=NOW,
+        )
     order = client.get("/api/layer3/orders/api-client-order")
     assert order.status_code == 200
     assert order.json()["status"] == "pending_submission"
