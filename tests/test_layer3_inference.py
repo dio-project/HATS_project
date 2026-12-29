@@ -343,6 +343,7 @@ def test_partial_fill_aggregate_is_idempotent_and_quantity_bounded():
         risk_authorization_sha256="a" * 64,
         submitted_at_utc=NOW,
     )
+    order = order.mark_submitted(submitted_at_utc=NOW)
     first_fill = ExecutionFill(
         execution_id="exec-1",
         quantity=Decimal("0.5"),
@@ -387,6 +388,7 @@ def test_cancel_request_allows_racing_partial_fill_until_confirmation():
         risk_authorization_sha256="b" * 64,
         submitted_at_utc=NOW,
     )
+    order = order.mark_submitted(submitted_at_utc=NOW)
     partial = order.apply_fill(
         ExecutionFill(
             execution_id="exec-3",
