@@ -52,6 +52,11 @@ def layer3_store(tmp_path):
     return Layer3Store(ConfigStore(f"sqlite:///{tmp_path / 'layer3.db'}"))
 
 
+def create_order(layer3_store, **values):
+    with layer3_store.store.session() as session:
+        return layer3_store._create_authorized_order_in_session(session, **values)
+
+
 def test_proposal_persistence_is_append_only_and_idempotent(layer3_store):
     entry = proposal()
     first = layer3_store.persist_proposal(entry)
@@ -72,7 +77,7 @@ def test_order_lifecycle_requires_receipt_and_persists_partial_fills(layer3_stor
     layer3_store.persist_proposal(entry)
 
     with pytest.raises(Layer3PersistenceError, match="unknown proposal"):
-        layer3_store.create_submitted_order(
+        create_order(layer3_store,
             client_order_id="unknown",
             proposal_id="f" * 64,
             authorized_quantity=Decimal(1),
@@ -81,7 +86,7 @@ def test_order_lifecycle_requires_receipt_and_persists_partial_fills(layer3_stor
             submitted_at_utc=NOW,
         )
 
-    order = layer3_store.create_submitted_order(
+    order = create_order(layer3_store,
         client_order_id="client-1",
         proposal_id=entry.proposal_id,
         authorized_quantity=Decimal("1.0"),
@@ -128,7 +133,7 @@ def test_order_lifecycle_requires_receipt_and_persists_partial_fills(layer3_stor
 def test_execution_id_reuse_with_different_payload_is_a_conflict(layer3_store):
     entry = proposal()
     layer3_store.persist_proposal(entry)
-    layer3_store.create_submitted_order(
+    create_order(layer3_store,
         client_order_id="client-2",
         proposal_id=entry.proposal_id,
         authorized_quantity=Decimal(1),
@@ -157,7 +162,7 @@ def test_execution_id_reuse_with_different_payload_is_a_conflict(layer3_store):
 def test_one_proposal_cannot_create_multiple_order_lifecycles(layer3_store):
     entry = proposal()
     layer3_store.persist_proposal(entry)
-    layer3_store.create_submitted_order(
+    create_order(layer3_store,
         client_order_id="client-3",
         proposal_id=entry.proposal_id,
         authorized_quantity=Decimal(1),
@@ -166,7 +171,7 @@ def test_one_proposal_cannot_create_multiple_order_lifecycles(layer3_store):
         submitted_at_utc=NOW,
     )
     with pytest.raises(Layer3PersistenceConflict, match="already exists"):
-        layer3_store.create_submitted_order(
+        create_order(layer3_store,
             client_order_id="client-4",
             proposal_id=entry.proposal_id,
             authorized_quantity=Decimal(1),
@@ -180,7 +185,7 @@ def test_order_submission_after_proposal_expiry_is_rejected(layer3_store):
     entry = proposal()
     layer3_store.persist_proposal(entry)
     with pytest.raises(Layer3PersistenceError, match="expired"):
-        layer3_store.create_submitted_order(
+        create_order(layer3_store,
             client_order_id="client-late",
             proposal_id=entry.proposal_id,
             authorized_quantity=Decimal(1),
@@ -201,7 +206,7 @@ def test_layer4_authorization_receipt_is_single_use(layer3_store):
     )
     layer3_store.persist_proposal(first)
     layer3_store.persist_proposal(second)
-    layer3_store.create_submitted_order(
+    create_order(layer3_store,
         client_order_id="client-auth-1",
         proposal_id=first.proposal_id,
         authorized_quantity=Decimal(1),
@@ -211,7 +216,7 @@ def test_layer4_authorization_receipt_is_single_use(layer3_store):
     )
 
     with pytest.raises(Layer3PersistenceConflict, match="already been consumed"):
-        layer3_store.create_submitted_order(
+        create_order(layer3_store,
             client_order_id="client-auth-2",
             proposal_id=second.proposal_id,
             authorized_quantity=Decimal(1),
