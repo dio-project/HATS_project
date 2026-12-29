@@ -146,7 +146,9 @@ decisions are retained.
 `Layer2ModelManifestStore` separately records immutable model manifests and
 lifecycle transitions. A model version must begin as a candidate. It must
 pass through shadow before approval; direct candidate-to-approved transitions
-are rejected. Artifact bytes, training/validation/test digests, feature schema,
+are rejected. Approval additionally requires a completed shadow interval, a
+positive shadow sample count, and a digest of the shadow evaluation report.
+Artifact bytes, training/validation/test digests, feature schema,
 label version, and evaluation provenance cannot change within a model version.
 Registering a new candidate version does not disable the currently approved
 version. A retired version cannot be reactivated; rollback requires a new
