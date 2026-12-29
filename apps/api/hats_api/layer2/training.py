@@ -373,7 +373,6 @@ def train_layer2_lightgbm(
     validation_labels = tuple(
         phase_to_index[sample.label.phase] for sample in split.validation
     )
-    test_labels = tuple(phase_to_index[sample.label.phase] for sample in split.test)
 
     model = lgb.LGBMClassifier(
         objective="multiclass",
