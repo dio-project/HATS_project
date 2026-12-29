@@ -1605,6 +1605,26 @@ def test_layer2_service_is_idempotent_and_uses_only_immediate_model_history():
 
 
 
+def test_layer2_service_rejects_unregistered_approved_model_version():
+    config = ConfigStore("sqlite:///:memory:")
+    config.initialize()
+    try:
+        assessment = make_assessment()
+        Layer1AssessmentStore(config).persist_assessment(assessment)
+        service = make_layer2_service(config)
+        unregistered_manifest = make_model_manifest(model_version="candidate-not-registered")
+        predictor = FakeLayer2Predictor(unregistered_manifest)
+
+        with pytest.raises(Layer2ProcessingError, match="not the current registered"):
+            service.process(
+                assessment.assessment_id,
+                predictor=predictor,
+                policy=make_policy(),
+            )
+    finally:
+        config.engine.dispose()
+
+
 def test_layer2_service_rejects_out_of_order_assessment_state_updates():
     config = ConfigStore("sqlite:///:memory:")
     config.initialize()
