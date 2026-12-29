@@ -1115,7 +1115,15 @@ def test_layer2_manifest_registry_rejects_lifecycle_regression():
         shadow = transition_manifest(candidate, Layer2ModelState.SHADOW)
 
         store.register(candidate)
-        store.register(approved)
+        with pytest.raises(Layer2ModelRegistryConflict, match="invalid model lifecycle"):
+            store.register(approved)
+        store.register(shadow)
+        approved_after_shadow = transition_manifest(
+            shadow,
+            Layer2ModelState.APPROVED,
+            approved_at=START + timedelta(days=7),
+        )
+        store.register(approved_after_shadow)
         with pytest.raises(Layer2ModelRegistryConflict, match="invalid model lifecycle"):
             store.register(shadow)
     finally:
