@@ -19,6 +19,20 @@ class Layer2DecisionError(ValueError):
     """Phase prediction and feature provenance do not satisfy the decision contract."""
 
 
+def layer2_decision_policy_digest(policy: Layer2DecisionPolicy) -> str:
+    """Return the canonical digest of all phase-publication thresholds."""
+    if not isinstance(policy, Layer2DecisionPolicy):
+        raise TypeError("policy must be a Layer2DecisionPolicy")
+    serialized = json.dumps(
+        policy.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
 def _entropy(probabilities: dict[MarketPhase, Decimal]) -> Decimal:
     with localcontext() as context:
         context.prec = 28
@@ -124,15 +138,7 @@ def decide_market_phase(
         if published is not None
         else PhaseDecisionStatus.ABSTAINED
     )
-    policy_payload = policy.model_dump(mode="json")
-    policy_serialized = json.dumps(
-        policy_payload,
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        allow_nan=False,
-    )
-    policy_digest = hashlib.sha256(policy_serialized.encode("utf-8")).hexdigest()
+    policy_digest = layer2_decision_policy_digest(policy)
     payload = {
         "source_assessment_id": prediction.source_assessment_id,
         "feature_vector_id": prediction.feature_vector_id,
