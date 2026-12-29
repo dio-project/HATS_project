@@ -1014,10 +1014,30 @@ def make_model_manifest(**overrides):
         "test_end_time_utc": START + timedelta(days=5),
         "trained_at_utc": START + timedelta(days=6),
         "state": Layer2ModelState.APPROVED,
+        "shadow_started_at_utc": START + timedelta(days=6),
+        "shadow_ended_at_utc": START + timedelta(days=6, hours=12),
+        "shadow_sample_count": 1000,
+        "shadow_evaluation_digest": "c" * 64,
         "approved_at_utc": START + timedelta(days=7),
         "classes": tuple(MarketPhase),
     }
     values.update(overrides)
+    if values["state"] is Layer2ModelState.CANDIDATE:
+        values.update(
+            shadow_started_at_utc=None,
+            shadow_ended_at_utc=None,
+            shadow_sample_count=None,
+            shadow_evaluation_digest=None,
+            approved_at_utc=None,
+        )
+    elif values["state"] is Layer2ModelState.SHADOW:
+        values.update(
+            shadow_started_at_utc=START + timedelta(days=6),
+            shadow_ended_at_utc=None,
+            shadow_sample_count=None,
+            shadow_evaluation_digest=None,
+            approved_at_utc=None,
+        )
     return Layer2ModelManifest(**values)
 
 
@@ -1152,6 +1172,22 @@ def transition_manifest(manifest, state, approved_at=None):
     values = manifest.model_dump()
     values["state"] = state
     values["approved_at_utc"] = approved_at
+    if state is Layer2ModelState.SHADOW:
+        values.update(
+            shadow_started_at_utc=START + timedelta(days=6),
+            shadow_ended_at_utc=None,
+            shadow_sample_count=None,
+            shadow_evaluation_digest=None,
+        )
+    elif state is Layer2ModelState.APPROVED:
+        values.update(
+            shadow_started_at_utc=(
+                values["shadow_started_at_utc"] or START + timedelta(days=6)
+            ),
+            shadow_ended_at_utc=START + timedelta(days=6, hours=12),
+            shadow_sample_count=1000,
+            shadow_evaluation_digest="c" * 64,
+        )
     return Layer2ModelManifest(**values)
 
 
