@@ -45,7 +45,18 @@ from hats_api.layer3.contracts import (
 )
 from hats_api.layer3.decision import build_layer3_decision
 from hats_api.layer3.feature_persistence import Layer3FeatureVectorStore
+from hats_api.layer3.dataset import (
+    Layer3DatasetError,
+    Layer3SplitPolicy,
+    split_layer3_dataset,
+)
 from hats_api.layer3.features import Layer3FeatureError, build_layer3_feature_vector
+from hats_api.layer3.training_data import (
+    Layer3ActionOutcome,
+    Layer3LabelPolicy,
+    Layer3TrainingDataError,
+    build_layer3_training_sample,
+)
 from hats_api.layer3.inference import infer_layer3_proposal
 from hats_api.layer3.manifest import (
     Layer3ModelCompatibilityError,
@@ -1192,3 +1203,191 @@ def test_oms_rejects_execution_without_persisted_layer4_authorization():
             OMSOrderExecutionStore(config).append(order)
     finally:
         config.engine.dispose()
+
+
+
+def make_layer3_training_sample(index, target_side, policy):
+    context = make_context(reference_offset_hours=index)
+    features = build_layer3_feature_vector(context)
+    if target_side is Layer3Side.BUY:
+        outcomes = (
+            Layer3ActionOutcome(
+                side=Layer3Side.BUY,
+                limit_offset_ticks=0,
+                filled=True,
+                realized_net_edge_atr=Decimal("0.25"),
+            ),
+            Layer3ActionOutcome(
+                side=Layer3Side.SELL,
+                limit_offset_ticks=0,
+                filled=False,
+            ),
+        )
+    elif target_side is Layer3Side.SELL:
+        outcomes = (
+            Layer3ActionOutcome(
+                side=Layer3Side.BUY,
+                limit_offset_ticks=0,
+                filled=False,
+            ),
+            Layer3ActionOutcome(
+                side=Layer3Side.SELL,
+                limit_offset_ticks=0,
+                filled=True,
+                realized_net_edge_atr=Decimal("0.25"),
+            ),
+        )
+    else:
+        outcomes = (
+            Layer3ActionOutcome(
+                side=Layer3Side.BUY,
+                limit_offset_ticks=0,
+                filled=True,
+                realized_net_edge_atr=Decimal("0.05"),
+            ),
+            Layer3ActionOutcome(
+                side=Layer3Side.SELL,
+                limit_offset_ticks=0,
+                filled=True,
+                realized_net_edge_atr=Decimal("0.04"),
+            ),
+        )
+    return build_layer3_training_sample(
+        features,
+        action_outcomes=outcomes,
+        target_end_time_utc=features.reference_time_utc + timedelta(minutes=30),
+        session_schedule_version="test-session-calendar-v1",
+        cost_model_version="broker-cost-v1",
+        execution_source="broker-execution",
+        label_method="causal-action-outcome-v1",
+        label_version="v1",
+        policy=policy,
+    )
+
+
+def test_layer3_training_label_selects_best_profitable_action_and_is_canonical():
+    policy = Layer3LabelPolicy(
+        version="v1",
+        maximum_limit_offset_ticks=0,
+        maximum_order_lifetime_seconds=3600,
+        minimum_net_edge_atr=Decimal("0.10"),
+    )
+    context = make_context()
+    features = build_layer3_feature_vector(context)
+    outcomes = (
+        Layer3ActionOutcome(
+            side=Layer3Side.BUY,
+            limit_offset_ticks=0,
+            filled=True,
+            realized_net_edge_atr=Decimal("0.25"),
+        ),
+        Layer3ActionOutcome(
+            side=Layer3Side.SELL,
+            limit_offset_ticks=0,
+            filled=True,
+            realized_net_edge_atr=Decimal("0.15"),
+        ),
+    )
+    sample = build_layer3_training_sample(
+        features,
+        action_outcomes=outcomes,
+        target_end_time_utc=features.reference_time_utc + timedelta(minutes=30),
+        session_schedule_version="test-session-calendar-v1",
+        cost_model_version="broker-cost-v1",
+        execution_source="broker-execution",
+        label_method="causal-action-outcome-v1",
+        label_version="v1",
+        policy=policy,
+    )
+    reversed_sample = build_layer3_training_sample(
+        features,
+        action_outcomes=tuple(reversed(outcomes)),
+        target_end_time_utc=features.reference_time_utc + timedelta(minutes=30),
+        session_schedule_version="test-session-calendar-v1",
+        cost_model_version="broker-cost-v1",
+        execution_source="broker-execution",
+        label_method="causal-action-outcome-v1",
+        label_version="v1",
+        policy=policy,
+    )
+
+    assert sample.label.side is Layer3Side.BUY
+    assert sample.label.label_id == reversed_sample.label.label_id
+    assert sample.label.action_outcomes == reversed_sample.label.action_outcomes
+
+
+def test_layer3_training_label_abstains_without_positive_net_edge():
+    policy = Layer3LabelPolicy(
+        version="v1",
+        maximum_limit_offset_ticks=0,
+        maximum_order_lifetime_seconds=3600,
+        minimum_net_edge_atr=Decimal("0.10"),
+    )
+
+    sample = make_layer3_training_sample(0, Layer3Side.ABSTAIN, policy)
+
+    assert sample.label.side is Layer3Side.ABSTAIN
+
+
+def test_layer3_training_label_rejects_incomplete_action_grid():
+    policy = Layer3LabelPolicy(
+        version="v1",
+        maximum_limit_offset_ticks=1,
+        maximum_order_lifetime_seconds=3600,
+        minimum_net_edge_atr=Decimal("0.10"),
+    )
+    context = make_context()
+    features = build_layer3_feature_vector(context)
+    incomplete = (
+        Layer3ActionOutcome(
+            side=Layer3Side.BUY,
+            limit_offset_ticks=0,
+            filled=False,
+        ),
+    )
+
+    with pytest.raises(Layer3TrainingDataError, match="every BUY/SELL offset"):
+        build_layer3_training_sample(
+            features,
+            action_outcomes=incomplete,
+            target_end_time_utc=features.reference_time_utc + timedelta(minutes=30),
+            session_schedule_version="test-session-calendar-v1",
+            cost_model_version="broker-cost-v1",
+            execution_source="broker-execution",
+            label_method="causal-action-outcome-v1",
+            label_version="v1",
+            policy=policy,
+        )
+
+
+def test_layer3_dataset_split_is_chronological_and_purged():
+    label_policy = Layer3LabelPolicy(
+        version="v1",
+        maximum_limit_offset_ticks=0,
+        maximum_order_lifetime_seconds=3600,
+        minimum_net_edge_atr=Decimal("0.10"),
+    )
+    samples = tuple(
+        make_layer3_training_sample(index, side, label_policy)
+        for index, side in enumerate(
+            (Layer3Side.BUY, Layer3Side.SELL, Layer3Side.ABSTAIN) * 10
+        )
+    )
+    split_policy = Layer3SplitPolicy(
+        validation_fraction=Decimal("0.20"),
+        test_fraction=Decimal("0.20"),
+        minimum_train_samples_per_side=1,
+        minimum_validation_samples_per_side=1,
+        minimum_test_samples_per_side=1,
+        minimum_filled_action_outcomes=1,
+        minimum_unfilled_action_outcomes=1,
+    )
+
+    split = split_layer3_dataset(samples, policy=split_policy)
+
+    assert split.train[-1].label.target_end_time_utc < split.validation[0].label.reference_time_utc
+    assert split.validation[-1].label.target_end_time_utc < split.test[0].label.reference_time_utc
+    assert split.symbol == "EURUSD"
+    assert len(split.train) == 18
+    assert len(split.validation) == 6
+    assert len(split.test) == 6
