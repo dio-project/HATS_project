@@ -77,7 +77,12 @@ def split_layer2_dataset(
     schemas = {item.features.schema_version for item in ordered}
     feature_sets = {item.features.layer1_feature_set_version for item in ordered}
     label_methods = {
-        (item.label.method, item.label.version, item.label.target_window_bars)
+        (
+            item.label.method,
+            item.label.version,
+            item.label.target_window_bars,
+            item.label.label_policy_digest,
+        )
         for item in ordered
     }
     if len(symbols) != 1 or len(schemas) != 1 or len(feature_sets) != 1 or len(label_methods) != 1:
