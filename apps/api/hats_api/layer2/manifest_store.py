@@ -71,6 +71,7 @@ def _same_artifact_lineage(
         "layer1_feature_set_version",
         "label_method",
         "label_version",
+        "label_policy_digest",
         "calibration_version",
         "training_data_digest",
         "validation_data_digest",
