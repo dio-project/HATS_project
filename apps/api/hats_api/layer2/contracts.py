@@ -488,6 +488,24 @@ class Layer2PhaseLabel(ImmutableLayer2Model):
     def validate_target_window(self) -> Layer2PhaseLabel:
         if hashlib.sha256(self.outcome_json.encode("utf-8")).hexdigest() != self.outcome_digest:
             raise ValueError("outcome_digest must match canonical outcome_json")
+        outcome = json.loads(self.outcome_json)
+        try:
+            outcome_reference = datetime.fromisoformat(
+                str(outcome["reference_time_utc"]).replace("Z", "+00:00")
+            ).astimezone(UTC)
+            outcome_end = datetime.fromisoformat(
+                str(outcome["target_end_time_utc"]).replace("Z", "+00:00")
+            ).astimezone(UTC)
+        except (KeyError, ValueError) as exc:
+            raise ValueError("outcome_json lacks valid target identity timestamps") from exc
+        if (
+            outcome.get("symbol") != self.symbol
+            or outcome.get("source_assessment_id") != self.source_assessment_id
+            or outcome_reference != self.reference_time_utc
+            or outcome_end != self.target_end_time_utc
+            or outcome.get("target_bar_count") != self.target_window_bars
+        ):
+            raise ValueError("outcome_json identity does not match the phase label")
         if self.target_end_time_utc <= self.reference_time_utc:
             raise ValueError("label target window must end after its input reference time")
         return self
