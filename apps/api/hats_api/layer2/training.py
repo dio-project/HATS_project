@@ -12,6 +12,7 @@ import pickle
 from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Callable, Protocol
 
@@ -649,12 +650,12 @@ class Layer2LightGBMPredictor:
         if self._health_check is not None:
             try:
                 model_healthy = self._health_check() is True
-            except Exception:
+            except Exception:  # noqa: BLE001 - monitor failures must fail closed
                 model_healthy = False
         if self._shift_detector is not None:
             try:
                 distribution_shift = self._shift_detector(features) is True
-            except Exception:
+            except Exception:  # noqa: BLE001 - monitor failures must fail closed
                 distribution_shift = True
 
         return Layer2PhasePrediction(
