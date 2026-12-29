@@ -114,7 +114,7 @@ SELECTED = {
 }
 
 
-def make_assessment(*, intermediate_direction=None):
+def make_assessment(*, intermediate_direction=None, reference_time_utc=START):
     selected = dict(SELECTED)
     if intermediate_direction is not None:
         selected[MarketDimension.DIRECTION] = intermediate_direction
@@ -138,10 +138,14 @@ def make_assessment(*, intermediate_direction=None):
         for dimension in MarketDimension
     )
     return Layer1Assessment(
-        assessment_id="l1-layer3-assessment",
+        assessment_id=(
+            "l1-layer3-assessment"
+            if reference_time_utc == START
+            else f"l1-layer3-assessment-{reference_time_utc.isoformat()}"
+        ),
         symbol="EURUSD",
-        reference_time_utc=START,
-        available_at_utc=START + timedelta(seconds=2),
+        reference_time_utc=reference_time_utc,
+        available_at_utc=reference_time_utc + timedelta(seconds=2),
         feature_set_version="l1-feature-set-v1",
         model_bundle_version="l1-bundle-v1",
         availability=AssessmentAvailability.FULL,
@@ -159,8 +163,13 @@ def make_context(
     ask="1.1002",
     quote_source="provider-a",
     session_close_offset=21600,
+    reference_offset_hours=0,
 ):
-    assessment = make_assessment(intermediate_direction=intermediate_direction)
+    reference_time = START + timedelta(hours=reference_offset_hours)
+    assessment = make_assessment(
+        intermediate_direction=intermediate_direction,
+        reference_time_utc=reference_time,
+    )
     layer2_features = build_layer2_feature_vector(assessment)
     secondary_phase = next(item for item in MarketPhase if item is not phase)
     probabilities = {
@@ -178,7 +187,7 @@ def make_context(
         source_assessment_id=assessment.assessment_id,
         feature_vector_id=layer2_features.vector_id,
         reference_time_utc=assessment.reference_time_utc,
-        available_at_utc=START + timedelta(seconds=5),
+        available_at_utc=reference_time + timedelta(seconds=5),
         model_family=ModelFamily.LIGHTGBM,
         model_id="layer2-phase",
         model_version="v1",
@@ -209,13 +218,13 @@ def make_context(
         quote=Layer3QuoteSnapshot(
             symbol="EURUSD",
             source=quote_source,
-            timestamp_utc=START + timedelta(seconds=quote_offset),
+            timestamp_utc=reference_time + timedelta(seconds=quote_offset),
             bid=Decimal(bid),
             ask=Decimal(ask),
         ),
         candle=MidpointOHLC(
-            open_time_utc=START - timedelta(hours=1),
-            close_time_utc=START,
+            open_time_utc=reference_time - timedelta(hours=1),
+            close_time_utc=reference_time,
             open=Decimal("1.1000"),
             high=Decimal("1.1010"),
             low=Decimal("1.0990"),
@@ -227,8 +236,8 @@ def make_context(
             tick_size=Decimal("0.0001"),
         ),
         atr_at_reference=Decimal("0.0010"),
-        now_utc=START + timedelta(seconds=now_offset),
-        session_close_utc=START + timedelta(seconds=session_close_offset),
+        now_utc=reference_time + timedelta(seconds=now_offset),
+        session_close_utc=reference_time + timedelta(seconds=session_close_offset),
     )
 
 
