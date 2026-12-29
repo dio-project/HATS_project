@@ -48,6 +48,7 @@ from hats_api.layer2.feature_persistence import (
 from hats_api.layer2.service import (
     Layer2InferenceService,
     Layer2OutOfOrderAssessment,
+    Layer2ProcessingError,
     Layer2ProcessingStatus,
 )
 from hats_api.layer2.evaluation import (
