@@ -182,16 +182,20 @@ Implemented:
 - causal 63-feature Layer 1 projection;
 - calibrated decision publication, abstention, and hysteresis;
 - model adapter protocol, immutable artifact manifest, compatibility checks,
-  and explicit candidate/shadow/approved/retired lifecycle;
+  and explicit candidate/shadow/approved/retired lifecycle; approval requires
+  a completed shadow interval and a digested shadow-evaluation report;
 - forward midpoint-candle path measurement and outcome labeling with explicit,
-  versioned thresholds;
+  versioned thresholds, a fixed four-bar 1H horizon, past-only reference
+  context, two-close transition confirmation, and mandatory session-close
+  bounds; canonical outcome JSON and policy digests are retained with labels;
 - outcome-label and training-sample contracts;
 - chronological train/validation/test splitting with forward-window purging;
 - append-only phase-decision and model-manifest registries with migrations;
 - persisted, immutable Layer 2 feature vectors linked to their exact Layer 1 assessments;
 - idempotent inference orchestration with model/policy-scoped hysteresis history;
 - full prediction probabilities, model health, calibration version, policy digest,
-  and prior-decision provenance in each new decision;
+  and prior-decision provenance in each new decision; processing is strictly
+  chronological per model/policy to preserve hysteresis determinism;
 - chronological out-of-sample evaluation with per-phase and calibration metrics;
 - deterministic LightGBM candidate training, validation-only temperature scaling,
   test-only evaluation, content-addressed artifact storage, and digest-checked loading.
