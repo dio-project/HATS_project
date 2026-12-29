@@ -6,6 +6,7 @@ orders, enforce risk limits, or contain broker/execution behaviour.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -203,6 +204,32 @@ class DimensionAssessment(ImmutableContract):
     candidate_margin: Decimal | None = Field(default=None, ge=0, le=1)
     input_quality: FeatureEligibility = FeatureEligibility.ELIGIBLE
     abstention_reasons: tuple[str, ...] = ()
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_classification_for_dimension(cls, value):
+        if not isinstance(value, Mapping):
+            return value
+        data = dict(value)
+        try:
+            dimension = MarketDimension(data["dimension"])
+        except (KeyError, TypeError, ValueError):
+            return data
+        expected_class = _DIMENSION_CLASSES[dimension]
+        for field_name in ("candidate_class", "published_class"):
+            classification = data.get(field_name)
+            if classification is None or isinstance(classification, expected_class):
+                continue
+            raw_value = (
+                classification.value
+                if isinstance(classification, StrEnum)
+                else classification
+            )
+            try:
+                data[field_name] = expected_class(raw_value)
+            except (TypeError, ValueError):
+                continue
+        return data
 
     @field_validator("class_probabilities")
     @classmethod
