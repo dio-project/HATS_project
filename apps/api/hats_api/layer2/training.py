@@ -220,6 +220,7 @@ def _validate_split(split: Layer2DatasetSplit) -> tuple[str, ...]:
             sample.label.method,
             sample.label.version,
             sample.label.target_window_bars,
+            sample.label.label_policy_digest,
         )
         for sample in all_samples
     }
@@ -510,6 +511,7 @@ def train_layer2_lightgbm(
         layer1_feature_set_version=split.train[0].features.layer1_feature_set_version,
         label_method=label_method,
         label_version=label_version,
+        label_policy_digest=split.train[0].label.label_policy_digest,
         calibration_version=calibration_version,
         training_data_digest=train_digest,
         validation_data_digest=validation_digest,
