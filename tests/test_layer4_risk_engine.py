@@ -5,7 +5,7 @@ import pytest
 
 from hats_api.layer2.contracts import MarketPhase, PhaseDirection
 from hats_api.layer3.contracts import EntrySide, Layer3LimitOrderProposal
-from hats_api.layer3.persistence import Layer3Store
+from hats_api.layer3.persistence import Layer3PersistenceError, Layer3Store
 from hats_api.layer4.contracts import (
     AccountReconciliationStatus,
     ExitOrderType,
@@ -991,6 +991,94 @@ def test_layer4_service_gates_oms_lifecycle_with_single_use_receipt(tmp_path):
             client_order_id="client-order-2",
             submitted_at_utc=NOW + timedelta(seconds=2),
         )
+
+
+def test_layer4_service_rolls_back_receipt_when_lifecycle_creation_fails(tmp_path):
+    config_store = ConfigStore(f"sqlite:///{tmp_path / 'layer4-oms-atomic.db'}")
+    layer3_store = Layer3Store(config_store)
+    layer4_store = Layer4RiskStore(config_store)
+    layer4_store.persist_blackout_configuration(blackout_configuration())
+    candidate = proposal()
+    layer3_store.persist_proposal(candidate)
+    service = Layer4OrderAuthorizationService(
+        Layer4RiskEngine(policy()),
+        layer4_store,
+        layer3_store,
+    )
+    result = service.authorize_proposal(
+        candidate.proposal_id,
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        blackout_configuration=None,
+        now_utc=NOW,
+    )
+    authorization = result.decision.authorization
+    assert authorization is not None
+
+    with pytest.raises(Layer3PersistenceError, match="client_order_id"):
+        service.create_submitted_order(
+            authorization.authorization_id,
+            authorization.authorization_sha256,
+            client_order_id="",
+            submitted_at_utc=NOW + timedelta(seconds=1),
+        )
+
+    assert layer4_store.is_consumed(authorization.authorization_id) is False
+    assert layer3_store.get_order("") is None
+
+    order = service.create_submitted_order(
+        authorization.authorization_id,
+        authorization.authorization_sha256,
+        client_order_id="client-order-atomic",
+        submitted_at_utc=NOW + timedelta(seconds=2),
+    )
+    assert order.client_order_id == "client-order-atomic"
+    assert layer4_store.is_consumed(authorization.authorization_id) is True
+
+
+def test_layer4_service_uses_persisted_blackout_configuration_as_authority(tmp_path):
+    config_store = ConfigStore(f"sqlite:///{tmp_path / 'layer4-blackout-authority.db'}")
+    layer3_store = Layer3Store(config_store)
+    layer4_store = Layer4RiskStore(config_store)
+    layer4_store.persist_blackout_configuration(blackout_configuration())
+    candidate = proposal()
+    layer3_store.persist_proposal(candidate)
+    service = Layer4OrderAuthorizationService(
+        Layer4RiskEngine(policy()),
+        layer4_store,
+        layer3_store,
+    )
+    mismatched = ManualBlackoutConfiguration(
+        version=2,
+        windows=(),
+        updated_at_utc=NOW,
+    )
+    rejected = service.authorize_proposal(
+        candidate.proposal_id,
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        blackout_configuration=mismatched,
+        now_utc=NOW,
+    )
+    assert rejected.decision.authorized is False
+    assert rejected.decision.veto_reasons == (
+        "manual_blackout_configuration_mismatch",
+    )
+
+    accepted = service.authorize_proposal(
+        candidate.proposal_id,
+        account(),
+        instrument(),
+        market(),
+        session=SESSION,
+        blackout_configuration=None,
+        now_utc=NOW,
+    )
+    assert accepted.decision.authorized is True
 
 
 def test_layer4_service_rejects_stores_with_different_database_handles(tmp_path):
