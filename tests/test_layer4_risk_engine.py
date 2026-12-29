@@ -391,6 +391,7 @@ def test_daily_loss_guard_flattens_positions_and_cancels_entry_orders():
     )
     assert decision.force_flatten is True
     assert decision.cancel_pending_entry_ids == ("entry-2",)
+    assert decision.close_deadline_utc == NOW
     assert "daily_drawdown_limit_reached" in decision.reasons
 
 
@@ -539,6 +540,13 @@ def test_layer4_risk_receipt_rejects_wrong_digest_unknown_and_expired(tmp_path):
             "0" * 64,
             client_order_id="oms-order-unknown",
             consumed_at_utc=NOW + timedelta(seconds=1),
+        )
+    with pytest.raises(Layer4RiskPersistenceError, match="not yet valid"):
+        store.consume_authorization(
+            receipt.authorization_id,
+            receipt.authorization_sha256,
+            client_order_id="oms-order-early",
+            consumed_at_utc=NOW - timedelta(seconds=1),
         )
     with pytest.raises(Layer4RiskPersistenceError, match="expired"):
         store.consume_authorization(
