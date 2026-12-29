@@ -26,6 +26,10 @@ def test_health_and_pipeline_has_only_four_trading_layers():
         "layer4_risk",
     ]
     assert "layer3b_enabled" not in status
+    assert status["trading_enabled"] is False
+    assert status["layer4_risk_engine_wired"] is False
+    assert status["oms_adapter_available"] is False
+    assert status["broker_reconciliation_active"] is False
     assert all("news" not in stage and "event" not in stage for stage in status["pipeline"])
 
 
