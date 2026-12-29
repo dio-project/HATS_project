@@ -59,6 +59,7 @@ from hats_api.layer2.features import (
 from hats_api.layer2.inference import infer_market_phase
 from hats_api.layer2.labeling import (
     Layer2ForwardLabelPolicy,
+    Layer2LabelingError,
     Layer2ForwardOutcome,
     label_forward_outcome,
 )
@@ -698,6 +699,31 @@ def test_forward_path_measurement_builds_pullback_label_metrics():
         outcome,
         policy=make_label_policy(),
     ).phase is MarketPhase.TREND_PULLBACK
+
+
+def test_forward_label_policy_rejects_mismatched_bar_horizon():
+    bars = (
+        make_bar(0, 100, 100.5, 99.5, 100.2),
+        make_bar(1, 100.2, 100.5, 99.5, 99.8),
+        make_bar(2, 99.8, 101.2, 99.5, 101),
+        make_bar(3, 101, 102, 100.8, 101.8),
+    )
+    outcome = measure_forward_outcome(
+        symbol="EURUSD",
+        source_assessment_id="l1-assessment-0",
+        reference_time_utc=START,
+        trend_direction=DirectionClass.BULLISH,
+        future_bars=bars,
+        expected_interval=timedelta(hours=1),
+        atr_at_reference=Decimal(1),
+        reference_context_available_at_utc=START,
+    )
+    wrong_horizon = make_label_policy().model_copy(
+        update={"target_window_bars": 3}
+    )
+
+    with pytest.raises(Layer2LabelingError, match="bar count"):
+        label_forward_outcome(outcome, policy=wrong_horizon)
 
 
 def test_forward_path_measurement_detects_breakout_from_past_range():
