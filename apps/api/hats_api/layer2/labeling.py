@@ -119,6 +119,8 @@ class Layer2ForwardOutcome(BaseModel):
     def validate_outcome(self) -> Layer2ForwardOutcome:
         if self.target_end_time_utc <= self.reference_time_utc:
             raise ValueError("forward outcome must end after its reference time")
+        if self.atr_at_reference <= 0:
+            raise ValueError("atr_at_reference must be positive")
         if self.reference_context_available_at_utc > self.reference_time_utc:
             raise ValueError("reference context must be available by the input reference time")
         if (self.prior_range_high is None) != (self.prior_range_low is None):
