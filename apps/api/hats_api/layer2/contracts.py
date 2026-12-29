@@ -463,6 +463,8 @@ class Layer2TrainingSample(ImmutableLayer2Model):
             raise ValueError("feature and label must reference the same Layer 1 assessment")
         if self.features.reference_time_utc != self.label.reference_time_utc:
             raise ValueError("feature and label reference times must match")
-        if self.label.target_end_time_utc <= self.features.reference_time_utc:
-            raise ValueError("training labels must use future observations only")
+        if self.label.target_end_time_utc <= self.features.available_at_utc:
+            raise ValueError(
+                "training label window must end after the feature vector is available"
+            )
         return self
