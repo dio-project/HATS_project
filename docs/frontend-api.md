@@ -7,7 +7,7 @@ The frontend control plane calls the backend through the Vite development proxy 
 | Backend endpoint | Frontend use | Notes |
 |---|---|---|
 | `GET /api/config` | Initial configuration load and API connectivity indicator | Connectivity means the configuration API responded; it does not imply broker connectivity. |
-| `GET /api/system/status` | Overview → System status & time | Shows backend-reported execution mode, pipeline stages, broker flag, and trading flag. |
+| `GET /api/system/status` | Overview → System status & time | Shows execution mode, pipeline stages, broker/trading flags, and explicit Layer 4/OMS/reconciliation readiness flags. These currently report not wired/available. |
 | `GET /api/time/now?timezone_name=UTC` | Overview → Backend clock | Displays UTC and a selectable IANA time zone. Backend timestamps remain authoritative. |
 
 ## Configuration control
