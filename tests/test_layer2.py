@@ -1173,7 +1173,14 @@ class FakeLayer2Predictor:
         self.manifest = manifest
 
     def predict(self, features):
-        return make_prediction(features)
+        return make_prediction(
+            features,
+            model_family=self.manifest.model_family,
+            model_id=self.manifest.model_id,
+            model_version=self.manifest.model_version,
+            artifact_sha256=self.manifest.artifact_sha256,
+            calibration_version=self.manifest.calibration_version,
+        )
 
 
 class FakeLightGBMModel:
