@@ -79,8 +79,8 @@ def measure_forward_outcome(
         raise Layer2OutcomeError(
             "ATR and structural reference context must be available by the input reference time"
         )
-    if not isinstance(expected_interval, timedelta) or expected_interval <= timedelta(0):
-        raise Layer2OutcomeError("expected_interval must be positive")
+    if not isinstance(expected_interval, timedelta) or expected_interval != timedelta(hours=1):
+        raise Layer2OutcomeError("Layer 2 v1 forward labels require completed 1H candles")
     atr = _positive_decimal(atr_at_reference, "atr_at_reference")
     bars = tuple(future_bars)
     if len(bars) < 2 or any(not isinstance(bar, MidpointOHLC) for bar in bars):
@@ -95,6 +95,10 @@ def measure_forward_outcome(
         for bar in bars
     ):
         raise Layer2OutcomeError("future bar durations must match expected_interval")
+    if bars[-1].close_time_utc > session_close:
+        raise Layer2OutcomeError(
+            "forward outcome must end before the configured session close"
+        )
 
     boundaries = {
         "prior_range_high": prior_range_high,
