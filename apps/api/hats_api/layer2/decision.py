@@ -33,6 +33,18 @@ def layer2_decision_policy_digest(policy: Layer2DecisionPolicy) -> str:
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
+def layer2_phase_decision_id(payload: dict[str, object]) -> str:
+    """Hash a JSON-mode Layer 2 decision payload, excluding its own ID."""
+    serialized = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
 def _entropy(probabilities: dict[MarketPhase, Decimal]) -> Decimal:
     with localcontext() as context:
         context.prec = 28
@@ -139,57 +151,39 @@ def decide_market_phase(
         else PhaseDecisionStatus.ABSTAINED
     )
     policy_digest = layer2_decision_policy_digest(policy)
-    payload = {
+    decision_values = {
+        "symbol": prediction.symbol,
         "source_assessment_id": prediction.source_assessment_id,
         "feature_vector_id": prediction.feature_vector_id,
+        "reference_time_utc": prediction.reference_time_utc,
+        "available_at_utc": prediction.available_at_utc,
         "model_id": prediction.model_id,
         "model_version": prediction.model_version,
         "artifact_sha256": prediction.artifact_sha256,
         "calibration_version": prediction.calibration_version,
         "decision_policy_digest": policy_digest,
-        "previous_decision_id": previous_decision_id,
-        "previous_published_phase": (
-            previous_published_phase.value
-            if previous_published_phase is not None
-            else None
-        ),
-        "reference_time_utc": prediction.reference_time_utc.isoformat(),
-        "available_at_utc": prediction.available_at_utc.isoformat(),
-        "published_phase": published.value if published is not None else None,
-        "candidate_phase": candidate.value,
-        "probabilities": {
-            phase.value: format(probabilities[phase], "f") for phase in MarketPhase
-        },
-        "model_disagreement": format(prediction.model_disagreement, "f"),
+        "probabilities": probabilities,
         "model_healthy": prediction.model_healthy,
         "distribution_shift_detected": prediction.distribution_shift_detected,
-        "reasons": reasons,
+        "previous_decision_id": previous_decision_id,
+        "previous_published_phase": previous_published_phase,
+        "candidate_phase": candidate,
+        "published_phase": published,
+        "status": status,
+        "confidence": confidence,
+        "margin": margin,
+        "normalized_entropy": entropy,
+        "model_disagreement": prediction.model_disagreement,
+        "reasons": tuple(reasons),
     }
-    serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-    decision_id = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    provisional = Layer2PhaseDecision(
+        decision_id="0" * 64,
+        **decision_values,
+    )
+    decision_id = layer2_phase_decision_id(
+        provisional.model_dump(mode="json", exclude={"decision_id"})
+    )
     return Layer2PhaseDecision(
         decision_id=decision_id,
-        symbol=prediction.symbol,
-        source_assessment_id=prediction.source_assessment_id,
-        feature_vector_id=prediction.feature_vector_id,
-        reference_time_utc=prediction.reference_time_utc,
-        available_at_utc=prediction.available_at_utc,
-        model_id=prediction.model_id,
-        model_version=prediction.model_version,
-        artifact_sha256=prediction.artifact_sha256,
-        calibration_version=prediction.calibration_version,
-        decision_policy_digest=policy_digest,
-        probabilities=probabilities,
-        model_healthy=prediction.model_healthy,
-        distribution_shift_detected=prediction.distribution_shift_detected,
-        previous_decision_id=previous_decision_id,
-        previous_published_phase=previous_published_phase,
-        candidate_phase=candidate,
-        published_phase=published,
-        status=status,
-        confidence=confidence,
-        margin=margin,
-        normalized_entropy=entropy,
-        model_disagreement=prediction.model_disagreement,
-        reasons=tuple(reasons),
+        **decision_values,
     )
