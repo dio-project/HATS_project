@@ -930,6 +930,7 @@ def test_layer4_service_gates_oms_lifecycle_with_single_use_receipt(tmp_path):
     config_store = ConfigStore(f"sqlite:///{tmp_path / 'layer4-oms.db'}")
     layer3_store = Layer3Store(config_store)
     layer4_store = Layer4RiskStore(config_store)
+    layer4_store.persist_blackout_configuration(blackout_configuration())
     candidate = proposal()
     layer3_store.persist_proposal(candidate)
     service = Layer4OrderAuthorizationService(
@@ -1027,6 +1028,7 @@ def test_layer4_service_does_not_create_new_lifecycle_from_expired_consumed_rece
     config_store = ConfigStore(f"sqlite:///{tmp_path / 'layer4-expired-retry.db'}")
     layer3_store = Layer3Store(config_store)
     layer4_store = Layer4RiskStore(config_store)
+    layer4_store.persist_blackout_configuration(blackout_configuration())
     candidate = proposal()
     layer3_store.persist_proposal(candidate)
     service = Layer4OrderAuthorizationService(
