@@ -72,6 +72,7 @@ def _same_artifact_lineage(
         "label_method",
         "label_version",
         "label_policy_digest",
+        "target_window_bars",
         "calibration_version",
         "training_data_digest",
         "validation_data_digest",
