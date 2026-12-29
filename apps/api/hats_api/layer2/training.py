@@ -464,6 +464,7 @@ def train_layer2_lightgbm(
         "label_method": label_method,
         "label_version": label_version,
         "label_policy_digest": label_policy_digest,
+        "target_window_bars": split.train[0].label.target_window_bars,
         "training_data_digest": train_digest,
         "validation_data_digest": validation_digest,
         "test_data_digest": test_digest,
@@ -710,6 +711,7 @@ def load_layer2_lightgbm_predictor(
         or package.get("label_method") != manifest.label_method
         or package.get("label_version") != manifest.label_version
         or package.get("label_policy_digest") != manifest.label_policy_digest
+        or package.get("target_window_bars") != manifest.target_window_bars
         or package.get("training_data_digest") != manifest.training_data_digest
         or package.get("validation_data_digest") != manifest.validation_data_digest
         or package.get("test_data_digest") != manifest.test_data_digest
