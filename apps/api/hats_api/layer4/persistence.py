@@ -227,6 +227,8 @@ class Layer4RiskStore:
             raise Layer4RiskPersistenceConflict(
                 "risk authorization database digest does not match receipt payload"
             )
+        if now < datetime.fromisoformat(record.issued_at_utc):
+            raise Layer4RiskPersistenceError("risk authorization is not yet valid")
         if record.consumed_at_utc is not None:
             if record.consumed_by_order_id == client_order_id:
                 return stored_authorization
