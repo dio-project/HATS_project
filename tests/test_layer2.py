@@ -77,6 +77,7 @@ from hats_api.layer2.outcome import Layer2OutcomeError, measure_forward_outcome
 from hats_api.layer2.persistence import (
     Layer2AssessmentNotFound,
     Layer2PersistenceConflict,
+    Layer2PersistenceError,
     Layer2PhaseStore,
 )
 from hats_api.layer2.training import Layer2LightGBMPredictor
