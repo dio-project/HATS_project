@@ -224,15 +224,18 @@ def layer2_label_policy_digest(policy: Layer2ForwardLabelPolicy) -> str:
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
-def _canonical_outcome_digest(outcome: Layer2ForwardOutcome) -> str:
-    serialized = json.dumps(
+def _canonical_outcome_json(outcome: Layer2ForwardOutcome) -> str:
+    return json.dumps(
         outcome.model_dump(mode="json"),
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
         allow_nan=False,
     )
-    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def _canonical_outcome_digest(outcome_json: str) -> str:
+    return hashlib.sha256(outcome_json.encode("utf-8")).hexdigest()
 
 
 def label_forward_outcome(
@@ -298,13 +301,16 @@ def label_forward_outcome(
     ):
         phase = MarketPhase.RANGE_ROTATION
 
+    outcome_json = _canonical_outcome_json(outcome)
+    outcome_digest = _canonical_outcome_digest(outcome_json)
+    policy_digest = layer2_label_policy_digest(policy)
     identity = {
         "source_assessment_id": outcome.source_assessment_id,
         "reference_time_utc": outcome.reference_time_utc.isoformat(),
         "target_end_time_utc": outcome.target_end_time_utc.isoformat(),
         "target_window_bars": outcome.target_bar_count,
-        "outcome_digest": _canonical_outcome_digest(outcome),
-        "label_policy_digest": layer2_label_policy_digest(policy),
+        "outcome_digest": outcome_digest,
+        "label_policy_digest": policy_digest,
         "method": "forward-outcome",
         "version": policy.version,
         "phase": phase.value,
@@ -319,8 +325,9 @@ def label_forward_outcome(
         reference_time_utc=outcome.reference_time_utc,
         target_end_time_utc=outcome.target_end_time_utc,
         target_window_bars=outcome.target_bar_count,
-        outcome_digest=_canonical_outcome_digest(outcome),
-        label_policy_digest=layer2_label_policy_digest(policy),
+        outcome_digest=outcome_digest,
+        outcome_json=outcome_json,
+        label_policy_digest=policy_digest,
         phase=phase,
         method="forward-outcome",
         version=policy.version,
