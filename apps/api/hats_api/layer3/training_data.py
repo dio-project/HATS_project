@@ -304,6 +304,9 @@ def build_layer3_training_sample(
             "action outcomes must contain every BUY/SELL offset exactly once"
         )
 
+    action_outcomes = tuple(
+        sorted(action_outcomes, key=lambda item: (item.side.value, item.limit_offset_ticks))
+    )
     eligible = tuple(
         item
         for item in action_outcomes
@@ -311,16 +314,19 @@ def build_layer3_training_sample(
         and item.realized_net_edge_atr is not None
         and item.realized_net_edge_atr >= policy.minimum_net_edge_atr
     )
-    best = max(
-        eligible,
-        key=lambda item: (
-            item.realized_net_edge_atr,
-            -item.limit_offset_ticks,
-            item.side.value,
-        ),
-        default=None,
-    )
-    side = best.side if best is not None else Layer3Side.ABSTAIN
+    if eligible:
+        best_edge = max(item.realized_net_edge_atr for item in eligible)
+        best_candidates = tuple(
+            item for item in eligible if item.realized_net_edge_atr == best_edge
+        )
+        best_sides = {item.side for item in best_candidates}
+        if len(best_sides) == 1:
+            best = min(best_candidates, key=lambda item: item.limit_offset_ticks)
+            side = best.side
+        else:
+            side = Layer3Side.ABSTAIN
+    else:
+        side = Layer3Side.ABSTAIN
     reference = features.reference_time_utc
     target_end = target_end_time_utc.astimezone(UTC)
     session_close = features.session_close_utc
