@@ -234,6 +234,8 @@ def evaluate_layer2_predictions(
         artifact_sha256=identity[3],
         label_method=identity[4],
         label_version=identity[5],
+        label_policy_digest=identity[6],
+        target_window_bars=identity[7],
         sample_count=len(history),
         accuracy=accuracy,
         macro_f1=macro_f1,
