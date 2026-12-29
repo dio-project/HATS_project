@@ -234,7 +234,11 @@ class OMSOrderExecutionStore:
                 if (
                     risk_decision.status is not Layer4RiskStatus.AUTHORIZED
                     or risk_decision.authorization != authorization
+                    or risk_decision_record.decision_id != risk_decision.decision_id
                     or risk_decision.proposal_id != order.proposal_id
+                    or risk_decision.evidence.digest()
+                    != authorization.risk_evidence_digest
+                    or risk_decision.evaluated_at_utc != authorization.created_at_utc
                     or risk_decision.account_snapshot_id != order.account_snapshot_id
                     or risk_decision.policy_version != order.policy_version
                     or risk_decision.intraday_close_decision.block_new_entries
