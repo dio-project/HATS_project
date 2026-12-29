@@ -160,6 +160,7 @@ def decide_market_phase(
         "probabilities": {
             phase.value: format(probabilities[phase], "f") for phase in MarketPhase
         },
+        "model_disagreement": format(prediction.model_disagreement, "f"),
         "model_healthy": prediction.model_healthy,
         "distribution_shift_detected": prediction.distribution_shift_detected,
         "reasons": reasons,
