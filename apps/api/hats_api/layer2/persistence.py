@@ -122,19 +122,6 @@ class Layer2PhaseStore:
                         "Layer 2 decision feature vector does not match its source assessment"
                     )
                 existing = session.get(Layer2PhaseDecisionRecord, decision.decision_id)
-                if existing is None:
-                    existing = session.scalar(
-                        select(Layer2PhaseDecisionRecord).where(
-                            Layer2PhaseDecisionRecord.source_assessment_id
-                            == decision.source_assessment_id,
-                            Layer2PhaseDecisionRecord.model_id == decision.model_id,
-                            Layer2PhaseDecisionRecord.model_version == decision.model_version,
-                            Layer2PhaseDecisionRecord.artifact_sha256
-                            == decision.artifact_sha256,
-                            Layer2PhaseDecisionRecord.decision_policy_digest
-                            == decision.decision_policy_digest,
-                        )
-                    )
                 if existing is not None:
                     if existing.payload_digest != digest:
                         raise Layer2PersistenceConflict(
