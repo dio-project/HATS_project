@@ -186,7 +186,6 @@ Implemented:
 
 Not implemented yet:
 - empirical calibration of forward-path metrics and label-policy thresholds;
-- empirical calibration of forward-path metrics and label-policy thresholds;
 - hyperparameter search and offline experiment tracking;
 - a supervised shadow-inference worker;
 - production health/distribution-shift monitoring and supervised inference worker;
