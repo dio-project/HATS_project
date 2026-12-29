@@ -27,6 +27,7 @@ requires every deployment threshold:
 - `HATS_L4_MAX_QUOTE_AGE_SECONDS`
 - `HATS_L4_MAX_ACCOUNT_STATE_AGE_SECONDS`
 - `HATS_L4_MAX_SIGNAL_AGE_SECONDS`
+- `HATS_L4_MAX_BLACKOUT_CONFIG_AGE_SECONDS`
 - `HATS_L4_AUTHORIZATION_TTL_SECONDS`
 - `HATS_L4_STOP_LOSS_ATR`
 - `HATS_L4_TAKE_PROFIT_ATR`
@@ -34,9 +35,11 @@ requires every deployment threshold:
 - `HATS_L4_MAX_ENTRY_DRIFT_ATR`
 - `HATS_L4_MAX_LIMIT_OFFSET_ATR`
 
-A versioned manual blackout configuration is also mandatory. An explicit
-empty configuration means no operator-declared blackout windows; a missing
-configuration vetoes new entries. Active windows block new entries and cancel
+A versioned manual blackout configuration is also mandatory. Its update time
+must be current and no older than the configured maximum age; a missing,
+future-dated or stale configuration blocks new entries and requires operator
+intervention. An explicit, current empty configuration means no
+operator-declared blackout windows. Active windows block new entries and cancel
 pending entry orders, but do not independently close existing positions.
 There is no external news/calendar dependency.
 
@@ -168,12 +171,12 @@ receipt store and Layer 3 order-lifecycle store.
   broker-session inputs used for the decision, in addition to policy and
   blackout configuration digests.
 - Before lifecycle creation it reloads and verifies the immutable proposal
-  digest and the receipt identity, then atomically consumes the receipt.
-- Receipt consumption and lifecycle creation are individually idempotent for
-  the same client order ID. If lifecycle persistence fails after receipt
-  consumption, retry with that same ID before the authorization expires; a
-  different ID is rejected. Once a lifecycle exists, later reads/retries
-  return that same lifecycle without creating another one.
+  digest and receipt identity, then consumes the receipt and creates the
+  lifecycle in one database transaction.
+- If lifecycle creation fails, receipt consumption rolls back with it. A retry
+  using the same client order ID can safely repeat the complete transaction;
+  a different ID cannot consume the same receipt. Once a lifecycle exists,
+  later reads/retries return that same lifecycle without creating another one.
 - Layer 3 and Layer 4 stores must share the same `ConfigStore` database
   handle. The service creates an OMS lifecycle only; it does not submit a
   broker command.
