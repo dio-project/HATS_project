@@ -1191,6 +1191,19 @@ def transition_manifest(manifest, state, approved_at=None):
     return Layer2ModelManifest(**values)
 
 
+def test_layer2_manifest_approval_requires_completed_shadow_evidence():
+    values = make_model_manifest().model_dump()
+    values.update(
+        shadow_started_at_utc=None,
+        shadow_ended_at_utc=None,
+        shadow_sample_count=None,
+        shadow_evaluation_digest=None,
+    )
+
+    with pytest.raises(ValueError, match="completed shadow evidence"):
+        Layer2ModelManifest(**values)
+
+
 def test_layer2_manifest_registry_enforces_append_only_lifecycle():
     config = ConfigStore("sqlite:///:memory:")
     config.initialize()
