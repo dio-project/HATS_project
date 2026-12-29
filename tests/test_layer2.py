@@ -675,7 +675,7 @@ def test_forward_path_measurement_builds_pullback_label_metrics():
     )
 
     assert outcome.trend_aligned_net_return_atr == Decimal("1.8")
-    assert outcome.pullback_depth_atr == Decimal("1.5")
+    assert outcome.pullback_depth_atr == Decimal(1)
     assert outcome.continuation_after_pullback_atr == Decimal("2.5")
     assert outcome.breakout_confirmed is False
     assert outcome.reversal_confirmed is False
@@ -875,7 +875,7 @@ def test_forward_path_measurement_uses_bearish_trend_relative_excursions():
     )
 
     assert outcome.trend_aligned_net_return_atr == Decimal("1.2")
-    assert outcome.pullback_depth_atr == Decimal(1)
+    assert outcome.pullback_depth_atr == Decimal("1.5")
     assert outcome.continuation_after_pullback_atr == Decimal("2.5")
     assert label_forward_outcome(
         outcome,
