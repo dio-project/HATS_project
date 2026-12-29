@@ -73,6 +73,9 @@ descriptive context, not trade permission.
 reference timestamp, future target-window end, labeling method, and label
 version. A valid `Layer2TrainingSample` requires matching symbol, assessment
 identity, and reference time, with the target window strictly after the input.
+The initial label horizon is four completed 1H bars; it is explicit and
+versioned in `Layer2ForwardLabelPolicy`, and all samples in one dataset must
+share that horizon. This is a research baseline, not a validated optimum.
 ATR and prior range/structure context must carry an availability timestamp no
 later than the Layer 1 reference time. Pullback depth is measured only when a
 completed-bar impulse extreme precedes a later countertrend extreme and a
@@ -112,7 +115,8 @@ candidate on the training partition, fits scalar temperature calibration only
 on the validation partition, and evaluates once on the untouched test
 partition. It enforces minimum per-phase sample support, records train,
 validation, test, configuration, calibration, and evaluation digests, and
-returns a CANDIDATE manifest. The baseline uses one CPU thread and no class
+returns a CANDIDATE manifest. Install the optional runtime with
+`pip install -e ".[training]"` (or `pip install -e ".[dev,training]"` for development). The baseline uses one CPU thread and no class
 reweighting so calibrated probabilities are not deliberately distorted by
 synthetic class priors. Its hyperparameters are starting points, not tuned
 strategy parameters.
