@@ -12,6 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from hats_api.layer1.persistence import Layer1AssessmentRecord
 from hats_api.layer2.contracts import Layer2PhaseDecision
+from hats_api.layer2.decision import layer2_phase_decision_id
 from hats_api.layer2.feature_persistence import Layer2FeatureVectorRecord
 from hats_api.storage import Base, ConfigStore, utc_now
 
@@ -82,6 +83,14 @@ class Layer2PhaseStore:
     def persist(self, decision: Layer2PhaseDecision) -> str:
         if not isinstance(decision, Layer2PhaseDecision):
             raise TypeError("decision must be a Layer2PhaseDecision")
+        if decision.probabilities is not None:
+            expected_decision_id = layer2_phase_decision_id(
+                decision.model_dump(mode="json", exclude={"decision_id"})
+            )
+            if decision.decision_id != expected_decision_id:
+                raise Layer2PersistenceError(
+                    "decision ID does not match its complete immutable payload"
+                )
         payload_json, digest = _canonical_payload(decision)
         try:
             with self.store.session() as session:
