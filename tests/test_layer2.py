@@ -472,6 +472,7 @@ def make_forward_outcome(**overrides):
         "reference_time_utc": START,
         "reference_context_available_at_utc": START,
         "session_close_time_utc": START + timedelta(days=1),
+        "session_schedule_version": "test-session-calendar-v1",
         "target_end_time_utc": START + timedelta(hours=8),
         "target_bar_count": 4,
         "atr_at_reference": Decimal(1),
@@ -1510,7 +1511,16 @@ def test_layer2_training_sample_rejects_future_path_not_starting_at_reference():
 
 def make_layer2_service(config):
     manifests = Layer2ModelManifestStore(config)
-    manifests.register(make_model_manifest())
+    candidate = make_model_manifest(state=Layer2ModelState.CANDIDATE)
+    manifests.register(candidate)
+    shadow = transition_manifest(candidate, Layer2ModelState.SHADOW)
+    manifests.register(shadow)
+    approved = transition_manifest(
+        shadow,
+        Layer2ModelState.APPROVED,
+        approved_at=START + timedelta(days=7),
+    )
+    manifests.register(approved)
     return Layer2InferenceService(
         assessments=Layer1AssessmentStore(config),
         feature_vectors=Layer2FeatureVectorStore(config),
