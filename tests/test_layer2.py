@@ -34,7 +34,11 @@ from hats_api.layer2.dataset import (
     Layer2SplitPolicy,
     split_layer2_dataset,
 )
-from hats_api.layer2.decision import decide_market_phase, layer2_decision_policy_digest
+from hats_api.layer2.decision import (
+    decide_market_phase,
+    layer2_decision_policy_digest,
+    layer2_phase_decision_id,
+)
 from hats_api.layer2.feature_persistence import (
     Layer2FeaturePersistenceError,
     Layer2FeatureVectorStore,
@@ -229,6 +233,14 @@ def test_layer2_decision_publishes_confident_calibrated_phase():
     assert decision.status is PhaseDecisionStatus.PUBLISHED
     assert decision.published_phase is MarketPhase.TREND_PULLBACK
     assert decision.confidence == Decimal("0.85")
+    assert decision.probabilities[MarketPhase.TREND_PULLBACK] == Decimal("0.85")
+    assert decision.calibration_version == "cal-v1"
+    assert decision.decision_policy_digest == layer2_decision_policy_digest(make_policy())
+    assert decision.model_healthy is True
+    assert decision.distribution_shift_detected is False
+    assert decision.decision_id == layer2_phase_decision_id(
+        decision.model_dump(mode="json", exclude={"decision_id"})
+    )
 
 
 def test_layer2_decision_abstains_on_distribution_shift():
@@ -986,6 +998,9 @@ def test_layer2_inference_supports_explicit_shadow_mode_only():
     assert decision.status is PhaseDecisionStatus.ABSTAINED
     assert decision.published_phase is None
     assert "shadow_model_non_executable" in decision.reasons
+    assert decision.decision_id == layer2_phase_decision_id(
+        decision.model_dump(mode="json", exclude={"decision_id"})
+    )
 
 
 
