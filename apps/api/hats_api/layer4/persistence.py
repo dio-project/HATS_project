@@ -214,6 +214,8 @@ class Layer4RiskStore:
         """Consume a receipt inside the caller's transaction."""
         if not isinstance(session, Session):
             raise TypeError("session must be a SQLAlchemy Session")
+        if session.get_bind() is not self.store.engine:
+            raise ValueError("session must use this Layer 4 store's database engine")
         if consumed_at_utc.tzinfo is None or consumed_at_utc.utcoffset() is None:
             raise ValueError("consumed_at_utc must be timezone-aware")
         if (
