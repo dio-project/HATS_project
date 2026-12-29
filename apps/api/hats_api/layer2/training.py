@@ -687,6 +687,7 @@ def load_layer2_lightgbm_predictor(
         raise Layer2TrainingError("manifest is not a LightGBM model")
     if not isinstance(artifact_store, Layer2LocalArtifactStore):
         raise TypeError("artifact_store must be a Layer2LocalArtifactStore")
+    load_layer2_evaluation_report(manifest, artifact_store=artifact_store)
     artifact_bytes = artifact_store.get(manifest.artifact_sha256)
     try:
         package = pickle.loads(artifact_bytes)
@@ -741,6 +742,33 @@ def load_layer2_lightgbm_predictor(
 
 
 
+def load_layer2_evaluation_report(
+    manifest: Layer2ModelManifest,
+    *,
+    artifact_store: Layer2LocalArtifactStore,
+) -> dict[str, object]:
+    """Load the immutable test report referenced by a registered model manifest."""
+    if not isinstance(manifest, Layer2ModelManifest):
+        raise TypeError("manifest must be a Layer2ModelManifest")
+    if not isinstance(artifact_store, Layer2LocalArtifactStore):
+        raise TypeError("artifact_store must be a Layer2LocalArtifactStore")
+    report_bytes = artifact_store.get(manifest.evaluation_report_digest)
+    try:
+        report = json.loads(report_bytes)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise Layer2TrainingError("stored evaluation report is not valid JSON") from exc
+    if (
+        not isinstance(report, dict)
+        or report.get("model_id") != manifest.model_id
+        or report.get("model_version") != manifest.model_version
+        or report.get("artifact_sha256") != manifest.artifact_sha256
+        or report.get("label_version") != manifest.label_version
+        or report.get("label_policy_digest") != manifest.label_policy_digest
+    ):
+        raise Layer2TrainingError("evaluation report provenance does not match manifest")
+    return report
+
+
 def register_layer2_training_result(
     result: Layer2TrainingResult,
     *,
@@ -767,9 +795,16 @@ def register_layer2_training_result(
         raise Layer2TrainingError(
             "training result report and candidate manifest provenance do not match"
         )
+    report_bytes = _report_bytes(report)
+    report_digest = artifact_store.put(
+        report_bytes,
+        expected_sha256=manifest.evaluation_report_digest,
+    )
     artifact_digest = artifact_store.put(
         result.artifact_bytes,
         expected_sha256=result.manifest.artifact_sha256,
     )
     manifest_status = manifest_store.register(result.manifest)
+    if report_digest != manifest.evaluation_report_digest:
+        raise Layer2TrainingError("evaluation report digest changed during registration")
     return artifact_digest, manifest_status
