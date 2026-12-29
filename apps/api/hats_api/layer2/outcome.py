@@ -44,6 +44,10 @@ def measure_forward_outcome(
     continuation are expressed relative to the prevailing Layer 1 direction.
     Range expansion is future high-low divided by reference ATR times sqrt(N).
     Structural flags use only boundaries supplied from pre-reference data.
+    Pullback depth requires a completed-bar impulse extreme, a later
+    countertrend extreme, and a subsequent continuation; a single candle's
+    unknowable intrabar path is never inferred. Breakouts and reversals require
+    two consecutive closes beyond their prior structural boundary.
     """
     if not isinstance(trend_direction, DirectionClass):
         raise TypeError("trend_direction must be a DirectionClass")
@@ -124,40 +128,35 @@ def measure_forward_outcome(
             else Decimal(0)
         )
         trend_net = (last_close - entry) / atr * direction_sign
+        pullback_depth = Decimal(0)
+        continuation = Decimal(0)
         if trend_direction is DirectionClass.BEARISH:
             favorable = (entry - lowest) / atr
             adverse = (highest - entry) / atr
-            extreme_index = max(
-                range(len(bars)),
-                key=lambda index: bars[index].high,
-            )
-            lowest_after_pullback = min(
-                (bar.low for bar in bars[extreme_index + 1 :]),
-                default=bars[extreme_index].high,
-            )
-            continuation = max(
-                Decimal(0),
-                (bars[extreme_index].high - lowest_after_pullback) / atr,
-            )
+            for pullback_index in range(1, len(bars) - 1):
+                prior_low = min(bar.low for bar in bars[:pullback_index])
+                pullback_high = bars[pullback_index].high
+                later_low = min(bar.low for bar in bars[pullback_index + 1 :])
+                depth = max(Decimal(0), (pullback_high - prior_low) / atr)
+                recovery = max(Decimal(0), (pullback_high - later_low) / atr)
+                if depth > pullback_depth and recovery > 0:
+                    pullback_depth = depth
+                    continuation = recovery
         elif trend_direction is DirectionClass.BULLISH:
             favorable = (highest - entry) / atr
             adverse = (entry - lowest) / atr
-            extreme_index = min(
-                range(len(bars)),
-                key=lambda index: bars[index].low,
-            )
-            continuation = (
-                max(
-                    (bar.high for bar in bars[extreme_index + 1 :]),
-                    default=bars[extreme_index].low,
-                )
-                - bars[extreme_index].low
-            ) / atr
-            continuation = max(Decimal(0), continuation)
+            for pullback_index in range(1, len(bars) - 1):
+                prior_high = max(bar.high for bar in bars[:pullback_index])
+                pullback_low = bars[pullback_index].low
+                later_high = max(bar.high for bar in bars[pullback_index + 1 :])
+                depth = max(Decimal(0), (prior_high - pullback_low) / atr)
+                recovery = max(Decimal(0), (later_high - pullback_low) / atr)
+                if depth > pullback_depth and recovery > 0:
+                    pullback_depth = depth
+                    continuation = recovery
         else:
             favorable = (highest - entry) / atr
             adverse = (entry - lowest) / atr
-            continuation = Decimal(0)
 
         path_length = abs(bars[0].close - entry) + sum(
             (abs(current.close - previous.close) for previous, current in pairwise(bars)),
@@ -170,21 +169,25 @@ def measure_forward_outcome(
             else Decimal(0)
         )
         expansion = (highest - lowest) / (atr * Decimal(len(bars)).sqrt())
+        last_two_closes = (bars[-2].close, bars[-1].close)
         breakout = (
             prior_range_high is not None
             and prior_range_low is not None
-            and (last_close > prior_range_high or last_close < prior_range_low)
+            and (
+                all(close > prior_range_high for close in last_two_closes)
+                or all(close < prior_range_low for close in last_two_closes)
+            )
         )
         reversal = (
             prior_structure_invalidation is not None
             and (
                 (
                     trend_direction is DirectionClass.BULLISH
-                    and last_close < prior_structure_invalidation
+                    and all(close < prior_structure_invalidation for close in last_two_closes)
                 )
                 or (
                     trend_direction is DirectionClass.BEARISH
-                    and last_close > prior_structure_invalidation
+                    and all(close > prior_structure_invalidation for close in last_two_closes)
                 )
             )
         )
@@ -200,7 +203,7 @@ def measure_forward_outcome(
         max_adverse_excursion_atr=adverse,
         path_efficiency=efficiency,
         range_expansion_ratio=expansion,
-        pullback_depth_atr=adverse if direction_sign else Decimal(0),
+        pullback_depth_atr=pullback_depth,
         continuation_after_pullback_atr=continuation,
         breakout_confirmed=bool(breakout),
         reversal_confirmed=bool(reversal),
