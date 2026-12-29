@@ -53,6 +53,13 @@ class Layer2ForwardOutcome(BaseModel):
             raise ValueError("timestamps must be timezone-aware")
         return value.astimezone(UTC)
 
+    @field_validator("target_bar_count")
+    @classmethod
+    def validate_target_bar_count(cls, value: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 2:
+            raise ValueError("target_bar_count must be an integer of at least two")
+        return value
+
     @field_validator(
         "trend_aligned_net_return_atr",
         "max_favorable_excursion_atr",
