@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from hats_api.layer1.contracts import (
@@ -28,7 +28,7 @@ def build_layer2_training_sample(
     future_bars: Sequence[MidpointOHLC],
     expected_interval: timedelta,
     atr_at_reference: Decimal,
-    reference_context_available_at_utc,
+    reference_context_available_at_utc: datetime,
     label_policy: Layer2ForwardLabelPolicy,
     prior_range_high: Decimal | None = None,
     prior_range_low: Decimal | None = None,
