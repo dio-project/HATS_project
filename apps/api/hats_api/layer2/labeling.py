@@ -26,6 +26,7 @@ class Layer2ForwardOutcome(BaseModel):
     source_assessment_id: str = Field(min_length=1, max_length=160)
     reference_time_utc: datetime
     reference_context_available_at_utc: datetime
+    session_close_time_utc: datetime
     target_end_time_utc: datetime
     target_bar_count: int = Field(ge=2)
     atr_at_reference: Decimal
@@ -54,6 +55,7 @@ class Layer2ForwardOutcome(BaseModel):
     @field_validator(
         "reference_time_utc",
         "reference_context_available_at_utc",
+        "session_close_time_utc",
         "target_end_time_utc",
     )
     @classmethod
@@ -119,6 +121,10 @@ class Layer2ForwardOutcome(BaseModel):
     def validate_outcome(self) -> Layer2ForwardOutcome:
         if self.target_end_time_utc <= self.reference_time_utc:
             raise ValueError("forward outcome must end after its reference time")
+        if self.target_end_time_utc > self.session_close_time_utc:
+            raise ValueError("forward outcome must end before the configured session close")
+        if self.session_close_time_utc <= self.reference_time_utc:
+            raise ValueError("session close must follow the input reference time")
         if self.atr_at_reference <= 0:
             raise ValueError("atr_at_reference must be positive")
         if self.reference_context_available_at_utc > self.reference_time_utc:
