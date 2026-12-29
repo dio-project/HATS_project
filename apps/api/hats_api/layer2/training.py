@@ -139,8 +139,8 @@ def _sample_digest(samples: tuple[Layer2TrainingSample, ...]) -> str:
     return _canonical_digest([sample.model_dump(mode="json") for sample in samples])
 
 
-def _report_digest(report: Layer2EvaluationReport) -> str:
-    payload = {
+def _report_payload(report: Layer2EvaluationReport) -> dict[str, object]:
+    return {
         "symbol": report.symbol,
         "model_id": report.model_id,
         "model_version": report.model_version,
@@ -174,7 +174,21 @@ def _report_digest(report: Layer2EvaluationReport) -> str:
             for actual, predicted_counts in report.confusion_matrix.items()
         },
     }
-    return _canonical_digest(payload)
+
+
+def _report_bytes(report: Layer2EvaluationReport) -> bytes:
+    serialized = json.dumps(
+        _report_payload(report),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    return serialized.encode("utf-8")
+
+
+def _report_digest(report: Layer2EvaluationReport) -> str:
+    return hashlib.sha256(_report_bytes(report)).hexdigest()
 
 
 def _phase_counts(samples: tuple[Layer2TrainingSample, ...]) -> Counter[MarketPhase]:
