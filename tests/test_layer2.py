@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+import hashlib
 from decimal import Decimal
 
 import pytest
@@ -195,7 +196,8 @@ def make_sample(index, horizon=timedelta(minutes=30)):
         reference_time_utc=reference,
         target_end_time_utc=reference + horizon,
         target_window_bars=4,
-        outcome_digest="a" * 64,
+        outcome_digest=outcome_digest,
+        outcome_json=outcome_json,
         label_policy_digest="b" * 64,
         phase=MarketPhase.TREND_PULLBACK,
         method="forward-path-outcome",
