@@ -7,11 +7,11 @@ from datetime import UTC, datetime
 from types import MappingProxyType
 
 from hats_api.layer1.labeling import (
-    assign_horizon_labels,
-    fit_horizon_calibration,
     ForwardTargetMetrics,
     HORIZON_BARS,
     HorizonLabelCalibration,
+    assign_horizon_labels,
+    fit_horizon_calibration,
 )
 from hats_api.layer1.training_schema import TRAINING_LABEL_IDS
 
