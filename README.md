@@ -37,3 +37,7 @@ The frontend's initial risk values (including 1% default trade risk, 0.5% drawdo
 Market-data contracts and quality semantics are documented in docs/market-data.md. The Broker & Data UI reads candle, health, and quality endpoints; Overview reads system status and backend time; configuration and audit views use their respective APIs. The endpoint-to-screen mapping is documented in docs/frontend-api.md. Market data is not yet wired to Layers 1–4. Do not expose development endpoints publicly.
 
 See docs/architecture.md, docs/time-semantics.md, docs/market-data.md, docs/features.md, docs/frontend-api.md, and docs/operations.md.
+
+
+- Layer 1 production model family: CatBoost + LightGBM + Ridge. XGBoost is excluded. The ensemble is promoted only if purged chronological out-of-sample evaluation beats the best individual model on the approved objectives.
+- Layer 1 model observations are completed 1H tabular rows enriched with causally aggregated bid/ask tick features. Raw ticks are retained for replay and aggregation, not fed as individual model rows. Live serving must use the same versioned feature pipeline as historical training; M1-only inputs require a separately validated profile or abstention.
