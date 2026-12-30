@@ -141,3 +141,20 @@ def test_historical_quote_records_replay_through_the_same_hourly_aggregator():
     )
     assert result.quote_count == 3
     assert result.midpoint_ohlc.high == Decimal("1.1006")
+
+
+
+def test_historical_backfill_uses_event_time_not_import_timestamp_as_availability():
+    event_time = START
+    imported_at = START + timedelta(days=100)
+    envelopes = canonical_envelopes_from_records(
+        [{
+            "symbol": "EURUSD", "source": "feed",
+            "timestamp_utc": event_time.isoformat(),
+            "ingested_at": imported_at.isoformat(),
+            "bid": "1.1000", "ask": "1.1002", "sequence": 1,
+            "source_timestamp": None, "source_timezone": None,
+        }],
+        stream_epoch="backfill",
+    )
+    assert envelopes[0].received_at_utc == event_time
