@@ -7,13 +7,14 @@ from datetime import UTC, datetime
 from types import MappingProxyType
 
 from hats_api.layer1.labeling import (
-    ForwardTargetMetrics,
     HORIZON_BARS,
+    ForwardTargetMetrics,
     HorizonLabelCalibration,
     assign_horizon_labels,
     fit_horizon_calibration,
 )
 from hats_api.layer1.training_schema import TRAINING_LABEL_IDS
+
 
 class FoldLabelError(ValueError):
     """Raised when fold target metrics or label availability are incomplete."""
