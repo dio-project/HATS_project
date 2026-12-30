@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import MappingProxyType
-from collections.abc import Mapping
 
 from hats_api.layer1.baselines import PriorBaseline
 from hats_api.layer1.contracts import FeatureEligibility, Layer1Timeframe
