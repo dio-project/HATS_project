@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from bisect import bisect_right
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Sequence
+from itertools import pairwise
 
 from hats_api.layer1.hourly_aggregation import CanonicalQuoteEnvelope
 
@@ -102,7 +103,7 @@ def validate_historical_quote_coverage(
         raise HistoricalCoverageError("expected_hours must not be empty")
     if any(not isinstance(item, ExpectedHour) for item in hours):
         raise TypeError("expected_hours must contain ExpectedHour values")
-    for previous, current in zip(hours, hours[1:]):
+    for previous, current in pairwise(hours):
         if current.open_time_utc < previous.close_time_utc:
             raise HistoricalCoverageError("expected hourly intervals must be ordered and non-overlapping")
     if not isinstance(policy, HistoricalCoveragePolicy):
@@ -144,7 +145,7 @@ def validate_historical_quote_coverage(
     for interval, timestamps in zip(hours, buckets):
         if timestamps:
             gaps = [Decimal(str((timestamps[0] - interval.open_time_utc).total_seconds()))]
-            gaps.extend(Decimal(str((right - left).total_seconds())) for left, right in zip(timestamps, timestamps[1:]))
+            gaps.extend(Decimal(str((right - left).total_seconds())) for left, right in pairwise(timestamps))
             gaps.append(Decimal(str((interval.close_time_utc - timestamps[-1]).total_seconds())))
         else:
             gaps = [Decimal(3600)]
