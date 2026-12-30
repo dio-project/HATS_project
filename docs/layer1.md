@@ -609,3 +609,48 @@ must be recomputed from source-specific inputs.
 The approved target data architecture is documented in [Layer 1 tick-enriched data pipeline](layer1-data-pipeline.md). Layer 1 consumes one completed 1H tabular observation per symbol/reference time. Historical and live tick/quote events are deterministically aggregated into that observation; raw tick rows are not independent model examples. The training dataset builder and live inference worker must call the same versioned aggregation and feature-engineering functions. M1 is a separately identified fallback source profile, not a silent substitute for tick-only fields.
 
 The existing `QuoteBackedLayer1BatchFactory` currently aggregates persisted bid/ask quotes into midpoint OHLC and median-spread inputs for the existing 39-feature candidate pipeline. It does not yet implement the complete tick-enriched feature contract. Tick-derived spread distributions, quote activity/direction, and causal intrahour path features remain implementation work and must be versioned before training. The approved model family is CatBoost + LightGBM + Ridge; XGBoost is excluded. The ensemble must demonstrate out-of-sample value over individual models before promotion.
+
+
+## Training target and feature contract
+
+Layer 1 training uses one completed 1H decision row per symbol. The canonical
+analytical source mapping is Macro=1D, Intermediate=4H, and Micro=1H. The
+latest fully completed higher-timeframe projections are joined point-in-time;
+each has explicit availability and freshness validation. Tick-derived
+intrahour features are attached to Micro/1H only. The complete v1 research
+vector has 130 numeric columns: 39 existing candidate features for each of
+the three analytical timeframes plus 13 tick-derived Micro features.
+
+Each of the 18 dimension/timeframe outputs is trained as an independent
+multiclass task. The candidate estimator family is CatBoost, LightGBM, and
+Ridge; XGBoost is excluded. The same 130-column vector plus categorical symbol
+identity is available to each target task. Up to 54 estimators are trained per
+bundle (18 tasks x 3 families); the probability ensemble is evaluated
+independently for each target and is retained only when it beats the best
+individual estimator out of sample.
+
+Forward target horizons are 3 observed 1H bars for Micro, 8 for Intermediate,
+and 24 for Macro. These are supervised prediction horizons, not trade holding
+periods. Direction, trend strength, volatility condition, volatility dynamics,
+market structure, and environmental stability are labelled independently.
+Thresholds are calibrated on each training fold only; validation and final
+holdout outcomes cannot influence those thresholds.
+
+See [docs/layer1-training-spec.md](layer1-training-spec.md) for the exact
+forward metrics, quantile boundaries, 130 feature columns, label vocabulary,
+model-task layout, and default purged walk-forward protocol.
+
+## Research primitives implemented
+
+The Layer 1 package now includes bounded canonical quote-envelope aggregation
+to completed hourly midpoint/spread/path summaries, the 13-feature tick
+projection, the 130-column multi-timeframe vector builder, forward target
+metrics and fold-fitted label assignment, strict feature/label joins with CSV
+export, and timestamp-grouped purged walk-forward fold/holdout planning.
+
+The following are still required before model training: historical file
+normalisation and replay orchestration; provider/session heartbeat coverage
+calculation; durable live quote-worker wiring; fold-aware target calibration
+and label orchestration; model training, preprocessing, probability
+calibration, ensemble comparison, and real-data coverage analysis. No
+historical data coverage or training performance is claimed yet.
