@@ -41,3 +41,42 @@ See docs/architecture.md, docs/time-semantics.md, docs/market-data.md, docs/feat
 
 - Layer 1 production model family: CatBoost + LightGBM + Ridge. XGBoost is excluded. The ensemble is promoted only if purged chronological out-of-sample evaluation beats the best individual model on the approved objectives.
 - Layer 1 model observations are completed 1H tabular rows enriched with causally aggregated bid/ask tick features. Raw ticks are retained for replay and aggregation, not fed as individual model rows. Live serving must use the same versioned feature pipeline as historical training; M1-only inputs require a separately validated profile or abstention.
+
+
+### Layer 1 research/training status
+
+Layer 1's approved training design uses CatBoost + LightGBM + Ridge (XGBoost
+excluded), one completed 1H decision sample per symbol, and three aligned
+analytical projections (Macro 1D, Intermediate 4H, Micro 1H). The v1 research
+schema contains 130 numeric features and 18 forward targets. Tick-derived
+features are attached to Micro/1H only. Target thresholds are fitted within
+purged chronological training folds.
+
+The repository contains target-label, tick aggregation, feature-vector,
+dataset-join/CSV, and walk-forward split primitives. The historical raw-data
+reader/orchestrator, selected live provider adapter, feed coverage monitor,
+fold-aware calibration orchestration, and model training/evaluation are not
+yet complete. Layer 1 is not training-ready or enabled for live trading.
+
+See [Layer 1 training specification](docs/layer1-training-spec.md) and
+[Layer 1 data pipeline](docs/layer1-data-pipeline.md).
+
+
+Additional Layer 1 research primitives now include the FTMO MT5 side-specific
+bid/ask reconstruction importer, session-calendar-aware historical coverage
+report, fold-local 18-target calibration/label assembly, and multiclass
+probability evaluation metrics. The original FTMO CSV bytes are not currently
+available in the conversation Library, so the importer has unit-test coverage
+but has not yet been run against the real source files.
+
+
+Layer 1 multi-timeframe candle alignment is New York 17:00 close, DST-aware.
+Raw ticks are aggregated once into 1H observations; 4H and 1D feature
+projections are derived from the same hourly aggregates rather than repeatedly
+scanning raw tick history. The historical and live paths are designed to share
+the same aggregator and feature-vector functions.
+
+
+Layer 1 research datasets can be exported as deterministic CSV or optional
+Zstandard-compressed Parquet with embedded feature/label schema metadata.
+PyArrow is part of the optional ML dependency group only.

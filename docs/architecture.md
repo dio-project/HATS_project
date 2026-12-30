@@ -42,3 +42,15 @@ See [Layer 2 phase identification](layer2.md) for the taxonomy, forward-label me
 Layer 1's target production input is a versioned tick-enriched 1H tabular observation. A provider adapter normalizes live bid/ask events, a bounded session-aware aggregator finalizes each completed hour, and a durable worker computes the same feature functions used by offline historical dataset generation. Feature schema, source profile, units, ordering, nullability, aggregation version, and availability rules are artifact-bound. Raw tick rows are retained for replay and feature generation, not passed directly to the tabular estimators. M1-only data requires a separately validated feature profile/model or an explicit degraded/abstain result; it is not silently mixed with tick-derived columns.
 
 The existing generic `core-v1` candle feature snapshots remain the shared baseline for Layers 2 and 3. They are not, by themselves, the complete Layer 1 tick-enriched model input. Layer 1's dedicated high-resolution feature contract is specified in [docs/layer1-data-pipeline.md](layer1-data-pipeline.md). Training and serving must use the same pure feature implementation; ingestion remains asynchronous and independent of model latency.
+
+
+### Layer 1 historical/live data parity
+
+Layer 1's approved research input is a 130-column tick-enriched 1H tabular
+observation per symbol and completed decision timestamp. Canonical quote events
+are aggregated once into 1H observations; 4H and 1D analytical projections are
+derived from those same hourly aggregates. All timeframes use a DST-aware
+New York 17:00 FX close calendar. Historical replay and live inference share
+the same aggregation and feature-vector functions. The implementation status
+and outstanding provider/persistence integration are tracked in
+[docs/layer1-training-spec.md](layer1-training-spec.md).

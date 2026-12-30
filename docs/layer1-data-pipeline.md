@@ -2,12 +2,7 @@
 
 ## Status
 
-This document records the approved target architecture. It does not claim that
-the tick ingestion, tick-to-bar aggregation, enriched feature generation, or
-live provider adapter is implemented. Existing quote-backed Layer 1 processing
-currently aggregates persisted bid/ask quotes into midpoint bar inputs and
-median-spread summaries. That implementation is a foundation, not the complete
-tick-enriched contract described here.
+This document records the approved target architecture and distinguishes implemented research primitives from outstanding end-to-end integration. The repository now contains canonical quote envelopes, a bounded hourly quote aggregator, 13 tick-derived feature calculations, a 130-column multi-timeframe feature schema, forward-target label primitives, strict dataset joins/CSV export, and purged walk-forward split planning. The concrete provider adapter, historical raw-data orchestration, live worker wiring, fold-aware calibration orchestration, and model training/evaluation remain outstanding. The existing QuoteBackedLayer1BatchFactory still generates only the 39-feature candidate batches; the new enriched vector builder composes those batches with tick aggregates.
 
 ## Decisions
 
@@ -227,3 +222,64 @@ and identical between historical dataset generation and live serving. Do not
 infer timeframe mappings from the execution timeframe or use a still-forming
 higher-timeframe candle. The model contract must bind the mapping and each
 projection's reference/availability timestamps.
+
+
+## Implementation status update
+
+The detailed target and schema contract is now in
+[Layer 1 training specification](layer1-training-spec.md). The selected
+analytical source mapping is Macro=1D, Intermediate=4H, Micro=1H. A supervised
+row is one completed 1H decision timestamp with all three completed,
+point-in-time-aligned projections. Tick-derived features are attached only to
+the Micro/1H projection.
+
+The repository implements the pure aggregation, tick-feature, multi-timeframe
+vector, label-metric/calibration, dataset-join/export, and walk-forward
+primitives. The historical CSV/Parquet reader and orchestrator must replay
+historical events through the same HourlyQuoteAggregator and
+build_training_feature_vector functions used by live inference. The provider
+adapter is currently a protocol only; no vendor has been selected. The
+external feed monitor must calculate provider/session-aware coverage and pass
+that evidence to hourly finalization. A 0.98 coverage threshold and event
+capacity are development defaults, not universal production acceptance
+criteria.
+
+Do not treat the 130-feature schema as fully training-ready until the actual
+historical files have been inspected, missingness and feed continuity measured,
+the fold-aware label pipeline implemented, and train/serve parity tested.
+
+
+The current implementation also includes an MT5 tab-delimited importer that
+reconstructs full bid/ask quotes from side-specific FLAGS 2/4/6 updates,
+preserves same-millisecond sequence, and requires an explicit per-file source
+timezone offset. Historical backfill replay defaults to event-time availability
+rather than database import time. A session-calendar-aware coverage validator
+reports per-hour quote coverage and gaps. Fold-local calibration assembles all
+18 labels without fitting thresholds on validation rows, and classification
+evaluation reports class-wise metrics, log loss, Brier score, and reliability
+error. See [docs/layer1-training-spec.md](layer1-training-spec.md).
+
+The original one-day FTMO files are not currently accessible as Library files.
+Prior inspection metadata is documented, but the new importer and coverage
+report have not yet been run against the original bytes. The actual data
+inspection remains a prerequisite for declaring the dataset training-ready.
+
+
+The canonical timeframe alignment is now implemented in
+ForexSessionCalendar: 1H hourly UTC-equivalent intervals, 4H intervals anchored
+to the New York 17:00 close, and 1D New York-close sessions, with DST handled
+through the IANA America/New_York timezone and weekends omitted. The
+Layer1HourlyAggregateBatchFactory derives 4H/1D OHLC and spread inputs from
+the same completed 1H quote aggregates. This avoids repeatedly scanning raw
+ticks for every analytical timeframe and keeps historical/live projections
+consistent. The existing QuoteBackedLayer1BatchFactory remains a quote-history
+compatibility path; the hourly-aggregate factory is the target path for the
+tick-enriched architecture.
+
+
+The dataset assembler now exports both deterministic CSV and optional
+Zstandard-compressed Parquet. Parquet carries feature/label schema versions,
+row count, and sort-order metadata; PyArrow remains in the optional ML
+dependency group and is not required by the API runtime. The full streaming
+historical orchestrator and persistence of completed hourly aggregates remain
+outstanding.
