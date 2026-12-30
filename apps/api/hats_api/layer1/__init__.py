@@ -58,6 +58,12 @@ from hats_api.layer1.walk_forward import (
     build_walk_forward_plan,
 )
 
+from hats_api.layer1.baselines import (
+    BaselineUnavailableError,
+    PriorBaseline,
+    calculate_prior_realized_volatility,
+    calculate_prior_spread_baseline,
+)
 from hats_api.layer1.calibration import (
     CalibrationArtifactStatus,
     CalibrationError,
@@ -255,6 +261,7 @@ from hats_api.layer1.worker import Layer1OutboxWorker
 
 __all__ = [
     "ANALYTICAL_SOURCE_TIMEFRAMES",
+    "BaselineUnavailableError",
     "CanonicalQuoteEnvelope",
     "canonical_envelopes_from_records",
     "EnrichedFeaturePipelineError",
@@ -299,6 +306,8 @@ __all__ = [
     "build_training_feature_vector",
     "build_walk_forward_plan",
     "calculate_forward_target_metrics",
+    "calculate_prior_realized_volatility",
+    "calculate_prior_spread_baseline",
     "calculate_tick_features",
     "fit_horizon_calibration",
     "import_mt5_quote_csv",
@@ -388,6 +397,7 @@ __all__ = [
     "ModelArtifactReference",
     "ModelPrediction",
     "PerClassMetrics",
+    "PriorBaseline",
     "PriceObservation",
     "ReliabilityBin",
     "Quote",
