@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal, DecimalException
 from pathlib import Path
 from types import MappingProxyType
-from typing import Mapping
+from collections.abc import Mapping
 
 from hats_api.layer1.hourly_aggregation import CanonicalQuoteEnvelope
 from hats_api.market_data import QuoteTickEvent
@@ -170,7 +170,7 @@ def import_mt5_quote_csv(
                 sequence=row_number,
                 source_timestamp=f"{row['<DATE>']} {row['<TIME>']}",
             )
-            event_id = hashlib.sha256(f"{file_digest}:{row_number}".encode("utf-8")).hexdigest()
+            event_id = hashlib.sha256(f"{file_digest}:{row_number}".encode()).hexdigest()
             events.append(CanonicalQuoteEnvelope(
                 quote=quote,
                 received_at_utc=timestamp,
