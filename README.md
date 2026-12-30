@@ -68,3 +68,10 @@ report, fold-local 18-target calibration/label assembly, and multiclass
 probability evaluation metrics. The original FTMO CSV bytes are not currently
 available in the conversation Library, so the importer has unit-test coverage
 but has not yet been run against the real source files.
+
+
+Layer 1 multi-timeframe candle alignment is New York 17:00 close, DST-aware.
+Raw ticks are aggregated once into 1H observations; 4H and 1D feature
+projections are derived from the same hourly aggregates rather than repeatedly
+scanning raw tick history. The historical and live paths are designed to share
+the same aggregator and feature-vector functions.
