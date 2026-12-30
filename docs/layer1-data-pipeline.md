@@ -275,3 +275,11 @@ ticks for every analytical timeframe and keeps historical/live projections
 consistent. The existing QuoteBackedLayer1BatchFactory remains a quote-history
 compatibility path; the hourly-aggregate factory is the target path for the
 tick-enriched architecture.
+
+
+The dataset assembler now exports both deterministic CSV and optional
+Zstandard-compressed Parquet. Parquet carries feature/label schema versions,
+row count, and sort-order metadata; PyArrow remains in the optional ML
+dependency group and is not required by the API runtime. The full streaming
+historical orchestrator and persistence of completed hourly aggregates remain
+outstanding.
