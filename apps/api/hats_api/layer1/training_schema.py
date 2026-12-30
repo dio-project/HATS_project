@@ -48,3 +48,26 @@ LABEL_CLASS_VOCABULARIES = MappingProxyType({
 
 if set(LABEL_CLASS_VOCABULARIES) != set(TRAINING_LABEL_IDS):
     raise RuntimeError("Layer 1 label vocabularies must match all 18 target columns")
+
+
+TRAINING_FEATURE_METADATA = (
+    *(
+        (f"macro.{item.feature_id}", item.version, item.unit, "required", "1d")
+        for item in FEATURE_SPECS
+    ),
+    *(
+        (f"intermediate.{item.feature_id}", item.version, item.unit, "required", "4h")
+        for item in FEATURE_SPECS
+    ),
+    *(
+        (f"micro.{item.feature_id}", item.version, item.unit, "required", "1h")
+        for item in FEATURE_SPECS
+    ),
+    *(
+        (f"micro.{item.feature_id}", item.version, item.unit, "required", "tick")
+        for item in TICK_FEATURE_DEFINITIONS
+    ),
+)
+
+if tuple(item[0] for item in TRAINING_FEATURE_METADATA) != TRAINING_FEATURE_IDS:
+    raise RuntimeError("feature metadata order must match the exact training feature schema")
