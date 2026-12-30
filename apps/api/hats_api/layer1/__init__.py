@@ -5,6 +5,11 @@ from hats_api.layer1.enriched_feature_pipeline import (
     Layer1TrainingFeatureVector,
     build_training_feature_vector,
 )
+from hats_api.layer1.hourly_feature_factory import (
+    HourlyFeatureFactoryError,
+    Layer1HourlyAggregateBatchFactory,
+    aggregate_hourly_quotes_to_interval,
+)
 from hats_api.layer1.hourly_aggregation import (
     CanonicalQuoteEnvelope,
     HourlyAggregationError,
@@ -283,6 +288,7 @@ __all__ = [
     "HorizonLabelCalibration",
     "HorizonLabels",
     "HourlyAggregationError",
+    "HourlyFeatureFactoryError",
     "HourlyQuoteAggregate",
     "HourlyQuoteAggregator",
     "LABEL_SCHEMA_VERSION",
@@ -290,6 +296,7 @@ __all__ = [
     "LabelSnapshot",
     "Layer1LabelError",
     "Layer1TrainingFeatureVector",
+    "Layer1HourlyAggregateBatchFactory",
     "QuoteProviderAdapter",
     "TICK_FEATURE_DEFINITIONS",
     "TRAINING_FEATURE_IDS",
@@ -305,6 +312,7 @@ __all__ = [
     "WalkForwardFold",
     "WalkForwardPlan",
     "WalkForwardPolicy",
+    "aggregate_hourly_quotes_to_interval",
     "assign_horizon_labels",
     "build_fold_labels",
     "build_training_examples",
