@@ -1,7 +1,6 @@
 """Build all Layer 1 analytical timeframes from canonical completed 1H quote aggregates."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from statistics import median
@@ -22,26 +21,23 @@ class HourlyFeatureFactoryError(ValueError):
     """Raised when hourly aggregates cannot form a complete higher timeframe."""
 
 
-@dataclass(frozen=True, slots=True)
-class AggregatedTimeframeInputs:
-    intervals: tuple[object, ...]
-    midpoint_bars: tuple[MidpointOHLC, ...]
-    price_observations: tuple[PriceObservation, ...]
-    spread_observations: tuple[SpreadObservation, ...]
-    available_at_utc: datetime
-
-
 def aggregate_hourly_quotes_to_interval(
     hourly_aggregates: Sequence[HourlyQuoteAggregate],
     *,
     open_time_utc: datetime,
     close_time_utc: datetime,
     calendar: ForexSessionCalendar,
+    symbol: str,
+    source: str,
     minimum_feed_coverage: Decimal = Decimal("0.98"),
 ) -> tuple[MidpointOHLC, PriceObservation, SpreadObservation, datetime]:
     """Aggregate exactly 1, 4, or 24 complete hourly quote aggregates."""
+    if open_time_utc.tzinfo is None or open_time_utc.utcoffset() is None or close_time_utc.tzinfo is None or close_time_utc.utcoffset() is None:
+        raise HourlyFeatureFactoryError("timeframe interval boundaries must be timezone-aware")
     opened = open_time_utc.astimezone(UTC)
     closed = close_time_utc.astimezone(UTC)
+    if not isinstance(minimum_feed_coverage, Decimal) or not minimum_feed_coverage.is_finite() or not Decimal(0) < minimum_feed_coverage <= Decimal(1):
+        raise HourlyFeatureFactoryError("minimum_feed_coverage must be within (0, 1]")
     expected_hours = calendar.expected_intervals(opened, closed, timeframe="1h")
     if not expected_hours or expected_hours[0].open_time_utc != opened or expected_hours[-1].close_time_utc != closed:
         raise HourlyFeatureFactoryError("requested timeframe interval does not tile into canonical 1H bars")
@@ -49,6 +45,10 @@ def aggregate_hourly_quotes_to_interval(
     symbol: str | None = None
     source: str | None = None
     for item in hourly_aggregates:
+        if item.symbol != symbol.strip().upper() or item.source != source:
+            if item.open_time_utc < closed and item.close_time_utc > opened:
+                raise HourlyFeatureFactoryError("hourly aggregate symbol/source does not match requested candle")
+            continue
         if item.open_time_utc < opened or item.close_time_utc > closed:
             continue
         if item.open_time_utc in by_open:
@@ -145,6 +145,8 @@ class Layer1HourlyAggregateBatchFactory:
         layer_timeframe = self.layer_timeframe_by_source.get(candle.timeframe)
         if layer_timeframe is None:
             raise ValueError("completed candle timeframe is not mapped to Layer 1")
+        if evaluated_at_utc.tzinfo is None or evaluated_at_utc.utcoffset() is None:
+            raise ValueError("evaluation time must be timezone-aware")
         evaluated = evaluated_at_utc.astimezone(UTC)
         if evaluated < candle.close_time_utc:
             raise ValueError("evaluation time cannot precede the completed candle close")
@@ -165,6 +167,8 @@ class Layer1HourlyAggregateBatchFactory:
                 open_time_utc=interval.open_time_utc,
                 close_time_utc=interval.close_time_utc,
                 calendar=self.calendar,
+                symbol=candle.symbol,
+                source=candle.source,
                 minimum_feed_coverage=self.minimum_feed_coverage,
             )
             midpoint_bars.append(bar)
