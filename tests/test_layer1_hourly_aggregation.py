@@ -94,7 +94,7 @@ def test_finalization_fails_closed_on_inadequate_coverage_or_event_capacity():
             feed_coverage_ratio=Decimal("0.95"),
         )
 
-    bounded = make_aggregator(maximum_events_per_hour=1)
+    bounded = make_aggregator(maximum_events_per_hour=1, minimum_events_per_hour=1)
     bounded.add(envelope(0, "1.1", "1.1002", 1, "q1"))
     with pytest.raises(HourlyAggregationError, match="capacity"):
         bounded.add(envelope(30, "1.1", "1.1002", 2, "q2"))
