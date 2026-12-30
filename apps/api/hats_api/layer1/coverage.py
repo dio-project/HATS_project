@@ -142,9 +142,12 @@ def validate_historical_quote_coverage(
     hourly: list[HourCoverage] = []
     maximum_observed_gap: Decimal | None = None
     for interval, timestamps in zip(hours, buckets):
-        gaps = [Decimal(str((timestamps[0] - interval.open_time_utc).total_seconds()))]
-        gaps.extend(Decimal(str((right - left).total_seconds())) for left, right in zip(timestamps, timestamps[1:]))
-        gaps.append(Decimal(str((interval.close_time_utc - timestamps[-1]).total_seconds())) if timestamps else Decimal(3600))
+        if timestamps:
+            gaps = [Decimal(str((timestamps[0] - interval.open_time_utc).total_seconds()))]
+            gaps.extend(Decimal(str((right - left).total_seconds())) for left, right in zip(timestamps, timestamps[1:]))
+            gaps.append(Decimal(str((interval.close_time_utc - timestamps[-1]).total_seconds())))
+        else:
+            gaps = [Decimal(3600)]
         maximum_gap = max(gaps) if gaps else Decimal(3600)
         maximum_observed_gap = maximum_gap if maximum_observed_gap is None else max(maximum_observed_gap, maximum_gap)
         reason = None
