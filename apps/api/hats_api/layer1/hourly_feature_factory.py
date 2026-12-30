@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from statistics import median
 from types import MappingProxyType
-from typing import Mapping, Sequence
 
 from hats_api.layer1.contracts import Layer1Timeframe
 from hats_api.layer1.feature_pipeline import Layer1FeatureBatch, Layer1FeatureConfig, calculate_layer1_feature_batch
@@ -111,7 +111,7 @@ class Layer1HourlyAggregateBatchFactory:
         *,
         timeframe_mapping: Mapping[Layer1Timeframe, str],
         history_bars: int = 250,
-        feature_config: Layer1FeatureConfig = Layer1FeatureConfig(),
+        feature_config: Layer1FeatureConfig | None = None,
         calendar: ForexSessionCalendar | None = None,
         minimum_feed_coverage: Decimal = Decimal("0.98"),
     ) -> None:
@@ -128,7 +128,7 @@ class Layer1HourlyAggregateBatchFactory:
             raise ValueError("each source timeframe may map to only one Layer 1 timeframe")
         if isinstance(history_bars, bool) or not isinstance(history_bars, int) or history_bars < 2:
             raise ValueError("history_bars must be an integer >= 2")
-        if not isinstance(feature_config, Layer1FeatureConfig):
+        if feature_config is not None and not isinstance(feature_config, Layer1FeatureConfig):
             raise TypeError("feature_config must be a Layer1FeatureConfig")
         if calendar is not None and not isinstance(calendar, ForexSessionCalendar):
             raise TypeError("calendar must be a ForexSessionCalendar")
@@ -137,7 +137,7 @@ class Layer1HourlyAggregateBatchFactory:
         self.timeframe_mapping = MappingProxyType(normalized)
         self.layer_timeframe_by_source = MappingProxyType({value: key for key, value in normalized.items()})
         self.history_bars = history_bars
-        self.feature_config = feature_config
+        self.feature_config = feature_config or Layer1FeatureConfig()
         self.calendar = calendar or ForexSessionCalendar()
         self.minimum_feed_coverage = minimum_feed_coverage
 
