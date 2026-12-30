@@ -60,3 +60,11 @@ yet complete. Layer 1 is not training-ready or enabled for live trading.
 
 See [Layer 1 training specification](docs/layer1-training-spec.md) and
 [Layer 1 data pipeline](docs/layer1-data-pipeline.md).
+
+
+Additional Layer 1 research primitives now include the FTMO MT5 side-specific
+bid/ask reconstruction importer, session-calendar-aware historical coverage
+report, fold-local 18-target calibration/label assembly, and multiclass
+probability evaluation metrics. The original FTMO CSV bytes are not currently
+available in the conversation Library, so the importer has unit-test coverage
+but has not yet been run against the real source files.
