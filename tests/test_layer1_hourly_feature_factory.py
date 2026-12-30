@@ -6,9 +6,9 @@ import pytest
 from hats_api.layer1.contracts import Layer1Timeframe
 from hats_api.layer1.hourly_aggregation import CanonicalQuoteEnvelope, HourlyQuoteAggregator
 from hats_api.layer1.hourly_feature_factory import (
-    aggregate_hourly_quotes_to_interval,
     HourlyFeatureFactoryError,
     Layer1HourlyAggregateBatchFactory,
+    aggregate_hourly_quotes_to_interval,
 )
 from hats_api.layer1.scheduling import CompletedCandle
 from hats_api.layer1.timeframe_alignment import ForexSessionCalendar
