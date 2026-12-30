@@ -35,3 +35,10 @@ Feature computation is currently an explicit development API operation, not an a
 
 
 See [Layer 2 phase identification](layer2.md) for the taxonomy, forward-label methodology, cost treatment, dataset leakage controls, serving contract and persistence semantics.
+
+
+## Layer 1 training and live feature parity
+
+Layer 1's target production input is a versioned tick-enriched 1H tabular observation. A provider adapter normalizes live bid/ask events, a bounded session-aware aggregator finalizes each completed hour, and a durable worker computes the same feature functions used by offline historical dataset generation. Feature schema, source profile, units, ordering, nullability, aggregation version, and availability rules are artifact-bound. Raw tick rows are retained for replay and feature generation, not passed directly to the tabular estimators. M1-only data requires a separately validated feature profile/model or an explicit degraded/abstain result; it is not silently mixed with tick-derived columns.
+
+The existing generic `core-v1` candle feature snapshots remain the shared baseline for Layers 2 and 3. They are not, by themselves, the complete Layer 1 tick-enriched model input. Layer 1's dedicated high-resolution feature contract is specified in [docs/layer1-data-pipeline.md](layer1-data-pipeline.md). Training and serving must use the same pure feature implementation; ingestion remains asynchronous and independent of model latency.
