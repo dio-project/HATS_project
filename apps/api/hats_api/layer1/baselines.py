@@ -2,15 +2,20 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+
 from dataclasses import dataclass
+
 from datetime import UTC, datetime
+
 from decimal import Decimal, localcontext
+
 from itertools import pairwise
+
 from statistics import median
 
 from hats_api.layer1.hourly_aggregation import HourlyQuoteAggregate
-from hats_api.layer1.market_primitives import MidpointOHLC
 
+from hats_api.layer1.market_primitives import MidpointOHLC
 
 class BaselineUnavailableError(ValueError):
     """Raised when there is insufficient strictly prior history for a baseline."""
