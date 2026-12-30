@@ -190,7 +190,7 @@ class Layer1HourlyAggregateBatchFactory:
             symbol=candle.symbol,
             source=candle.source,
             timeframe=layer_timeframe,
-            evaluated_at_utc=available_at,
+            evaluated_at_utc=evaluated,
             price_observations=prices,
             midpoint_bars=midpoint_bars,
             spread_observations=spreads,
