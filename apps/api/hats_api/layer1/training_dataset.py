@@ -1,14 +1,13 @@
 """Strict feature/label joins and portable CSV export for Layer 1 research."""
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 import csv
 from dataclasses import dataclass
-from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from math import isfinite
 from pathlib import Path
-
 
 class TrainingDatasetError(ValueError):
     """Raised when feature and target observations cannot be joined safely."""
