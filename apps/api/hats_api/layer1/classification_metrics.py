@@ -59,14 +59,13 @@ def evaluate_multiclass_predictions(
         raise ClassificationEvaluationError("truth and probability arrays must have equal non-zero length")
     if isinstance(reliability_bin_count, bool) or not isinstance(reliability_bin_count, int) or reliability_bin_count < 2:
         raise ClassificationEvaluationError("reliability_bin_count must be an integer >= 2")
-    if not math.isfinite(probability_sum_tolerance) or probability_sum_tolerance < 0:
+    if isinstance(probability_sum_tolerance, bool) or not math.isfinite(probability_sum_tolerance) or probability_sum_tolerance < 0:
         raise ClassificationEvaluationError("probability_sum_tolerance must be finite and non-negative")
     if not math.isfinite(epsilon) or not 0 < epsilon < 1:
         raise ClassificationEvaluationError("epsilon must be within (0, 1)")
 
     index_by_label = {label: index for index, label in enumerate(labels)}
     matrix = [[0 for _ in labels] for _ in labels]
-    normalized_probabilities: list[tuple[float, ...]] = []
     losses: list[float] = []
     brier_scores: list[float] = []
     confidence_rows: list[tuple[float, bool]] = []
@@ -95,7 +94,6 @@ def evaluate_multiclass_predictions(
             for index in range(len(labels))
         ))
         confidence_rows.append((row[predicted_index], predicted_index == actual_index))
-        normalized_probabilities.append(tuple(row))
 
     per_class: dict[str, PerClassMetrics] = {}
     recalls: list[float] = []
