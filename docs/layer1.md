@@ -654,3 +654,13 @@ calculation; durable live quote-worker wiring; fold-aware target calibration
 and label orchestration; model training, preprocessing, probability
 calibration, ensemble comparison, and real-data coverage analysis. No
 historical data coverage or training performance is claimed yet.
+
+
+### Canonical FX candle alignment
+
+Layer 1 Macro 1D and Intermediate 4H candles are anchored to the New York
+17:00 close, with DST handled by America/New_York. Micro 1H bars are hourly
+intervals on the same session calendar (equivalent to UTC-hour boundaries).
+Raw ticks are aggregated once to 1H; 4H and 1D feature projections are derived
+from the hourly aggregates. The shared implementation is
+ForexSessionCalendar plus Layer1HourlyAggregateBatchFactory.
