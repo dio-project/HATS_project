@@ -247,3 +247,19 @@ criteria.
 Do not treat the 130-feature schema as fully training-ready until the actual
 historical files have been inspected, missingness and feed continuity measured,
 the fold-aware label pipeline implemented, and train/serve parity tested.
+
+
+The current implementation also includes an MT5 tab-delimited importer that
+reconstructs full bid/ask quotes from side-specific FLAGS 2/4/6 updates,
+preserves same-millisecond sequence, and requires an explicit per-file source
+timezone offset. Historical backfill replay defaults to event-time availability
+rather than database import time. A session-calendar-aware coverage validator
+reports per-hour quote coverage and gaps. Fold-local calibration assembles all
+18 labels without fitting thresholds on validation rows, and classification
+evaluation reports class-wise metrics, log loss, Brier score, and reliability
+error. See [docs/layer1-training-spec.md](layer1-training-spec.md).
+
+The original one-day FTMO files are not currently accessible as Library files.
+Prior inspection metadata is documented, but the new importer and coverage
+report have not yet been run against the original bytes. The actual data
+inspection remains a prerequisite for declaring the dataset training-ready.
