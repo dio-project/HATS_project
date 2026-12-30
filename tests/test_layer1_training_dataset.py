@@ -28,7 +28,7 @@ def build():
 
 
 def test_dataset_builder_joins_by_symbol_and_reference_time_and_exports_csv(tmp_path):
-    features, labels = build()
+    features, _labels = build()
     rows = build_training_examples(
         features, labels, expected_feature_schema_version="feature-v1",
         expected_label_schema_version="label-v1", expected_feature_ids=("f1", "f2"),
