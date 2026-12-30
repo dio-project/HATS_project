@@ -106,7 +106,7 @@ def test_finalized_hour_cannot_be_reopened():
     aggregator.add(envelope(30, "1.1", "1.1002", 2, "q2"))
     aggregator.finalize(
         close_time_utc=START + timedelta(hours=1),
-        feed_coverage_ratio=Decimal("1"),
+        feed_coverage_ratio=Decimal(1),
     )
     with pytest.raises(HourlyAggregationError, match="finalized"):
         aggregator.add(envelope(40, "1.1", "1.1002", 3, "q3"))
