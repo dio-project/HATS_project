@@ -1,14 +1,13 @@
 """Fold-calibrated, forward-only labels for Layer 1 market-environment targets."""
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, localcontext
 from itertools import pairwise
-from collections.abc import Mapping, Sequence
 
 from hats_api.layer1.market_primitives import MidpointOHLC
-
 
 class Layer1LabelError(ValueError):
     """Raised when forward target windows or calibration data are invalid."""
