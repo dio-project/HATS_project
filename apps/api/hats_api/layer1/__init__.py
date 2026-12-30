@@ -27,6 +27,7 @@ from hats_api.layer1.quote_provider import (
     canonical_envelopes_from_records,
     replay_completed_hour,
 )
+from hats_api.layer1.timeframe_alignment import ForexCalendarError, ForexSessionCalendar
 from hats_api.layer1.tick_features import (
     TICK_FEATURE_DEFINITIONS,
     TickFeatureDefinition,
@@ -42,6 +43,7 @@ from hats_api.layer1.training_dataset import (
     write_training_csv,
 )
 from hats_api.layer1.training_schema import (
+    ANALYTICAL_BAR_ALIGNMENT,
     ANALYTICAL_SOURCE_TIMEFRAMES,
     LABEL_CLASS_VOCABULARIES,
     TRAINING_FEATURE_IDS,
@@ -260,6 +262,7 @@ from hats_api.layer1.volatility_features import (
 from hats_api.layer1.worker import Layer1OutboxWorker
 
 __all__ = [
+    "ANALYTICAL_BAR_ALIGNMENT",
     "ANALYTICAL_SOURCE_TIMEFRAMES",
     "BaselineUnavailableError",
     "CanonicalQuoteEnvelope",
@@ -274,6 +277,8 @@ __all__ = [
     "FoldLabelError",
     "FoldLabelSet",
     "ForwardTargetMetrics",
+    "ForexCalendarError",
+    "ForexSessionCalendar",
     "HORIZON_BARS",
     "HorizonLabelCalibration",
     "HorizonLabels",
