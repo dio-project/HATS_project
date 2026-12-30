@@ -1,0 +1,267 @@
+# Layer 1 — Training targets, feature schema, and evaluation protocol
+
+## Status and decision record
+
+This is the canonical research contract for Layer 1. The production estimator
+family is CatBoost + LightGBM + Ridge. XGBoost is excluded from the candidate
+set. All thresholds below are fitted from the training partition of each
+chronological fold; the quantile probabilities are fixed protocol parameters,
+not market-pip thresholds.
+
+The Layer 1 output contract remains six independent dimensions on each of
+Macro, Intermediate, and Micro (18 classification tasks). Direction has three
+classes; trend strength has four; volatility condition has four; volatility
+dynamics has three; market structure has three; environmental stability has
+four. These dimensions and cross-timeframe alignment are not collapsed into
+a single regime label.
+
+## 1. Analytical timeframes and one-row cadence
+
+Each supervised observation is keyed by one completed 1H decision timestamp
+and one symbol. Its feature vector contains the latest fully completed,
+point-in-time-aligned projections:
+
+| Layer 1 timeframe | Source candle | Forward target horizon |
+|---|---:|---:|
+| Macro | 1D | Next 24 observed 1H bars |
+| Intermediate | 4H | Next 8 observed 1H bars |
+| Micro | 1H | Next 3 observed 1H bars |
+
+These source mappings are now the canonical research mapping. They are not
+inferred from the 1H execution timeframe. The latest completed 1D and 4H
+observations may be reused across several hourly samples, but must pass
+explicit age/freshness checks. A still-forming higher-timeframe candle is
+never eligible.
+
+One training row contains three 39-feature projections (Macro, Intermediate,
+Micro) plus 13 tick-derived features attached only to Micro/1H: 130 numeric
+features total. The same 130-column vector is supplied to each of the 18
+classification tasks so each target can learn useful cross-timeframe context.
+The instrument symbol is retained as categorical metadata/model input:
+CatBoost receives a categorical feature; LightGBM uses a consistent categorical
+or one-hot representation; Ridge uses fold-fitted one-hot encoding. The symbol
+mapping is fitted only on the training fold.
+
+## 2. Target/label definitions
+
+Labels are calculated only from bars strictly after the feature reference
+timestamp. The target horizon is counted in observed completed 1H bars; FX
+weekend/holiday closures do not create synthetic bars. The label availability
+timestamp is the actual time the final required future observation became
+available, not merely the nominal close time.
+
+For each horizon, calculate these forward metrics:
+
+- Forward directional return: sum of forward log returns divided by
+  (past per-bar realised volatility multiplied by square root of horizon).
+- Forward path efficiency: absolute sum of forward log returns divided by the
+  sum of their absolute values, with zero when the path is flat.
+- Trend score: absolute normalized directional return multiplied by
+  path efficiency.
+- Forward volatility ratio: forward realised volatility divided by the
+  strictly prior per-bar volatility baseline.
+- Volatility dynamics: logarithm of second-half forward realised volatility
+  divided by first-half forward realised volatility. A zero-to-positive or
+  positive-to-zero transition is represented explicitly rather than silently
+  imputed.
+- Spread shock: maximum future hourly median spread divided by the strictly
+  prior spread baseline.
+- Instability score: maximum of forward volatility ratio, maximum absolute
+  single-bar return divided by prior per-bar volatility, and spread shock.
+- Deterioration score: maximum of second-half/first-half volatility and
+  second-half/first-half spread ratios, with zero-denominator cases handled
+  using the prior baseline.
+
+The labels are:
+
+| Dimension | Classes | Fold-fitted assignment |
+|---|---|---|
+| Direction | bullish, bearish, neutral | normalized return above q35(abs(return)) is bullish; below its negative is bearish; otherwise neutral |
+| Trend strength | strong, moderate, weak, absent | Score cut points q40 and q80. Below/equal q40 is weak when direction is active and absent when direction is neutral; q40–q80 moderate; above q80 strong |
+| Volatility condition | low, normal, high, extreme | Forward volatility ratio cut points q20, q75, q95 |
+| Volatility dynamics | expanding, stable, contracting | Stable inside q60(abs(log second-half/first-half volatility change)); otherwise sign determines expanding/contracting |
+| Market structure | ranging, transitional, trending | Path-efficiency cut points q30 and q70 |
+| Environmental stability | stable, deteriorating, unstable, transitioning | Unstable above q98 of instability score; transitioning when first/second-half normalized directional returns have opposite signs and each exceeds the fold-fitted direction deadband; deteriorating above max(1, q75) of deterioration score; stable otherwise |
+
+Quantile notation refers to the empirical quantile computed from the training
+partition only. Quantiles are fitted separately for each horizon. The resulting
+calibration object is versioned and persisted with the fold/model artifacts.
+The same thresholds are applied to that fold's validation observations. They
+must not be refitted on validation or final holdout data.
+
+The target horizon does not represent a trade holding period. It is a
+supervised horizon for market-environment recognition. HATS remains an
+intraday 1H execution system and Layer 4 independently enforces flatness before
+the next broker trading day.
+
+The 18 label columns are the Cartesian product of three analytical timeframes
+and six dimensions. Label schema version: l1-targets-1.0.0.
+
+## 3. Feature schema
+
+Feature schema version: l1-tick-enriched-1h-v1.
+
+The 130 columns are:
+
+- macro.<feature_id>: all 39 existing Layer 1 candidate features calculated
+  from the 1D projection;
+- intermediate.<feature_id>: the same 39 feature definitions on the 4H
+  projection;
+- micro.<feature_id>: the same 39 feature definitions on the 1H projection;
+- micro.<tick_feature_id>: the 13 tick-derived features below.
+
+The existing 39 feature IDs are defined in feature_catalog.py; their
+readiness remains CANDIDATE until ablation and out-of-sample testing approve
+them. The tick feature IDs are defined in tick_features.py:
+
+1. Time-weighted mean spread.
+2. Time-weighted median spread.
+3. Time-weighted 95th-percentile spread.
+4. Maximum observed spread.
+5. Maximum spread / strictly prior spread baseline.
+6. Quote updates per second (not traded volume).
+7. Quote-direction imbalance from consecutive midpoint changes.
+8. Fraction of unchanged midpoint quote updates.
+9. Minute of first hourly high.
+10. Minute of first hourly low.
+11. Ordering of high and low (high first, low first, or same event).
+12. Intrahour midpoint path efficiency.
+13. Intrahour realised variation.
+
+The time-weighted spread statistics weight each quote by the duration for
+which it remained the latest valid quote. The mean uses observed quote-covered
+duration; the independent feed-health gate verifies whether coverage is
+sufficient. Quote update intensity is not centralised FX trade volume and is
+not interpreted as aggressor flow.
+
+High/low occurrence order uses source event ordering, including sequence IDs
+when timestamps tie. M1 OHLC cannot establish intraminute extreme ordering.
+Wick rejection-speed is not included in v1 because it needs a separately
+validated event trigger/retracement definition; it can be added under a new
+schema version after ablation.
+
+No feature is silently imputed. A training row must have the exact 130
+required finite numeric features. Missing feature inputs result in row
+exclusion with a recorded reason, not zero substitution. The training/serving
+schema digest binds feature names and order.
+
+## 4. Source ingestion and aggregation
+
+The canonical provider-neutral input is the existing QuoteTickEvent
+contract: symbol, event timestamp, bid, ask, source, and optional provider
+sequence. Provider adapters implement QuoteProviderAdapter and wrap each
+canonical event with receive timestamp, stream epoch, and replay event ID.
+
+HourlyQuoteAggregator:
+- accepts one symbol/source/stream epoch at a time;
+- requires chronological event time and non-decreasing receive time;
+- requires increasing provider sequence IDs for same-timestamp updates;
+- deduplicates identical replay event IDs and rejects conflicting replays;
+- uses half-open hourly intervals with an explicit UTC alignment offset;
+- has bounded per-hour event capacity;
+- computes midpoint OHLC, duration-weighted spread summaries, quote activity,
+  quote direction, intrahour extremes/order, path efficiency and variation;
+- refuses finalization below its configured external feed-coverage threshold;
+- emits a source-event digest for reproducibility.
+
+The current default capacity and coverage threshold are operational defaults
+for development, not universal market-quality thresholds. A provider-specific
+heartbeat/sequence coverage monitor and the broker/provider session calendar
+must supply the coverage ratio and bar alignment. The aggregator does not
+infer that missing quote events mean a quiet market. It must be replayed with
+the same provider event semantics in both historical dataset construction and
+live inference.
+
+MarketDataService already persists canonical bid/ask quote events and their
+ingestion timestamps. The new provider adapter is an interface, not a selected
+vendor integration. No concrete live provider is selected or implemented.
+
+## 5. Training dataset and model task layout
+
+There are 18 independent multiclass target tasks. For each target, train
+CatBoost, LightGBM, and Ridge independently, resulting in up to 54 candidate
+estimators per model bundle. Ridge outputs must be calibrated; raw Ridge
+decision scores are never treated as probabilities.
+
+All 18 tasks receive the same 130 numeric features plus the categorical
+instrument identity. Each target gets its own model/calibration artifact bound
+to its dimension, timeframe, target horizon, feature schema, and label
+calibration version. The probability ensemble is constructed independently
+for each target. A three-model ensemble is promoted only when it improves
+out-of-sample performance and calibration over the best individual estimator.
+A two-model fallback is allowed only under the existing explicitly configured
+pair-specific ensemble policy; weights are not silently redistributed.
+
+Feature and label joins use exact (symbol, reference_time_utc) keys. Duplicate
+keys, schema mismatches, incomplete feature sets, non-finite values, or labels
+available before their forward window ends are rejected. CSV is the portable
+Kaggle interchange format; raw tick archives remain immutable source data.
+
+## 6. Walk-forward evaluation
+
+Default research split policy (all counts are observed 1H bars, not wall-clock
+hours):
+
+- Initial expanding training window: 2,160 bars (90 x 24).
+- Validation window: 168 bars (7 x 24).
+- Step: 168 bars.
+- Purge: 24 bars (maximum target horizon).
+- Embargo: 24 additional bars.
+- Final untouched holdout: 720 bars (30 x 24).
+
+All currency pairs sharing a reference timestamp remain in the same fold.
+Training rows are retained only if their forward label availability is
+strictly before the purge/embargo cutoff. The final holdout is not used for
+feature selection, threshold fitting, calibration, hyperparameter selection,
+ensemble weighting, or model selection.
+
+Within each fold, fit preprocessing, category encoding, feature selection,
+target thresholds, probability calibration, and ensemble weights using only
+the training partition. Evaluate on the immediately following validation
+window. Preserve an untouched final holdout for the final model comparison.
+
+Report, per dimension/timeframe and per currency pair:
+- balanced accuracy and macro F1;
+- class-wise precision and recall;
+- multiclass log loss and Brier score;
+- probability calibration error and reliability curves;
+- confusion matrices and class support;
+- performance by session and market regime;
+- missing-feature coverage and abstention rates;
+- temporal degradation and pair-to-pair variance.
+
+Accuracy alone is not a promotion criterion. Model and feature selection use
+robustness, calibrated class probabilities, and downstream usefulness in
+Layer 2/Layer 3 replay. No live trading is enabled by research metrics.
+
+## 7. Current implementation versus remaining integration
+
+Implemented on this branch:
+- forward-only target metric calculation and fold-fitted threshold assignment;
+- bounded canonical quote-envelope to completed-hour aggregation;
+- 13 deterministic tick-derived feature calculations;
+- explicit 130-column, 18-label schema;
+- point-in-time multi-timeframe feature-vector assembly;
+- strict feature/label join and CSV export;
+- timestamp-grouped purged walk-forward fold/holdout planning;
+- provider adapter protocol.
+
+Still required before training readiness:
+1. A concrete historical CSV/Parquet reader and normalizer for the actual
+   available source files.
+2. A historical hourly aggregation orchestrator that replays stored quote
+   records through HourlyQuoteAggregator and creates all three aligned
+   timeframe projections using the same feature-vector builder.
+3. Provider heartbeat/session coverage calculation and durable streaming
+   worker integration for live events.
+4. Fold-aware orchestration that fits each horizon calibration on training
+   metrics, labels train/validation rows with those exact thresholds, and
+   persists fold lineage.
+5. Model training, fold-internal preprocessing, probability calibration,
+   ensemble comparison, metrics, and final holdout evaluation.
+6. Historical data coverage and integrity report for EURUSD, GBPUSD, USDJPY.
+
+The feature/label primitives are implemented, but the complete end-to-end
+historical dataset builder and live provider worker are not yet implemented.
+Do not declare Layer 1 training-ready until all remaining steps are tested on
+real historical data and training/serving parity is verified.
