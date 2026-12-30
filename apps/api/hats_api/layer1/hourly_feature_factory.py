@@ -9,7 +9,11 @@ from types import MappingProxyType
 
 from hats_api.layer1.contracts import Layer1Timeframe
 from hats_api.layer1.environmental_stability_features import SpreadObservation
-from hats_api.layer1.feature_pipeline import Layer1FeatureBatch, Layer1FeatureConfig, calculate_layer1_feature_batch
+from hats_api.layer1.feature_pipeline import (
+    calculate_layer1_feature_batch,
+    Layer1FeatureBatch,
+    Layer1FeatureConfig,
+)
 from hats_api.layer1.hourly_aggregation import HourlyQuoteAggregate
 from hats_api.layer1.market_primitives import MidpointOHLC
 from hats_api.layer1.scheduling import CompletedCandle
