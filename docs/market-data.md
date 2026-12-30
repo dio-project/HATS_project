@@ -88,3 +88,12 @@ authorization. Do not expose them publicly or connect them to live execution.
 3. Specify missing-bar/session calendars and candle correction/revision rules.
 4. Add provider contract tests, historical backfill, and higher-timeframe aggregation.
 5. Gate Layer 1 inputs on a durable, per-symbol market-data eligibility decision.\n6. Compute the shared, versioned feature snapshots described in docs/features.md.
+
+
+## Tick and quote event ingestion for Layer 1
+
+The candle contract above remains valid for candle-based consumers, but it is not sufficient by itself for the approved Layer 1 high-resolution input. Layer 1 requires a canonical timestamped bid/ask quote-event contract (or a separately versioned M1 bid/ask profile), preserving source identity, sequence/revision semantics, event and receive timestamps, and validity status. The provider adapter must not discard the ordered quote path or spread observations needed for tick-derived features.
+
+Live events are aggregated into completed 1H observations by a bounded, session-aware worker. The worker must use the same deterministic aggregation and feature functions as the offline historical dataset builder. The ingestion path must remain decoupled from feature calculation and inference through durable replayable processing. See [docs/layer1-data-pipeline.md](layer1-data-pipeline.md).
+
+A live provider is not yet selected or implemented. The current canonical candle adapter and quote-backed Layer 1 batch factory do not yet constitute a complete tick-streaming pipeline. Do not mark Layer 1 live-input readiness until tick event coverage, provider session semantics, gap detection, replay, and training/serving parity are verified.
