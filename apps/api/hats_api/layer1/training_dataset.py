@@ -67,6 +67,7 @@ def build_training_examples(
     expected_label_schema_version: str,
     expected_feature_ids: Sequence[str],
     expected_label_ids: Sequence[str],
+    expected_label_classes: Mapping[str, Sequence[str]],
 ) -> tuple[TrainingExample, ...]:
     """Inner-join exact symbol/reference keys and reject incomplete or leaking rows."""
     feature_schema = tuple(expected_feature_ids)
@@ -75,6 +76,8 @@ def build_training_examples(
         raise TrainingDatasetError("expected_feature_ids must be non-empty and unique")
     if not label_schema or len(set(label_schema)) != len(label_schema):
         raise TrainingDatasetError("expected_label_ids must be non-empty and unique")
+    if set(expected_label_classes) != set(label_schema):
+        raise TrainingDatasetError("expected_label_classes must define every target column exactly")
     feature_index: dict[tuple[str, datetime], FeatureSnapshot] = {}
     label_index: dict[tuple[str, datetime], LabelSnapshot] = {}
     for item in features:
@@ -106,8 +109,9 @@ def build_training_examples(
             raise TrainingDatasetError("label schema version mismatch")
         if set(item.labels) != set(label_schema):
             raise TrainingDatasetError("label snapshot does not match exact label schema")
-        if any(not isinstance(value, str) or not value for value in item.labels.values()):
-            raise TrainingDatasetError("labels must contain non-empty class names")
+        for label_id, value in item.labels.items():
+            if not isinstance(value, str) or value not in expected_label_classes[label_id]:
+                raise TrainingDatasetError(f"label {label_id} has an unsupported class value")
         label_index[key] = item
     examples: list[TrainingExample] = []
     for key in sorted(feature_index):
