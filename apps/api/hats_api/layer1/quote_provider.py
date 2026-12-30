@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal, DecimalException
-from collections.abc import Mapping, Sequence
 from typing import Literal, Protocol, runtime_checkable
 
 from hats_api.layer1.hourly_aggregation import (
@@ -13,8 +13,6 @@ from hats_api.layer1.hourly_aggregation import (
     HourlyQuoteAggregator,
 )
 from hats_api.market_data import QuoteTickEvent
-
-from hats_api.layer1.hourly_aggregation import CanonicalQuoteEnvelope
 
 
 @runtime_checkable
