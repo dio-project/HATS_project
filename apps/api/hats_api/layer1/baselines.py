@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal, localcontext
+from itertools import pairwise
 from statistics import median
-from typing import Sequence
 
 from hats_api.layer1.hourly_aggregation import HourlyQuoteAggregate
 from hats_api.layer1.market_primitives import MidpointOHLC
@@ -88,7 +89,7 @@ def calculate_prior_realized_volatility(
     if reference_index < lookback_bars or reference_index >= len(bars):
         raise BaselineUnavailableError("insufficient prior hourly bars for volatility baseline")
     selected = tuple(bars[reference_index - lookback_bars : reference_index + 1])
-    for previous, current in zip(selected, selected[1:]):
+    for previous, current in pairwise(selected):
         if current.open_time_utc < previous.close_time_utc:
             raise BaselineUnavailableError("volatility bars must be chronological and non-overlapping")
     with localcontext() as context:
