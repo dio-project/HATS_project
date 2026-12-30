@@ -2,12 +2,7 @@
 
 ## Status
 
-This document records the approved target architecture. It does not claim that
-the tick ingestion, tick-to-bar aggregation, enriched feature generation, or
-live provider adapter is implemented. Existing quote-backed Layer 1 processing
-currently aggregates persisted bid/ask quotes into midpoint bar inputs and
-median-spread summaries. That implementation is a foundation, not the complete
-tick-enriched contract described here.
+This document records the approved target architecture and distinguishes implemented research primitives from outstanding end-to-end integration. The repository now contains canonical quote envelopes, a bounded hourly quote aggregator, 13 tick-derived feature calculations, a 130-column multi-timeframe feature schema, forward-target label primitives, strict dataset joins/CSV export, and purged walk-forward split planning. The concrete provider adapter, historical raw-data orchestration, live worker wiring, fold-aware calibration orchestration, and model training/evaluation remain outstanding. The existing QuoteBackedLayer1BatchFactory still generates only the 39-feature candidate batches; the new enriched vector builder composes those batches with tick aggregates.
 
 ## Decisions
 
@@ -227,3 +222,28 @@ and identical between historical dataset generation and live serving. Do not
 infer timeframe mappings from the execution timeframe or use a still-forming
 higher-timeframe candle. The model contract must bind the mapping and each
 projection's reference/availability timestamps.
+
+
+## Implementation status update
+
+The detailed target and schema contract is now in
+[Layer 1 training specification](layer1-training-spec.md). The selected
+analytical source mapping is Macro=1D, Intermediate=4H, Micro=1H. A supervised
+row is one completed 1H decision timestamp with all three completed,
+point-in-time-aligned projections. Tick-derived features are attached only to
+the Micro/1H projection.
+
+The repository implements the pure aggregation, tick-feature, multi-timeframe
+vector, label-metric/calibration, dataset-join/export, and walk-forward
+primitives. The historical CSV/Parquet reader and orchestrator must replay
+historical events through the same HourlyQuoteAggregator and
+build_training_feature_vector functions used by live inference. The provider
+adapter is currently a protocol only; no vendor has been selected. The
+external feed monitor must calculate provider/session-aware coverage and pass
+that evidence to hourly finalization. A 0.98 coverage threshold and event
+capacity are development defaults, not universal production acceptance
+criteria.
+
+Do not treat the 130-feature schema as fully training-ready until the actual
+historical files have been inspected, missingness and feed continuity measured,
+the fold-aware label pipeline implemented, and train/serve parity tested.
