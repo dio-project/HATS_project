@@ -9,6 +9,7 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Mapping
 
+from hats_api.layer1.baselines import PriorBaseline
 from hats_api.layer1.contracts import FeatureEligibility, Layer1Timeframe
 from hats_api.layer1.feature_pipeline import Layer1FeatureBatch
 from hats_api.layer1.hourly_aggregation import HourlyQuoteAggregate
@@ -51,8 +52,7 @@ def build_training_feature_vector(
     intermediate: Layer1FeatureBatch,
     micro: Layer1FeatureBatch,
     tick_aggregate: HourlyQuoteAggregate,
-    prior_spread_baseline: Decimal | None,
-    prior_spread_baseline_end_utc: datetime,
+    prior_spread_baseline: PriorBaseline,
     reference_time_utc: datetime,
     evaluation_time_utc: datetime,
     maximum_macro_age_seconds: int,
@@ -106,7 +106,9 @@ def build_training_feature_vector(
         or tick_aggregate.open_time_utc != reference - timedelta(hours=1)
     ):
         raise EnrichedFeaturePipelineError("tick aggregate does not align with the Micro 1H observation")
-    baseline_end = _utc(prior_spread_baseline_end_utc, "prior_spread_baseline_end_utc")
+    if not isinstance(prior_spread_baseline, PriorBaseline):
+        raise TypeError("prior_spread_baseline must be a PriorBaseline")
+    baseline_end = _utc(prior_spread_baseline.window_end_utc, "prior_spread_baseline.window_end_utc")
     if baseline_end >= tick_aggregate.open_time_utc:
         raise EnrichedFeaturePipelineError("spread baseline must end strictly before the current hour")
     if tick_aggregate.last_received_at_utc > evaluation:
@@ -118,7 +120,7 @@ def build_training_feature_vector(
         or tick_aggregate.feed_coverage_ratio < minimum_feed_coverage
     ):
         raise EnrichedFeaturePipelineError("tick aggregate does not meet the feature-vector feed coverage policy")
-    for feature in calculate_tick_features(tick_aggregate, prior_spread_baseline=prior_spread_baseline):
+    for feature in calculate_tick_features(tick_aggregate, prior_spread_baseline=prior_spread_baseline.value):
         if feature.eligibility is not FeatureEligibility.ELIGIBLE or feature.value is None:
             raise EnrichedFeaturePipelineError(f"tick feature {feature.feature_id} is unavailable")
         values[f"micro.{feature.feature_id}"] = feature.value
