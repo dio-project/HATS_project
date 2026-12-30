@@ -43,6 +43,7 @@ from hats_api.layer1.training_dataset import (
 )
 from hats_api.layer1.training_schema import (
     ANALYTICAL_SOURCE_TIMEFRAMES,
+    LABEL_CLASS_VOCABULARIES,
     TRAINING_FEATURE_IDS,
     TRAINING_FEATURE_SCHEMA_VERSION,
     TRAINING_LABEL_IDS,
@@ -272,6 +273,7 @@ __all__ = [
     "HourlyQuoteAggregate",
     "HourlyQuoteAggregator",
     "LABEL_SCHEMA_VERSION",
+    "LABEL_CLASS_VOCABULARIES",
     "LabelSnapshot",
     "Layer1LabelError",
     "Layer1TrainingFeatureVector",
