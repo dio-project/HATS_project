@@ -1,3 +1,4 @@
+from hats_api.layer1.contracts import Layer1Timeframe
 from hats_api.layer1.training_schema import (
     ANALYTICAL_SOURCE_TIMEFRAMES,
     TRAINING_FEATURE_IDS,
