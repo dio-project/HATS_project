@@ -28,10 +28,14 @@ point-in-time-aligned projections:
 | Micro | 1H | Next 3 observed 1H bars |
 
 These source mappings are now the canonical research mapping. They are not
-inferred from the 1H execution timeframe. The latest completed 1D and 4H
-observations may be reused across several hourly samples, but must pass
-explicit age/freshness checks. A still-forming higher-timeframe candle is
-never eligible.
+inferred from the 1H execution timeframe. All three candle families use the
+New York 17:00 FX close as their session anchor: 1D bars close at 17:00
+America/New_York, 4H bars are four elapsed hours anchored from that close,
+and 1H bars are hourly intervals (equivalent to UTC-hour boundaries). The
+IANA America/New_York timezone supplies DST transitions; weekends are omitted
+rather than filled. The latest completed 1D and 4H observations may be reused
+across several hourly samples, but must pass explicit age/freshness checks. A
+still-forming higher-timeframe candle is never eligible.
 
 One training row contains three 39-feature projections (Macro, Intermediate,
 Micro) plus 13 tick-derived features attached only to Micro/1H: 130 numeric
@@ -239,6 +243,8 @@ Layer 2/Layer 3 replay. No live trading is enabled by research metrics.
 Implemented on this branch:
 - forward-only target metric calculation, fold-fitted threshold assignment, and fold-local 18-target label assembly;
 - bounded canonical quote-envelope to completed-hour aggregation, plus historical replay through the same aggregator;
+- DST-aware New York-close session calendar for 1H/4H/1D intervals;
+- derivation of 4H and 1D OHLC/spread feature inputs from the same completed 1H aggregates, avoiding repeated raw-tick scans;
 - MT5 tab-delimited CSV import with bid/ask state reconstruction from FLAGS 2/4/6 and explicit source-timezone offset;
 - session-calendar-aware historical quote coverage and gap reporting;
 - 13 deterministic tick-derived feature calculations;
@@ -252,9 +258,10 @@ Implemented on this branch:
 Still required before training readiness:
 1. A broader historical CSV/Parquet reader and normalizer for selected
    provider formats. The FTMO MT5 tab-separated export importer is implemented.
-2. A historical hourly aggregation orchestrator that replays imported quote
-   records through replay_completed_hour, builds all three aligned timeframe
-   projections, and emits the exact feature snapshots used by live inference.
+2. A historical/live orchestrator that replays imported quote records through
+   replay_completed_hour, persists/replays hourly aggregates, invokes
+   Layer1HourlyAggregateBatchFactory for all three aligned projections, and
+   emits the exact feature snapshots used by live inference.
 3. Provider heartbeat/session coverage calculation and durable streaming
    worker integration for live events.
 4. Persistence of fold-local calibration and dataset lineage, plus a complete
@@ -307,3 +314,23 @@ exports recorded 80,897 EURUSD rows, 92,636 GBPUSD rows, and 55,397 USDJPY
 rows, with no invalid or out-of-order timestamps and a small number of
 same-timestamp groups. Those source files must be made available again for
 the new importer and coverage validator to produce a reproducible report.
+
+
+## FX session alignment and multi-timeframe aggregation
+
+The canonical source-bar alignment is the New York 17:00 close. This matches
+the standard FX trading day and is DST-aware through America/New_York. The
+1H intervals are hourly UTC intervals; 4H intervals are anchored at the
+17:00 New York close; 1D intervals run from one 17:00 New York close to the
+next active session close. The weekly session opens Sunday 17:00 New York and
+closes Friday 17:00 New York. The calendar omits the weekend. Provider-specific
+holidays or early closes must be supplied through an explicit session calendar;
+they are never inferred from absent ticks.
+
+Raw quote ticks are aggregated once into completed 1H observations. The 4H
+and 1D OHLC/spread projections are then derived from those same hourly
+aggregates: open from the first hour, high/low across hourly extrema, close
+from the final hour, and the median of hourly median spreads. This preserves
+the price OHLC exactly while avoiding repeated scans of millions of raw ticks.
+Tick-derived path/spread/quote features remain attached to the Micro/1H row.
+The shared Layer1HourlyAggregateBatchFactory implements this projection path.
