@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from hats_api.layer1.fold_labels import FoldLabelError, build_fold_labels
-from hats_api.layer1.labeling import ForwardTargetMetrics, HORIZON_BARS
+from hats_api.layer1.labeling import HORIZON_BARS, ForwardTargetMetrics
 
 START = datetime(2026, 1, 5, 10, 0, tzinfo=UTC)
 
