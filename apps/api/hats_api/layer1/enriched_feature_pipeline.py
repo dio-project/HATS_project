@@ -22,6 +22,7 @@ from hats_api.layer1.training_schema import (
     TRAINING_FEATURE_SCHEMA_VERSION,
 )
 
+
 class EnrichedFeaturePipelineError(ValueError):
     """Raised when multi-timeframe inputs cannot form one point-in-time sample."""
 
