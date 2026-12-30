@@ -73,8 +73,8 @@ if tuple(item[0] for item in TRAINING_FEATURE_METADATA) != TRAINING_FEATURE_IDS:
     raise RuntimeError("feature metadata order must match the exact training feature schema")
 
 
-ANALYTICAL_BAR_ALIGNMENT = {
+ANALYTICAL_BAR_ALIGNMENT = MappingProxyType({
     Layer1Timeframe.MACRO: "America/New_York:17:00-local-close",
     Layer1Timeframe.INTERMEDIATE: "America/New_York:17:00-anchor:4h-elapsed",
     Layer1Timeframe.MICRO: "America/New_York:17:00-anchor:1h-elapsed",
-}
+})
