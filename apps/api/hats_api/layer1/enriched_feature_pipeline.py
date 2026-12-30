@@ -1,12 +1,12 @@
 """Join three causal timeframe projections into one 1H training observation."""
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+import hashlib
+import json
 from types import MappingProxyType
 
 from hats_api.layer1.baselines import PriorBaseline
@@ -21,7 +21,6 @@ from hats_api.layer1.training_schema import (
     TRAINING_FEATURE_METADATA,
     TRAINING_FEATURE_SCHEMA_VERSION,
 )
-
 
 class EnrichedFeaturePipelineError(ValueError):
     """Raised when multi-timeframe inputs cannot form one point-in-time sample."""
