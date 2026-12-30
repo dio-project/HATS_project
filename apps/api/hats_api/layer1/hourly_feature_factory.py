@@ -20,6 +20,7 @@ from hats_api.layer1.scheduling import CompletedCandle
 from hats_api.layer1.swing_detection import PriceObservation
 from hats_api.layer1.timeframe_alignment import ForexSessionCalendar
 
+
 class HourlyFeatureFactoryError(ValueError):
     """Raised when hourly aggregates cannot form a complete higher timeframe."""
 
