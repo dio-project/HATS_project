@@ -50,6 +50,8 @@ class ForwardTargetMetrics:
     path_efficiency: Decimal
     instability_score: Decimal
     deterioration_score: Decimal
+    volatility_dynamics_direction: int = 0
+    target_end_time_utc: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +146,8 @@ def calculate_forward_target_metrics(
         volatility_change_log_ratio=volatility_change, path_efficiency=efficiency,
         instability_score=max(volatility_ratio, max_return_shock, spread_shock),
         deterioration_score=max(vol_deterioration, spread_deterioration),
+        volatility_dynamics_direction=1 if second_vol > first_vol else -1 if second_vol < first_vol else 0,
+        target_end_time_utc=future[-1].close_time_utc,
     )
 
 
@@ -181,6 +185,8 @@ def assign_horizon_labels(
         raise Layer1LabelError("metrics and calibration horizons do not match")
     if not isinstance(label_available_at_utc, datetime) or label_available_at_utc.tzinfo is None or label_available_at_utc.utcoffset() is None:
         raise Layer1LabelError("label_available_at_utc must be timezone-aware")
+    if metrics.target_end_time_utc is not None and label_available_at_utc < metrics.target_end_time_utc:
+        raise Layer1LabelError("label cannot become available before the forward target window ends")
     direction = "bullish" if metrics.forward_return_z > calibration.direction_deadband else "bearish" if metrics.forward_return_z < -calibration.direction_deadband else "neutral"
     if metrics.trend_score <= calibration.trend_weak_upper:
         strength = "absent" if direction == "neutral" else "weak"
@@ -191,7 +197,12 @@ def assign_horizon_labels(
     ratio = metrics.forward_volatility_ratio
     volatility = "low" if ratio <= calibration.volatility_low_upper else "extreme" if ratio >= calibration.volatility_extreme_lower else "high" if ratio >= calibration.volatility_high_upper else "normal"
     change = metrics.volatility_change_log_ratio
-    dynamics = "stable" if change is None or abs(change) <= calibration.volatility_dynamics_deadband else "expanding" if change > 0 else "contracting"
+    dynamics = (
+        "stable" if metrics.volatility_dynamics_direction == 0
+        or (change is not None and abs(change) <= calibration.volatility_dynamics_deadband)
+        else "expanding" if metrics.volatility_dynamics_direction > 0
+        else "contracting"
+    )
     efficiency = metrics.path_efficiency
     structure = "ranging" if efficiency <= calibration.structure_range_upper else "trending" if efficiency >= calibration.structure_trend_lower else "transitional"
     transition = (
@@ -199,7 +210,7 @@ def assign_horizon_labels(
         and abs(metrics.first_half_return_z) >= calibration.direction_deadband
         and abs(metrics.second_half_return_z) >= calibration.direction_deadband
     )
-    stability = "unstable" if metrics.instability_score >= calibration.stability_unstable_lower else "transitioning" if transition else "deteriorating" if metrics.deterioration_score >= calibration.stability_deterioration_lower else "stable"
+    stability = "unstable" if metrics.instability_score > calibration.stability_unstable_lower else "transitioning" if transition else "deteriorating" if metrics.deterioration_score > calibration.stability_deterioration_lower else "stable"
     return HorizonLabels(
         horizon_name=metrics.horizon_name, direction=direction, trend_strength=strength,
         volatility_condition=volatility, volatility_dynamics=dynamics,
