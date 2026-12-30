@@ -1,8 +1,8 @@
 """Strictly prior rolling baselines used by Layer 1 tick features and targets."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal, localcontext
 from itertools import pairwise
