@@ -47,7 +47,7 @@ def test_dataset_builder_rejects_schema_mismatch_duplicate_and_non_finite_values
         build_training_examples(
             (FeatureSnapshot("EURUSD", T0, "feature-v1", {"f1": 1}),), labels[:1],
             expected_feature_schema_version="feature-v1", expected_label_schema_version="label-v1",
-            expected_feature_ids=("f1", "f2"), expected_label_ids=("y1", "y2"),
+            expected_feature_ids=("f1", "f2"), expected_label_ids=("y1", "y2"), expected_label_classes=LABEL_CLASSES,
         )
     with pytest.raises(TrainingDatasetError, match="duplicate feature"):
         build_training_examples(
@@ -70,7 +70,7 @@ def test_forward_label_must_be_available_after_reference():
         build_training_examples(
             features[:1], (invalid,), expected_feature_schema_version="feature-v1",
             expected_label_schema_version="label-v1", expected_feature_ids=("f1", "f2"),
-            expected_label_ids=("y1", "y2"),
+            expected_label_ids=("y1", "y2"), expected_label_classes=LABEL_CLASSES,
         )
 
 
