@@ -218,6 +218,9 @@ class HourlyQuoteAggregator:
         weighted_sum = Decimal(0)
         high_time: datetime | None = None
         low_time: datetime | None = None
+        high_index: int | None = None
+        low_index: int | None = None
+        observed_seconds = Decimal(0)
         changes: list[Decimal] = []
         for index, item in enumerate(self._events):
             quote = item.quote
@@ -227,11 +230,12 @@ class HourlyQuoteAggregator:
                 spread = quote.ask - quote.bid
                 spreads.append((spread, duration))
                 weighted_sum += spread * duration
+                observed_seconds += duration
             midpoint = (quote.bid + quote.ask) / Decimal(2)
             if midpoint == bar.high and high_time is None:
-                high_time = quote.timestamp_utc
+                high_time, high_index = quote.timestamp_utc, index
             if midpoint == bar.low and low_time is None:
-                low_time = quote.timestamp_utc
+                low_time, low_index = quote.timestamp_utc, index
             if index:
                 previous = self._events[index - 1].quote
                 changes.append(midpoint - (previous.bid + previous.ask) / Decimal(2))
@@ -257,13 +261,17 @@ class HourlyQuoteAggregator:
             variation = sum((ratio.ln() ** 2 for ratio in midpoint_ratios), Decimal(0)).sqrt()
         high_time = high_time or self._events[0].quote.timestamp_utc
         low_time = low_time or self._events[0].quote.timestamp_utc
-        order = "high_first" if high_time < low_time else "low_first" if low_time < high_time else "same_timestamp"
+        order = (
+            "high_first" if high_index is not None and low_index is not None and high_index < low_index
+            else "low_first" if high_index is not None and low_index is not None and low_index < high_index
+            else "same_timestamp"
+        )
         digest = hashlib.sha256("|".join(self._fingerprint(item) for item in self._events).encode("utf-8")).hexdigest()
         result = HourlyQuoteAggregate(
             symbol=self.symbol, source=self.source, stream_epoch=self.stream_epoch,
             open_time_utc=self._bucket_open, close_time_utc=close, midpoint_ohlc=bar,
             quote_count=len(self._events),
-            spread_mean_time_weighted=weighted_sum / total_seconds,
+            spread_mean_time_weighted=weighted_sum / observed_seconds,
             spread_median_time_weighted=_weighted_quantile(spreads, Decimal("0.5")),
             spread_p95_time_weighted=_weighted_quantile(spreads, Decimal("0.95")),
             spread_max_observed=max(value for value, _ in spreads),
