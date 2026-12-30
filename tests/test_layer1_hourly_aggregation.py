@@ -8,8 +8,8 @@ from hats_api.layer1.hourly_aggregation import (
     HourlyAggregationError,
     HourlyQuoteAggregator,
 )
-from hats_api.market_data import QuoteTickEvent
 from hats_api.layer1.quote_provider import canonical_envelopes_from_records, replay_completed_hour
+from hats_api.market_data import QuoteTickEvent
 
 START = datetime(2026, 1, 5, 10, 0, tzinfo=UTC)
 
