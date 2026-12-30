@@ -41,3 +41,22 @@ See docs/architecture.md, docs/time-semantics.md, docs/market-data.md, docs/feat
 
 - Layer 1 production model family: CatBoost + LightGBM + Ridge. XGBoost is excluded. The ensemble is promoted only if purged chronological out-of-sample evaluation beats the best individual model on the approved objectives.
 - Layer 1 model observations are completed 1H tabular rows enriched with causally aggregated bid/ask tick features. Raw ticks are retained for replay and aggregation, not fed as individual model rows. Live serving must use the same versioned feature pipeline as historical training; M1-only inputs require a separately validated profile or abstention.
+
+
+### Layer 1 research/training status
+
+Layer 1's approved training design uses CatBoost + LightGBM + Ridge (XGBoost
+excluded), one completed 1H decision sample per symbol, and three aligned
+analytical projections (Macro 1D, Intermediate 4H, Micro 1H). The v1 research
+schema contains 130 numeric features and 18 forward targets. Tick-derived
+features are attached to Micro/1H only. Target thresholds are fitted within
+purged chronological training folds.
+
+The repository contains target-label, tick aggregation, feature-vector,
+dataset-join/CSV, and walk-forward split primitives. The historical raw-data
+reader/orchestrator, selected live provider adapter, feed coverage monitor,
+fold-aware calibration orchestration, and model training/evaluation are not
+yet complete. Layer 1 is not training-ready or enabled for live trading.
+
+See [Layer 1 training specification](docs/layer1-training-spec.md) and
+[Layer 1 data pipeline](docs/layer1-data-pipeline.md).
