@@ -1,18 +1,17 @@
 """Strict MT5 tab-delimited quote-history importer with bid/ask state reconstruction."""
 from __future__ import annotations
 
-import csv
-import hashlib
 from collections.abc import Mapping
+import csv
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal, DecimalException
+import hashlib
 from pathlib import Path
 from types import MappingProxyType
 
 from hats_api.layer1.hourly_aggregation import CanonicalQuoteEnvelope
 from hats_api.market_data import QuoteTickEvent
-
 
 FTMO_MT5_SERVER_OFFSET_2026_11_26_MINUTES = 120
 MT5_REQUIRED_COLUMNS = ("<DATE>", "<TIME>", "<BID>", "<ASK>", "<LAST>", "<VOLUME>", "<FLAGS>")
