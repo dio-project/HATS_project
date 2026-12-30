@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
-from collections.abc import Mapping, Sequence
 
 
 class ClassificationEvaluationError(ValueError):
