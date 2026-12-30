@@ -103,3 +103,25 @@ def test_hourly_aggregate_factory_builds_micro_batch_from_same_tick_aggregates()
     assert batch.reference_time_utc == candle.close_time_utc
     assert batch.input_bar_count == 4
     assert len(batch.feature_values) == 39
+
+
+
+def test_hourly_aggregate_factory_builds_intermediate_batch_without_rescanning_ticks():
+    aggregates = hourly_aggregates(8)
+    candle = CompletedCandle(
+        symbol="EURUSD", timeframe="4h", source="feed",
+        open_time_utc=START + timedelta(hours=4),
+        close_time_utc=START + timedelta(hours=8),
+        is_closed=True,
+    )
+    factory = Layer1HourlyAggregateBatchFactory(
+        timeframe_mapping={Layer1Timeframe.INTERMEDIATE: "4h"},
+        history_bars=2,
+    )
+    batch = factory(
+        candle, aggregates,
+        evaluated_at_utc=START + timedelta(hours=8, seconds=1),
+    )
+    assert batch.timeframe is Layer1Timeframe.INTERMEDIATE
+    assert batch.reference_time_utc == candle.close_time_utc
+    assert batch.input_bar_count == 2
