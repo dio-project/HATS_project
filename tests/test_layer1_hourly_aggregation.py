@@ -137,7 +137,7 @@ def test_historical_quote_records_replay_through_the_same_hourly_aggregator():
         envelopes, symbol="EURUSD", source="test-feed",
         stream_epoch="history-import-1",
         close_time_utc=START + timedelta(hours=1),
-        feed_coverage_ratio=Decimal("1"),
+        feed_coverage_ratio=Decimal(1),
     )
     assert result.quote_count == 3
     assert result.midpoint_ohlc.high == Decimal("1.1006")
