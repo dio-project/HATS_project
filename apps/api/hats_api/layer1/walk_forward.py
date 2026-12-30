@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from hats_api.layer1.training_dataset import TrainingExample
 
+
 class WalkForwardError(ValueError):
     """Raised when walk-forward split constraints are invalid."""
 
