@@ -130,6 +130,7 @@ from hats_api.layer1.feature_catalog import (
     topological_order,
     validate_feature_catalog,
 )
+from hats_api.layer1.fold_labels import FoldLabelError, FoldLabelSet, build_fold_labels
 from hats_api.layer1.feature_persistence import (
     Layer1FeatureBatchStore,
     Layer1FeaturePersistenceConflict,
@@ -254,6 +255,8 @@ __all__ = [
     "HistoricalCoverageReport",
     "HourCoverage",
     "FeatureSnapshot",
+    "FoldLabelError",
+    "FoldLabelSet",
     "ForwardTargetMetrics",
     "HORIZON_BARS",
     "HorizonLabelCalibration",
@@ -280,6 +283,7 @@ __all__ = [
     "WalkForwardPlan",
     "WalkForwardPolicy",
     "assign_horizon_labels",
+    "build_fold_labels",
     "build_training_examples",
     "build_training_feature_vector",
     "build_walk_forward_plan",
