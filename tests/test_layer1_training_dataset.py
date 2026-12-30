@@ -95,7 +95,7 @@ def test_dataset_builder_rejects_class_values_outside_target_vocabulary():
 
 
 def test_parquet_export_is_deterministic_and_embeds_schema_metadata(tmp_path):
-    pa = pytest.importorskip("pyarrow")
+    pytest.importorskip("pyarrow")
     import pyarrow.parquet as pq
 
     features, labels = build()
