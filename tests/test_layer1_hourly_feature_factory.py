@@ -42,7 +42,7 @@ def hourly_aggregates(count=4):
             ))
         results.append(aggregator.finalize(
             close_time_utc=opened + timedelta(hours=1),
-            feed_coverage_ratio=Decimal("1"),
+            feed_coverage_ratio=Decimal(1),
         ))
     return tuple(results)
 
