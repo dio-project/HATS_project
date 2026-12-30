@@ -35,6 +35,9 @@ class Layer1TrainingFeatureVector:
     feature_schema_version: str
     feature_schema_sha256: str
     features: Mapping[str, Decimal]
+    tick_source_event_digest: str
+    feed_coverage_ratio: Decimal
+    prior_spread_baseline_end_utc: datetime
 
 
 def build_training_feature_vector(
@@ -44,6 +47,7 @@ def build_training_feature_vector(
     micro: Layer1FeatureBatch,
     tick_aggregate: HourlyQuoteAggregate,
     prior_spread_baseline: Decimal | None,
+    prior_spread_baseline_end_utc: datetime,
     reference_time_utc: datetime,
     evaluation_time_utc: datetime,
     maximum_macro_age_seconds: int,
@@ -55,7 +59,7 @@ def build_training_feature_vector(
     if evaluation < reference:
         raise EnrichedFeaturePipelineError("evaluation time cannot precede the 1H reference time")
     for age, name in ((maximum_macro_age_seconds, "maximum_macro_age_seconds"), (maximum_intermediate_age_seconds, "maximum_intermediate_age_seconds")):
-        if isinstance(age, bool) or not isinstance(age, int) or age < 0:
+        if isinstance(age, bool) or not isinstance(age, int) or age <= 0:
             raise EnrichedFeaturePipelineError(f"{name} must be a non-negative integer")
     symbol, source = micro.symbol, micro.source
     values: dict[str, Decimal] = {}
@@ -76,7 +80,7 @@ def build_training_feature_vector(
         batch_available = _utc(batch.available_at_utc, f"{timeframe.value} availability")
         if batch_reference > reference or batch_available > evaluation:
             raise EnrichedFeaturePipelineError("timeframe projection contains future/unavailable data")
-        if maximum_age and (reference - batch_reference).total_seconds() > maximum_age:
+        if (reference - batch_reference).total_seconds() > maximum_age:
             raise EnrichedFeaturePipelineError(f"{timeframe.value} projection is stale")
         if timeframe is Layer1Timeframe.MICRO and batch_reference != reference:
             raise EnrichedFeaturePipelineError("Micro projection must end at the 1H reference time")
@@ -96,6 +100,11 @@ def build_training_feature_vector(
         or tick_aggregate.open_time_utc != reference - timedelta(hours=1)
     ):
         raise EnrichedFeaturePipelineError("tick aggregate does not align with the Micro 1H observation")
+    baseline_end = _utc(prior_spread_baseline_end_utc, "prior_spread_baseline_end_utc")
+    if baseline_end >= tick_aggregate.open_time_utc:
+        raise EnrichedFeaturePipelineError("spread baseline must end strictly before the current hour")
+    if tick_aggregate.last_received_at_utc > evaluation:
+        raise EnrichedFeaturePipelineError("tick aggregate contains quotes not yet received at evaluation time")
     for feature in calculate_tick_features(tick_aggregate, prior_spread_baseline=prior_spread_baseline):
         if feature.eligibility is not FeatureEligibility.ELIGIBLE or feature.value is None:
             raise EnrichedFeaturePipelineError(f"tick feature {feature.feature_id} is unavailable")
@@ -112,4 +121,7 @@ def build_training_feature_vector(
         feature_schema_version=TRAINING_FEATURE_SCHEMA_VERSION,
         feature_schema_sha256=schema_digest,
         features=MappingProxyType(ordered),
+        tick_source_event_digest=tick_aggregate.source_event_digest,
+        feed_coverage_ratio=tick_aggregate.feed_coverage_ratio,
+        prior_spread_baseline_end_utc=baseline_end,
     )
