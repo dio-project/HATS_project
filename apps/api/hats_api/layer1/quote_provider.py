@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal, DecimalException
-from typing import Literal, Mapping, Protocol, runtime_checkable
+from collections.abc import Mapping, Sequence
+from typing import Literal, Protocol, runtime_checkable
 
 from hats_api.layer1.hourly_aggregation import (
     CanonicalQuoteEnvelope,
