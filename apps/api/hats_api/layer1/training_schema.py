@@ -1,6 +1,8 @@
 """Versioned Layer 1 multi-timeframe feature and target column schema."""
 from __future__ import annotations
 
+from types import MappingProxyType
+
 from hats_api.layer1.contracts import Layer1Timeframe, MarketDimension
 from hats_api.layer1.feature_catalog import FEATURE_SPECS
 from hats_api.layer1.tick_features import TICK_FEATURE_DEFINITIONS
@@ -33,3 +35,16 @@ if len(TRAINING_FEATURE_IDS) != 130 or len(set(TRAINING_FEATURE_IDS)) != 130:
     raise RuntimeError("Layer 1 training feature schema must contain 130 unique columns")
 if len(TRAINING_LABEL_IDS) != 18 or len(set(TRAINING_LABEL_IDS)) != 18:
     raise RuntimeError("Layer 1 target schema must contain 18 unique columns")
+
+
+LABEL_CLASS_VOCABULARIES = MappingProxyType({
+    **{f"{timeframe}.direction": ("bullish", "bearish", "neutral") for timeframe in ("micro", "intermediate", "macro")},
+    **{f"{timeframe}.trend_strength": ("strong", "moderate", "weak", "absent") for timeframe in ("micro", "intermediate", "macro")},
+    **{f"{timeframe}.volatility_condition": ("low", "normal", "high", "extreme") for timeframe in ("micro", "intermediate", "macro")},
+    **{f"{timeframe}.volatility_dynamics": ("expanding", "stable", "contracting") for timeframe in ("micro", "intermediate", "macro")},
+    **{f"{timeframe}.market_structure": ("trending", "ranging", "transitional") for timeframe in ("micro", "intermediate", "macro")},
+    **{f"{timeframe}.environmental_stability": ("stable", "deteriorating", "unstable", "transitioning") for timeframe in ("micro", "intermediate", "macro")},
+})
+
+if set(LABEL_CLASS_VOCABULARIES) != set(TRAINING_LABEL_IDS):
+    raise RuntimeError("Layer 1 label vocabularies must match all 18 target columns")
