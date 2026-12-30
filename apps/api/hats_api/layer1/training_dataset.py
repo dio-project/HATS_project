@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
+from math import isfinite
 from pathlib import Path
-from typing import Mapping, Sequence
 
 
 class TrainingDatasetError(ValueError):
@@ -54,7 +55,7 @@ def _numeric(value: Decimal | int | str, feature_id: str) -> float:
         result = float(value)
     except (TypeError, ValueError, OverflowError) as exc:
         raise TrainingDatasetError(f"{feature_id} must be numeric") from exc
-    if result != result or result in (float("inf"), float("-inf")):
+    if not isfinite(result):
         raise TrainingDatasetError(f"{feature_id} must be finite")
     return result
 
