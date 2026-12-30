@@ -1,20 +1,19 @@
 """Bounded, deterministic aggregation of canonical bid/ask ticks into 1H rows."""
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, localcontext
+import hashlib
 
 from hats_api.layer1.market_primitives import (
+    build_midpoint_ohlc,
     MarketPrimitiveError,
     MidpointOHLC,
     Quote,
-    build_midpoint_ohlc,
     validate_quote_order,
 )
 from hats_api.market_data import QuoteTickEvent
-
 
 class HourlyAggregationError(ValueError):
     """Raised when a quote stream cannot produce a trustworthy hourly aggregate."""
