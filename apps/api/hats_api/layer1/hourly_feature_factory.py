@@ -42,21 +42,17 @@ def aggregate_hourly_quotes_to_interval(
     if not expected_hours or expected_hours[0].open_time_utc != opened or expected_hours[-1].close_time_utc != closed:
         raise HourlyFeatureFactoryError("requested timeframe interval does not tile into canonical 1H bars")
     by_open: dict[datetime, HourlyQuoteAggregate] = {}
-    symbol: str | None = None
-    source: str | None = None
+    requested_symbol = symbol.strip().upper()
+    requested_source = source.strip()
+    if not requested_symbol or not requested_source:
+        raise HourlyFeatureFactoryError("symbol and source are required")
     for item in hourly_aggregates:
-        if item.symbol != symbol.strip().upper() or item.source != source:
-            if item.open_time_utc < closed and item.close_time_utc > opened:
-                raise HourlyFeatureFactoryError("hourly aggregate symbol/source does not match requested candle")
+        if item.symbol != requested_symbol or item.source != requested_source:
             continue
         if item.open_time_utc < opened or item.close_time_utc > closed:
             continue
         if item.open_time_utc in by_open:
             raise HourlyFeatureFactoryError("duplicate hourly aggregate interval")
-        if symbol is None:
-            symbol, source = item.symbol, item.source
-        elif item.symbol != symbol or item.source != source:
-            raise HourlyFeatureFactoryError("hourly aggregates must share one symbol and source")
         by_open[item.open_time_utc] = item
     selected: list[HourlyQuoteAggregate] = []
     for interval in expected_hours:
