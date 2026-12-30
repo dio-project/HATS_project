@@ -11,6 +11,7 @@ from statistics import median
 from hats_api.layer1.hourly_aggregation import HourlyQuoteAggregate
 from hats_api.layer1.market_primitives import MidpointOHLC
 
+
 class BaselineUnavailableError(ValueError):
     """Raised when there is insufficient strictly prior history for a baseline."""
 
