@@ -45,7 +45,7 @@ def test_hourly_aggregation_computes_midpoint_path_and_time_weighted_spread():
 
     result = aggregator.finalize(
         close_time_utc=START + timedelta(hours=1),
-        feed_coverage_ratio=Decimal("1"),
+        feed_coverage_ratio=Decimal(1),
     )
 
     assert result.midpoint_ohlc.open == Decimal("1.1001")
