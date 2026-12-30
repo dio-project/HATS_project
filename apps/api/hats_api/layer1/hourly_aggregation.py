@@ -6,7 +6,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, localcontext
 
-from hats_api.layer1.market_primitives import MarketPrimitiveError, MidpointOHLC, Quote, build_midpoint_ohlc, validate_quote_order
+from hats_api.layer1.market_primitives import (
+    MarketPrimitiveError,
+    MidpointOHLC,
+    Quote,
+    build_midpoint_ohlc,
+    validate_quote_order,
+)
 from hats_api.market_data import QuoteTickEvent
 
 
@@ -168,16 +174,21 @@ class HourlyQuoteAggregator:
             self._bucket_open = bucket
         if bucket != self._bucket_open:
             raise HourlyAggregationError("finalize the current hour before adding a different bucket")
-        if self._last_event is not None:
-            previous = self._last_event
-            prior_quote = previous.quote
-            if quote.timestamp_utc < prior_quote.timestamp_utc:
-                raise HourlyAggregationError("out-of-order quote event")
-            if event.received_at_utc < previous.received_at_utc:
-                raise HourlyAggregationError("receive timestamps must be non-decreasing")
-            if quote.timestamp_utc == prior_quote.timestamp_utc:
-                if prior_quote.sequence is None or quote.sequence is None or quote.sequence <= prior_quote.sequence:
-                    raise HourlyAggregationError("same-timestamp events require increasing sequence IDs")
+        previous = self._last_event
+        if previous is not None and quote.timestamp_utc < previous.quote.timestamp_utc:
+            raise HourlyAggregationError("out-of-order quote event")
+        if previous is not None and event.received_at_utc < previous.received_at_utc:
+            raise HourlyAggregationError("receive timestamps must be non-decreasing")
+        if (
+            previous is not None
+            and quote.timestamp_utc == previous.quote.timestamp_utc
+            and (
+                previous.quote.sequence is None
+                or quote.sequence is None
+                or quote.sequence <= previous.quote.sequence
+            )
+        ):
+            raise HourlyAggregationError("same-timestamp events require increasing sequence IDs")
         if len(self._events) >= self.maximum_events:
             raise HourlyAggregationError("hourly event capacity exceeded; bucket is invalid")
         self._events.append(event)
