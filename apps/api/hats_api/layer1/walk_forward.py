@@ -1,12 +1,11 @@
 """Purged, timestamp-grouped walk-forward folds for multi-symbol Layer 1 data."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from hats_api.layer1.training_dataset import TrainingExample
-
 
 class WalkForwardError(ValueError):
     """Raised when walk-forward split constraints are invalid."""
