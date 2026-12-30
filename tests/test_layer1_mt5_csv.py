@@ -4,11 +4,10 @@ from decimal import Decimal
 import pytest
 
 from hats_api.layer1.mt5_csv import (
+    import_mt5_quote_csv,
     MT5CsvImportConfig,
     MT5CsvImportError,
-    import_mt5_quote_csv,
 )
-
 
 HEADER = "<DATE>\t<TIME>\t<BID>\t<ASK>\t<LAST>\t<VOLUME>\t<FLAGS>\n"
 
