@@ -136,3 +136,10 @@ confidence thresholds. Model outputs and the Layer 1 → Layer 2 → Layer 3
 orchestrator are intentionally not defined until those output semantics and
 gating policies are specified. Layer 4 remains outside this module and cannot
 be bypassed or modified by a model contract.
+
+
+## Layer 1 high-resolution feature profile
+
+The generic `core-v1` feature pipeline remains the deterministic baseline for Layers 2 and 3. It must not be treated as a complete Layer 1 training/serving schema. Layer 1's approved target is a dedicated, versioned, tick-enriched 1H tabular projection generated from canonical bid/ask quote events and completed-hour aggregation. It includes midpoint price structure plus validated spread, quote-activity, and intrahour-path summaries. Raw ticks are source data for aggregation, not model rows.
+
+Offline training and live inference must invoke the same pure aggregation and feature functions. The model artifact binds the exact ordered feature schema, units, source profile, nullability, aggregation version, and provenance rules. M1-derived inputs form a separately versioned profile; tick-only values must never be fabricated from M1 OHLC. See [docs/layer1-data-pipeline.md](layer1-data-pipeline.md).
