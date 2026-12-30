@@ -109,19 +109,23 @@ def validate_historical_quote_coverage(
         raise TypeError("policy must be HistoricalCoveragePolicy")
 
     rows = tuple(events)
-    previous_key: tuple[datetime, int] | None = None
+    previous_key: tuple[datetime, int | None] | None = None
     for event in rows:
         if not isinstance(event, CanonicalQuoteEnvelope):
             raise TypeError("events must contain CanonicalQuoteEnvelope values")
         quote = event.quote
         if quote.symbol != normalized_symbol or quote.source != normalized_source:
             raise HistoricalCoverageError("quote history must contain exactly one symbol and source")
-        sequence = quote.sequence if quote.sequence is not None else -1
+        sequence = quote.sequence
         key = (quote.timestamp_utc, sequence)
-        if previous_key is not None and key < previous_key:
-            raise HistoricalCoverageError("quote events must be chronologically ordered")
-        if previous_key is not None and key == previous_key:
-            raise HistoricalCoverageError("same-time quote events require unique increasing sequence IDs")
+        if previous_key is not None:
+            previous_timestamp, previous_sequence = previous_key
+            if quote.timestamp_utc < previous_timestamp:
+                raise HistoricalCoverageError("quote events must be chronologically ordered")
+            if quote.timestamp_utc == previous_timestamp and (
+                sequence is None or previous_sequence is None or sequence <= previous_sequence
+            ):
+                raise HistoricalCoverageError("same-time quote events require increasing sequence IDs")
         previous_key = key
 
     starts = [item.open_time_utc for item in hours]
