@@ -1,12 +1,12 @@
 """Strict MT5 tab-delimited quote-history importer with bid/ask state reconstruction."""
 from __future__ import annotations
 
-from collections.abc import Mapping
 import csv
+import hashlib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal, DecimalException
-import hashlib
 from pathlib import Path
 from types import MappingProxyType
 
