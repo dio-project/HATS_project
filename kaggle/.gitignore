@@ -1,0 +1,35 @@
+# Local Kaggle downloads and generated datasets
+data/
+raw/
+processed/
+working/
+downloads/
+*.parquet
+*.feather
+*.arrow
+*.csv
+*.csv.gz
+*.zip
+
+# Model artifacts and checkpoints
+artifacts/
+models/
+checkpoints/
+*.cbm
+*.joblib
+*.pkl
+*.pickle
+*.pt
+*.pth
+
+# Credentials and local configuration
+.env
+.env.*
+*token*
+*secret*
+kaggle.json
+
+# Notebook checkpoints and local noise
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
