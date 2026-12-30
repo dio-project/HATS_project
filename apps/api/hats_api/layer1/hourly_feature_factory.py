@@ -1,8 +1,8 @@
 """Build all Layer 1 analytical timeframes from canonical completed 1H quote aggregates."""
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from decimal import Decimal
 from statistics import median
 from types import MappingProxyType
