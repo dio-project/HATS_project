@@ -9,6 +9,7 @@ from itertools import pairwise
 
 from hats_api.layer1.market_primitives import MidpointOHLC
 
+
 class Layer1LabelError(ValueError):
     """Raised when forward target windows or calibration data are invalid."""
 
