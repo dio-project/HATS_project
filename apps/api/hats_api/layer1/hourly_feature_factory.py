@@ -86,7 +86,7 @@ def aggregate_hourly_quotes_to_interval(
         close=bars[-1].close,
         observation_count=sum(item.observation_count for item in bars),
     )
-    available_at = max(item.last_received_at_utc for item in selected)
+    available_at = max(closed, max(item.last_received_at_utc for item in selected))
     spread = median(tuple(item.spread_median_time_weighted for item in selected))
     quote_count = sum(item.quote_count for item in selected)
     price_observation = PriceObservation(
