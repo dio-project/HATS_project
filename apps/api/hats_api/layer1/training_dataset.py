@@ -169,3 +169,72 @@ def write_training_csv(
             record.update({key: row.labels[key] for key in label_columns})
             writer.writerow(record)
     return path
+
+
+
+def write_training_parquet(
+    examples: Sequence[TrainingExample],
+    destination: str | Path,
+    *,
+    feature_ids: Sequence[str],
+    label_ids: Sequence[str],
+) -> Path:
+    """Write a deterministic, compressed Parquet dataset using optional PyArrow."""
+    try:
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+    except ImportError as exc:
+        raise TrainingDatasetError(
+            "Parquet export requires the optional 'ml' dependencies (pyarrow)"
+        ) from exc
+    rows = tuple(examples)
+    feature_columns = tuple(feature_ids)
+    label_columns = tuple(label_ids)
+    if not rows:
+        raise TrainingDatasetError("cannot export an empty dataset")
+    if (
+        not feature_columns
+        or not label_columns
+        or len(set(feature_columns)) != len(feature_columns)
+        or len(set(label_columns)) != len(label_columns)
+    ):
+        raise TrainingDatasetError("Parquet feature and label columns must be non-empty and unique")
+    if set(feature_columns) & set(label_columns):
+        raise TrainingDatasetError("feature and label column identifiers must not overlap")
+    feature_versions = {row.feature_schema_version for row in rows}
+    label_versions = {row.label_schema_version for row in rows}
+    if len(feature_versions) != 1 or len(label_versions) != 1:
+        raise TrainingDatasetError("Parquet export requires one feature and label schema version")
+    records: list[dict[str, object]] = []
+    for row in sorted(rows, key=lambda item: (item.reference_time_utc, item.symbol)):
+        if set(row.features) != set(feature_columns) or set(row.labels) != set(label_columns):
+            raise TrainingDatasetError("all rows must match exact Parquet export schema")
+        record: dict[str, object] = {
+            "symbol": row.symbol,
+            "reference_time_utc": _utc(row.reference_time_utc, "reference"),
+            "label_available_at_utc": _utc(row.label_available_at_utc, "label availability"),
+            "feature_schema_version": row.feature_schema_version,
+            "label_schema_version": row.label_schema_version,
+        }
+        record.update({key: _numeric(row.features[key], key) for key in feature_columns})
+        record.update({key: row.labels[key] for key in label_columns})
+        records.append(record)
+    table = pa.Table.from_pylist(records)
+    metadata = dict(table.schema.metadata or {})
+    metadata.update({
+        b"hats.feature_schema_version": next(iter(feature_versions)).encode(),
+        b"hats.label_schema_version": next(iter(label_versions)).encode(),
+        b"hats.row_count": str(len(records)).encode(),
+        b"hats.sort_order": b"reference_time_utc,symbol",
+    })
+    table = table.replace_schema_metadata(metadata)
+    path = Path(destination)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(
+        table,
+        path,
+        compression="zstd",
+        row_group_size=65_536,
+        use_dictionary=["symbol", "feature_schema_version", "label_schema_version"],
+    )
+    return path
