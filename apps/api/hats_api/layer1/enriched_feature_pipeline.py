@@ -15,6 +15,7 @@ from hats_api.layer1.feature_pipeline import Layer1FeatureBatch
 from hats_api.layer1.hourly_aggregation import HourlyQuoteAggregate
 from hats_api.layer1.tick_features import calculate_tick_features
 from hats_api.layer1.training_schema import (
+    ANALYTICAL_BAR_ALIGNMENT,
     ANALYTICAL_SOURCE_TIMEFRAMES,
     TRAINING_FEATURE_IDS,
     TRAINING_FEATURE_METADATA,
@@ -132,6 +133,7 @@ def build_training_feature_vector(
     schema_payload = json.dumps({
         "version": TRAINING_FEATURE_SCHEMA_VERSION,
         "source_timeframes": {key.value: value for key, value in ANALYTICAL_SOURCE_TIMEFRAMES.items()},
+        "bar_alignment": {key.value: value for key, value in ANALYTICAL_BAR_ALIGNMENT.items()},
         "columns": TRAINING_FEATURE_METADATA,
         "categorical_metadata": ("symbol",),
     }, separators=(",", ":"), sort_keys=True)
