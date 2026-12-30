@@ -9,11 +9,11 @@ from hats_api.layer1.tick_features import TICK_FEATURE_DEFINITIONS
 
 TRAINING_FEATURE_SCHEMA_VERSION = "l1-tick-enriched-1h-v1"
 TRAINING_LABEL_SCHEMA_VERSION = "l1-targets-1.0.0"
-ANALYTICAL_SOURCE_TIMEFRAMES = {
+ANALYTICAL_SOURCE_TIMEFRAMES = MappingProxyType({
     Layer1Timeframe.MACRO: "1d",
     Layer1Timeframe.INTERMEDIATE: "4h",
     Layer1Timeframe.MICRO: "1h",
-}
+})
 
 _BASE_FEATURE_IDS = tuple(item.feature_id for item in FEATURE_SPECS)
 _TICK_FEATURE_IDS = tuple(item.feature_id for item in TICK_FEATURE_DEFINITIONS)
