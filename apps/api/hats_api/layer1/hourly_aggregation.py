@@ -15,6 +15,7 @@ from hats_api.layer1.market_primitives import (
 )
 from hats_api.market_data import QuoteTickEvent
 
+
 class HourlyAggregationError(ValueError):
     """Raised when a quote stream cannot produce a trustworthy hourly aggregate."""
 
