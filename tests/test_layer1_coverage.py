@@ -37,7 +37,7 @@ def test_coverage_uses_expected_session_hours_and_reports_gaps():
         events, expected, symbol="EURUSD", source="feed",
         policy=HistoricalCoveragePolicy(
             minimum_quotes_per_hour=2,
-            minimum_covered_fraction=Decimal("1"),
+            minimum_covered_fraction=Decimal(1),
             maximum_event_gap_seconds=1800,
         ),
     )
