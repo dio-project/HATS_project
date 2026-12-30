@@ -602,3 +602,10 @@ Persisted Layer 1 assessments retain their originating market-data source.
 Legacy assessments that predate this field deserialize as
 `legacy-unknown`; they are not eligible for source-bound Layer 2 joins and
 must be recomputed from source-specific inputs.
+
+
+## Tick-enriched 1H training and serving contract
+
+The approved target data architecture is documented in [Layer 1 tick-enriched data pipeline](layer1-data-pipeline.md). Layer 1 consumes one completed 1H tabular observation per symbol/reference time. Historical and live tick/quote events are deterministically aggregated into that observation; raw tick rows are not independent model examples. The training dataset builder and live inference worker must call the same versioned aggregation and feature-engineering functions. M1 is a separately identified fallback source profile, not a silent substitute for tick-only fields.
+
+The existing `QuoteBackedLayer1BatchFactory` currently aggregates persisted bid/ask quotes into midpoint OHLC and median-spread inputs for the existing 39-feature candidate pipeline. It does not yet implement the complete tick-enriched feature contract. Tick-derived spread distributions, quote activity/direction, and causal intrahour path features remain implementation work and must be versioned before training. The approved model family is CatBoost + LightGBM + Ridge; XGBoost is excluded. The ensemble must demonstrate out-of-sample value over individual models before promotion.
