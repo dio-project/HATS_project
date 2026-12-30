@@ -83,6 +83,14 @@ from hats_api.layer1.contracts import (
     MissingReason,
     ModelArtifactReference,
 )
+from hats_api.layer1.coverage import (
+    ExpectedHour,
+    HistoricalCoverageError,
+    HistoricalCoveragePolicy,
+    HistoricalCoverageReport,
+    HourCoverage,
+    validate_historical_quote_coverage,
+)
 from hats_api.layer1.cross_timeframe import (
     CrossTimeframeEngineError,
     CrossTimeframeHistoryEntry,
@@ -240,6 +248,11 @@ __all__ = [
     "CanonicalQuoteEnvelope",
     "canonical_envelopes_from_records",
     "EnrichedFeaturePipelineError",
+    "ExpectedHour",
+    "HistoricalCoverageError",
+    "HistoricalCoveragePolicy",
+    "HistoricalCoverageReport",
+    "HourCoverage",
     "FeatureSnapshot",
     "ForwardTargetMetrics",
     "HORIZON_BARS",
@@ -403,6 +416,7 @@ __all__ = [
     "rolling_windows",
     "topological_order",
     "validate_feature_catalog",
+    "validate_historical_quote_coverage",
     "validate_layer1_feature_history",
     "validate_quote_order",
 ]
