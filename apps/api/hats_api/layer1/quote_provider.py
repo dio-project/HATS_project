@@ -5,7 +5,7 @@ import hashlib
 from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal, DecimalException
-from typing import Mapping, Protocol, runtime_checkable
+from typing import Literal, Mapping, Protocol, runtime_checkable
 
 from hats_api.layer1.hourly_aggregation import (
     CanonicalQuoteEnvelope,
@@ -40,13 +40,16 @@ def canonical_envelopes_from_records(
     records: Sequence[Mapping[str, object]],
     *,
     stream_epoch: str,
+    availability_mode: Literal["event_time", "ingestion_time"] = "event_time",
 ) -> tuple[CanonicalQuoteEnvelope, ...]:
-    """Convert persisted MarketDataService quote rows without changing event order."""
+    """Convert persisted quotes without changing order. Historical imports default to event-time availability because the database ingestion timestamp may be the later backfill time, not original feed receipt time. Use ingestion_time only when that timestamp is genuine source receipt metadata."""
+    if availability_mode not in {"event_time", "ingestion_time"}:
+        raise ValueError("availability_mode must be event_time or ingestion_time")
     envelopes: list[CanonicalQuoteEnvelope] = []
     for record in records:
         try:
             timestamp = datetime.fromisoformat(str(record["timestamp_utc"]))
-            received = datetime.fromisoformat(str(record["ingested_at"]))
+            received = timestamp if availability_mode == "event_time" else datetime.fromisoformat(str(record["ingested_at"]))
             quote = QuoteTickEvent(
                 symbol=str(record["symbol"]),
                 timestamp_utc=timestamp,
