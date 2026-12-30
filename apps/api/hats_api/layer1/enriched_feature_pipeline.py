@@ -52,6 +52,7 @@ def build_training_feature_vector(
     evaluation_time_utc: datetime,
     maximum_macro_age_seconds: int,
     maximum_intermediate_age_seconds: int,
+    minimum_feed_coverage: Decimal = Decimal("0.98"),
 ) -> Layer1TrainingFeatureVector:
     """Build 130 ordered columns; all projections must be available point-in-time."""
     reference = _utc(reference_time_utc, "reference_time_utc")
@@ -105,6 +106,13 @@ def build_training_feature_vector(
         raise EnrichedFeaturePipelineError("spread baseline must end strictly before the current hour")
     if tick_aggregate.last_received_at_utc > evaluation:
         raise EnrichedFeaturePipelineError("tick aggregate contains quotes not yet received at evaluation time")
+    if (
+        not isinstance(minimum_feed_coverage, Decimal)
+        or not minimum_feed_coverage.is_finite()
+        or not Decimal(0) < minimum_feed_coverage <= Decimal(1)
+        or tick_aggregate.feed_coverage_ratio < minimum_feed_coverage
+    ):
+        raise EnrichedFeaturePipelineError("tick aggregate does not meet the feature-vector feed coverage policy")
     for feature in calculate_tick_features(tick_aggregate, prior_spread_baseline=prior_spread_baseline):
         if feature.eligibility is not FeatureEligibility.ELIGIBLE or feature.value is None:
             raise EnrichedFeaturePipelineError(f"tick feature {feature.feature_id} is unavailable")
