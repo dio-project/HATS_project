@@ -4,11 +4,14 @@ from decimal import Decimal
 import pytest
 
 from hats_api.layer1.hourly_aggregation import CanonicalQuoteEnvelope, HourlyQuoteAggregator
+from hats_api.layer1.contracts import Layer1Timeframe
 from hats_api.layer1.hourly_feature_factory import (
+    Layer1HourlyAggregateBatchFactory,
     HourlyFeatureFactoryError,
     aggregate_hourly_quotes_to_interval,
 )
 from hats_api.market_data import QuoteTickEvent
+from hats_api.layer1.scheduling import CompletedCandle
 from hats_api.layer1.timeframe_alignment import ForexSessionCalendar
 
 
@@ -77,3 +80,26 @@ def test_higher_timeframe_aggregation_fails_closed_when_one_hour_is_missing():
             symbol="EURUSD",
             source="feed",
         )
+
+
+
+def test_hourly_aggregate_factory_builds_micro_batch_from_same_tick_aggregates():
+    aggregates = hourly_aggregates()
+    candle = CompletedCandle(
+        symbol="EURUSD", timeframe="1h", source="feed",
+        open_time_utc=START + timedelta(hours=3),
+        close_time_utc=START + timedelta(hours=4),
+        is_closed=True,
+    )
+    factory = Layer1HourlyAggregateBatchFactory(
+        timeframe_mapping={Layer1Timeframe.MICRO: "1h"},
+        history_bars=4,
+    )
+    batch = factory(
+        candle, aggregates,
+        evaluated_at_utc=START + timedelta(hours=4, seconds=1),
+    )
+    assert batch.timeframe is Layer1Timeframe.MICRO
+    assert batch.reference_time_utc == candle.close_time_utc
+    assert batch.input_bar_count == 4
+    assert len(batch.feature_values) == 39
