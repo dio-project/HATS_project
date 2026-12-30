@@ -212,6 +212,7 @@ from hats_api.layer1.training_dataset import (
     TrainingExample,
     build_training_examples,
     write_training_csv,
+    write_training_parquet,
 )
 from hats_api.layer1.training_schema import (
     ANALYTICAL_BAR_ALIGNMENT,
@@ -461,4 +462,5 @@ __all__ = [
     "validate_layer1_feature_history",
     "validate_quote_order",
     "write_training_csv",
+    "write_training_parquet",
 ]
