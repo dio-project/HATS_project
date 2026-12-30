@@ -8,7 +8,7 @@ from hats_api.layer1.hourly_feature_factory import (
     HourlyFeatureFactoryError,
     aggregate_hourly_quotes_to_interval,
 )
-from hats_api.layer1.market_data import QuoteTickEvent
+from hats_api.market_data import QuoteTickEvent
 from hats_api.layer1.timeframe_alignment import ForexSessionCalendar
 
 
