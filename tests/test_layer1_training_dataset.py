@@ -12,6 +12,7 @@ from hats_api.layer1.training_dataset import (
 )
 
 T0 = datetime(2026, 1, 5, 10, 0, tzinfo=UTC)
+LABEL_CLASSES = {"y1": ("bullish", "bearish"), "y2": ("stable", "unstable")}
 
 
 def build():
@@ -31,7 +32,7 @@ def test_dataset_builder_joins_by_symbol_and_reference_time_and_exports_csv(tmp_
     rows = build_training_examples(
         features, labels, expected_feature_schema_version="feature-v1",
         expected_label_schema_version="label-v1", expected_feature_ids=("f1", "f2"),
-        expected_label_ids=("y1", "y2"),
+        expected_label_ids=("y1", "y2"), expected_label_classes=LABEL_CLASSES,
     )
     assert len(rows) == 2
     path = write_training_csv(rows, tmp_path / "dataset.csv", feature_ids=("f1", "f2"), label_ids=("y1", "y2"))
@@ -70,4 +71,22 @@ def test_forward_label_must_be_available_after_reference():
             features[:1], (invalid,), expected_feature_schema_version="feature-v1",
             expected_label_schema_version="label-v1", expected_feature_ids=("f1", "f2"),
             expected_label_ids=("y1", "y2"),
+        )
+
+
+
+def test_dataset_builder_rejects_class_values_outside_target_vocabulary():
+    features, labels = build()
+    invalid = LabelSnapshot(
+        "EURUSD", T0, T0 + timedelta(hours=3), "label-v1",
+        {"y1": "sideways", "y2": "stable"},
+    )
+    with pytest.raises(TrainingDatasetError, match="unsupported class"):
+        build_training_examples(
+            features[:1], (invalid,),
+            expected_feature_schema_version="feature-v1",
+            expected_label_schema_version="label-v1",
+            expected_feature_ids=("f1", "f2"),
+            expected_label_ids=("y1", "y2"),
+            expected_label_classes=LABEL_CLASSES,
         )
