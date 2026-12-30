@@ -75,3 +75,8 @@ Raw ticks are aggregated once into 1H observations; 4H and 1D feature
 projections are derived from the same hourly aggregates rather than repeatedly
 scanning raw tick history. The historical and live paths are designed to share
 the same aggregator and feature-vector functions.
+
+
+Layer 1 research datasets can be exported as deterministic CSV or optional
+Zstandard-compressed Parquet with embedded feature/label schema metadata.
+PyArrow is part of the optional ML dependency group only.
