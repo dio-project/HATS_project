@@ -364,3 +364,20 @@ group contains CatBoost, LightGBM, scikit-learn, Pandas, and PyArrow. Parquet is
 the preferred intermediate dataset format; CSV is retained for portable
 Kaggle interchange. These packages remain optional and are not required by the
 ordinary API runtime.
+
+
+## Tick feature v1 scope and deferred candidates
+
+The fixed tick feature family contains exactly 13 columns: time-weighted mean,
+median and P95 spread; maximum spread; maximum-spread shock versus the prior
+24 completed hourly spread medians; quote update rate; quote-direction
+imbalance; unchanged-midpoint fraction; first high/low minute; high/low
+ordering; intrahour path efficiency; and realised variation. These are the
+only tick-derived columns in schema v1.
+
+Wick-rejection speed and time-above-spread-threshold are deliberately deferred.
+Their definitions depend on calibrated retracement and spread thresholds, and
+they may duplicate existing path/spread features. They must demonstrate
+incremental out-of-sample value in a separately versioned ablation before
+being added. The v1 schema therefore remains 39 features per analytical
+timeframe plus 13 tick features (130 total).
