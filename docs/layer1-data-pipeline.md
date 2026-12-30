@@ -263,3 +263,15 @@ The original one-day FTMO files are not currently accessible as Library files.
 Prior inspection metadata is documented, but the new importer and coverage
 report have not yet been run against the original bytes. The actual data
 inspection remains a prerequisite for declaring the dataset training-ready.
+
+
+The canonical timeframe alignment is now implemented in
+ForexSessionCalendar: 1H hourly UTC-equivalent intervals, 4H intervals anchored
+to the New York 17:00 close, and 1D New York-close sessions, with DST handled
+through the IANA America/New_York timezone and weekends omitted. The
+Layer1HourlyAggregateBatchFactory derives 4H/1D OHLC and spread inputs from
+the same completed 1H quote aggregates. This avoids repeatedly scanning raw
+ticks for every analytical timeframe and keeps historical/live projections
+consistent. The existing QuoteBackedLayer1BatchFactory remains a quote-history
+compatibility path; the hourly-aggregate factory is the target path for the
+tick-enriched architecture.
