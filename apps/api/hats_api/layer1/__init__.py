@@ -1,5 +1,57 @@
 """Layer 1 environment assessment contracts and feature primitives."""
 
+from hats_api.layer1.enriched_feature_pipeline import (
+    EnrichedFeaturePipelineError,
+    Layer1TrainingFeatureVector,
+    build_training_feature_vector,
+)
+from hats_api.layer1.hourly_aggregation import (
+    CanonicalQuoteEnvelope,
+    HourlyAggregationError,
+    HourlyQuoteAggregate,
+    HourlyQuoteAggregator,
+)
+from hats_api.layer1.labeling import (
+    HORIZON_BARS,
+    LABEL_SCHEMA_VERSION,
+    ForwardTargetMetrics,
+    HorizonLabelCalibration,
+    HorizonLabels,
+    Layer1LabelError,
+    assign_horizon_labels,
+    calculate_forward_target_metrics,
+    fit_horizon_calibration,
+)
+from hats_api.layer1.quote_provider import QuoteProviderAdapter
+from hats_api.layer1.tick_features import (
+    TICK_FEATURE_DEFINITIONS,
+    TickFeatureDefinition,
+    TickFeatureError,
+    calculate_tick_features,
+)
+from hats_api.layer1.training_dataset import (
+    FeatureSnapshot,
+    LabelSnapshot,
+    TrainingDatasetError,
+    TrainingExample,
+    build_training_examples,
+    write_training_csv,
+)
+from hats_api.layer1.training_schema import (
+    ANALYTICAL_SOURCE_TIMEFRAMES,
+    TRAINING_FEATURE_IDS,
+    TRAINING_FEATURE_SCHEMA_VERSION,
+    TRAINING_LABEL_IDS,
+    TRAINING_LABEL_SCHEMA_VERSION,
+)
+from hats_api.layer1.walk_forward import (
+    WalkForwardError,
+    WalkForwardFold,
+    WalkForwardPlan,
+    WalkForwardPolicy,
+    build_walk_forward_plan,
+)
+
 from hats_api.layer1.calibration import (
     CalibrationArtifactStatus,
     CalibrationError,
@@ -172,6 +224,43 @@ from hats_api.layer1.volatility_features import (
 from hats_api.layer1.worker import Layer1OutboxWorker
 
 __all__ = [
+    "ANALYTICAL_SOURCE_TIMEFRAMES",
+    "CanonicalQuoteEnvelope",
+    "EnrichedFeaturePipelineError",
+    "FeatureSnapshot",
+    "ForwardTargetMetrics",
+    "HORIZON_BARS",
+    "HorizonLabelCalibration",
+    "HorizonLabels",
+    "HourlyAggregationError",
+    "HourlyQuoteAggregate",
+    "HourlyQuoteAggregator",
+    "LABEL_SCHEMA_VERSION",
+    "LabelSnapshot",
+    "Layer1LabelError",
+    "Layer1TrainingFeatureVector",
+    "QuoteProviderAdapter",
+    "TICK_FEATURE_DEFINITIONS",
+    "TRAINING_FEATURE_IDS",
+    "TRAINING_FEATURE_SCHEMA_VERSION",
+    "TRAINING_LABEL_IDS",
+    "TRAINING_LABEL_SCHEMA_VERSION",
+    "TickFeatureDefinition",
+    "TickFeatureError",
+    "TrainingDatasetError",
+    "TrainingExample",
+    "WalkForwardError",
+    "WalkForwardFold",
+    "WalkForwardPlan",
+    "WalkForwardPolicy",
+    "assign_horizon_labels",
+    "build_training_examples",
+    "build_training_feature_vector",
+    "build_walk_forward_plan",
+    "calculate_forward_target_metrics",
+    "calculate_tick_features",
+    "fit_horizon_calibration",
+    "write_training_csv",
     "DEPENDENCY_GRAPH",
     "DIRECTION_FEATURE_DEFINITIONS",
     "ENVIRONMENTAL_STABILITY_FEATURE_DEFINITIONS",
