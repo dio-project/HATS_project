@@ -9,6 +9,7 @@ from hats_api.layer1.training_dataset import (
     TrainingDatasetError,
     build_training_examples,
     write_training_csv,
+    write_training_parquet,
 )
 
 T0 = datetime(2026, 1, 5, 10, 0, tzinfo=UTC)
@@ -90,3 +91,28 @@ def test_dataset_builder_rejects_class_values_outside_target_vocabulary():
             expected_label_ids=("y1", "y2"),
             expected_label_classes=LABEL_CLASSES,
         )
+
+
+
+def test_parquet_export_is_deterministic_and_embeds_schema_metadata(tmp_path):
+    pa = pytest.importorskip("pyarrow")
+    import pyarrow.parquet as pq
+
+    features, labels = build()
+    examples = build_training_examples(
+        features, labels,
+        expected_feature_schema_version="feature-v1",
+        expected_label_schema_version="label-v1",
+        expected_feature_ids=("f1", "f2"),
+        expected_label_ids=("y1", "y2"),
+        expected_label_classes=LABEL_CLASSES,
+    )
+    destination = write_training_parquet(
+        examples, tmp_path / "training.parquet",
+        feature_ids=("f1", "f2"),
+        label_ids=("y1", "y2"),
+    )
+    table = pq.read_table(destination)
+    assert table.num_rows == len(examples)
+    assert table.schema.metadata[b"hats.feature_schema_version"] == b"feature-v1"
+    assert table.schema.metadata[b"hats.label_schema_version"] == b"label-v1"
