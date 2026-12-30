@@ -212,3 +212,18 @@ Before Layer 1 can be considered training-ready, implement and test:
 A real provider and historical source must be selected and checked for coverage,
 timestamp quality, bid/ask availability, and continuity before the data
 contract can be declared operational.
+
+
+## Analytical timeframe alignment
+
+“One row per 1H candle” means one supervised training/inference example per
+completed 1H decision timestamp; it does not collapse Layer 1's established
+Macro, Intermediate, and Micro analytical timeframes into a single timeframe.
+Each row contains separately identified, causally aligned feature projections
+for all configured analytical timeframes. At an hourly decision boundary,
+each projection may use only the latest fully completed source interval that
+was available by that boundary. The timeframe mapping is explicit, versioned,
+and identical between historical dataset generation and live serving. Do not
+infer timeframe mappings from the execution timeframe or use a still-forming
+higher-timeframe candle. The model contract must bind the mapping and each
+projection's reference/availability timestamps.
