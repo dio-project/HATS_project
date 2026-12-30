@@ -22,7 +22,11 @@ from hats_api.layer1.labeling import (
     calculate_forward_target_metrics,
     fit_horizon_calibration,
 )
-from hats_api.layer1.quote_provider import QuoteProviderAdapter
+from hats_api.layer1.quote_provider import (
+    QuoteProviderAdapter,
+    canonical_envelopes_from_records,
+    replay_completed_hour,
+)
 from hats_api.layer1.tick_features import (
     TICK_FEATURE_DEFINITIONS,
     TickFeatureDefinition,
@@ -226,6 +230,7 @@ from hats_api.layer1.worker import Layer1OutboxWorker
 __all__ = [
     "ANALYTICAL_SOURCE_TIMEFRAMES",
     "CanonicalQuoteEnvelope",
+    "canonical_envelopes_from_records",
     "EnrichedFeaturePipelineError",
     "FeatureSnapshot",
     "ForwardTargetMetrics",
@@ -376,6 +381,7 @@ __all__ = [
     "median_absolute_deviation",
     "population_stddev",
     "propagate_layer1_transitions",
+    "replay_completed_hour",
     "quote_observations_from_records",
     "rolling_mad",
     "rolling_median",
