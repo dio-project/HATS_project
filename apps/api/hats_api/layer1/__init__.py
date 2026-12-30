@@ -63,6 +63,13 @@ from hats_api.layer1.calibration import (
     TemperatureCalibrationArtifact,
     apply_temperature_calibration,
 )
+from hats_api.layer1.classification_metrics import (
+    ClassificationEvaluationError,
+    ClassificationMetrics,
+    PerClassMetrics,
+    ReliabilityBin,
+    evaluate_multiclass_predictions,
+)
 from hats_api.layer1.classification import (
     ClassificationError,
     ClassificationPolicy,
@@ -313,6 +320,8 @@ __all__ = [
     "CandleJobStatus",
     "CandleScheduleError",
     "ClassificationError",
+    "ClassificationEvaluationError",
+    "ClassificationMetrics",
     "ClassificationPolicy",
     "ClassificationThresholds",
     "CompletedCandle",
@@ -374,7 +383,9 @@ __all__ = [
     "MissingReason",
     "ModelArtifactReference",
     "ModelPrediction",
+    "PerClassMetrics",
     "PriceObservation",
+    "ReliabilityBin",
     "Quote",
     "QuoteAggregationError",
     "QuoteBackedLayer1BatchFactory",
@@ -407,6 +418,7 @@ __all__ = [
     "classify_dimension",
     "detect_confirmed_swings",
     "equal_weight_ensemble_policy",
+    "evaluate_multiclass_predictions",
     "features_for_dimension",
     "median",
     "median_absolute_deviation",
