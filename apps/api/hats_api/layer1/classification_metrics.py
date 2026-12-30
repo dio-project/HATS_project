@@ -1,11 +1,10 @@
 """Multiclass classification and probability-calibration metrics for Layer 1."""
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+import math
 from types import MappingProxyType
-
 
 class ClassificationEvaluationError(ValueError):
     """Raised when multiclass predictions are malformed or incomparable."""
