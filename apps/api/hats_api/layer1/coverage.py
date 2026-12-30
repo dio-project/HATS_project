@@ -10,6 +10,7 @@ from itertools import pairwise
 
 from hats_api.layer1.hourly_aggregation import CanonicalQuoteEnvelope
 
+
 class HistoricalCoverageError(ValueError):
     """Raised when expected intervals or quote history cannot be evaluated."""
 
