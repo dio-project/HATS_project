@@ -237,26 +237,28 @@ Layer 2/Layer 3 replay. No live trading is enabled by research metrics.
 ## 7. Current implementation versus remaining integration
 
 Implemented on this branch:
-- forward-only target metric calculation and fold-fitted threshold assignment;
-- bounded canonical quote-envelope to completed-hour aggregation;
+- forward-only target metric calculation, fold-fitted threshold assignment, and fold-local 18-target label assembly;
+- bounded canonical quote-envelope to completed-hour aggregation, plus historical replay through the same aggregator;
+- MT5 tab-delimited CSV import with bid/ask state reconstruction from FLAGS 2/4/6 and explicit source-timezone offset;
+- session-calendar-aware historical quote coverage and gap reporting;
 - 13 deterministic tick-derived feature calculations;
 - explicit 130-column, 18-label schema;
 - point-in-time multi-timeframe feature-vector assembly;
 - strict feature/label join and CSV export;
 - timestamp-grouped purged walk-forward fold/holdout planning;
+- multiclass class-wise, log-loss, Brier, and reliability/ECE metrics;
 - provider adapter protocol.
 
 Still required before training readiness:
-1. A concrete historical CSV/Parquet reader and normalizer for the actual
-   available source files.
-2. A historical hourly aggregation orchestrator that replays stored quote
-   records through HourlyQuoteAggregator and creates all three aligned
-   timeframe projections using the same feature-vector builder.
+1. A broader historical CSV/Parquet reader and normalizer for selected
+   provider formats. The FTMO MT5 tab-separated export importer is implemented.
+2. A historical hourly aggregation orchestrator that replays imported quote
+   records through replay_completed_hour, builds all three aligned timeframe
+   projections, and emits the exact feature snapshots used by live inference.
 3. Provider heartbeat/session coverage calculation and durable streaming
    worker integration for live events.
-4. Fold-aware orchestration that fits each horizon calibration on training
-   metrics, labels train/validation rows with those exact thresholds, and
-   persists fold lineage.
+4. Persistence of fold-local calibration and dataset lineage, plus a complete
+   orchestration joining fold labels, feature snapshots, and walk-forward plans.
 5. Model training, fold-internal preprocessing, probability calibration,
    ensemble comparison, metrics, and final holdout evaluation.
 6. Historical data coverage and integrity report for EURUSD, GBPUSD, USDJPY.
@@ -265,3 +267,43 @@ The feature/label primitives are implemented, but the complete end-to-end
 historical dataset builder and live provider worker are not yet implemented.
 Do not declare Layer 1 training-ready until all remaining steps are tested on
 real historical data and training/serving parity is verified.
+
+
+## FTMO MT5 export handling
+
+The previously inspected FTMO MT5 export format is tab-delimited with columns
+<DATE>, <TIME>, <BID>, <ASK>, <LAST>, <VOLUME>, and <FLAGS>. The flags observed
+in those files are 2 (bid update), 4 (ask update), and 6 (both sides updated).
+The importer reconstructs the current bid/ask state across side-specific rows,
+waits until both sides are known, preserves same-millisecond rows using their
+file sequence, and rejects unsupported flags, crossed quotes, out-of-order
+timestamps, and a side value that changes without the corresponding flag.
+LAST and VOLUME are deliberately not interpreted as executed FX trades.
+
+The source timezone offset is mandatory per file. The known FTMO sample dated
+26–27 November 2026 uses MetaTrader platform time GMT+2; this is encoded as a
+specific import constant for that sample date only. FTMO platform time changes
+between GMT+2 and GMT+3 around daylight-saving transitions, so the importer
+does not apply that offset globally. Each future file must carry its verified
+offset or an explicit source-specific timezone resolver.
+
+For historical imports with no original receive timestamp, the canonical
+envelope uses event time as the availability assumption. Persisted database
+ingestion time is not used as historical quote availability by default because
+it may represent the later backfill time and would create look-ahead leakage.
+Actual live events retain their true receive timestamp.
+
+The historical coverage validator requires an explicit provider/session
+calendar to supply expected trading-hour intervals. It does not treat
+weekends, holidays, or scheduled market closures as missing data, and it does
+not infer a feed outage solely from low quote activity. Per-hour quote counts,
+coverage fraction, unexpected events, and maximum event gaps are reported
+under an explicit source policy.
+
+The actual historical CSV bytes are not currently present in the accessible
+conversation Library, so no new file-level coverage report or training dataset
+has yet been generated. The earlier inspection of the three one-day FTMO
+exports recorded 80,897 EURUSD rows, 92,636 GBPUSD rows, and 55,397 USDJPY
+rows, with no invalid or out-of-order timestamps and a small number of
+same-timestamp groups. Those source files must be made available again for
+the new importer and coverage validator to produce a reproducible report.
