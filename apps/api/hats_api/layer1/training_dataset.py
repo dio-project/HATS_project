@@ -9,6 +9,7 @@ from decimal import Decimal
 from math import isfinite
 from pathlib import Path
 
+
 class TrainingDatasetError(ValueError):
     """Raised when feature and target observations cannot be joined safely."""
 
