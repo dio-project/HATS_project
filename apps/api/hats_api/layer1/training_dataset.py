@@ -1,8 +1,8 @@
 """Strict feature/label joins and portable CSV export for Layer 1 research."""
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 import csv
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
