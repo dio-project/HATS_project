@@ -34,6 +34,10 @@ def aggregate_hourly_quotes_to_interval(
     """Aggregate exactly 1, 4, or 24 complete hourly quote aggregates."""
     if open_time_utc.tzinfo is None or open_time_utc.utcoffset() is None or close_time_utc.tzinfo is None or close_time_utc.utcoffset() is None:
         raise HourlyFeatureFactoryError("timeframe interval boundaries must be timezone-aware")
+    if not isinstance(calendar, ForexSessionCalendar):
+        raise TypeError("calendar must be a ForexSessionCalendar")
+    if any(not isinstance(item, HourlyQuoteAggregate) for item in hourly_aggregates):
+        raise TypeError("hourly_aggregates must contain HourlyQuoteAggregate values")
     opened = open_time_utc.astimezone(UTC)
     closed = close_time_utc.astimezone(UTC)
     if not isinstance(minimum_feed_coverage, Decimal) or not minimum_feed_coverage.is_finite() or not Decimal(0) < minimum_feed_coverage <= Decimal(1):
@@ -53,6 +57,14 @@ def aggregate_hourly_quotes_to_interval(
             continue
         if item.open_time_utc in by_open:
             raise HourlyFeatureFactoryError("duplicate hourly aggregate interval")
+        if (
+            item.midpoint_ohlc.open_time_utc != item.open_time_utc
+            or item.midpoint_ohlc.close_time_utc != item.close_time_utc
+            or not item.feed_coverage_ratio.is_finite()
+            or not item.spread_median_time_weighted.is_finite()
+            or item.quote_count < 1
+        ):
+            raise HourlyFeatureFactoryError("hourly aggregate metadata or values are inconsistent")
         by_open[item.open_time_utc] = item
     selected: list[HourlyQuoteAggregate] = []
     for interval in expected_hours:
