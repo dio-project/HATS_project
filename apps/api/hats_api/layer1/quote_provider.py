@@ -1,10 +1,10 @@
 """Provider adapter boundary for canonical live and historical quote events."""
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal, DecimalException
+import hashlib
 from typing import Literal, Protocol, runtime_checkable
 
 from hats_api.layer1.hourly_aggregation import (
@@ -13,7 +13,6 @@ from hats_api.layer1.hourly_aggregation import (
     HourlyQuoteAggregator,
 )
 from hats_api.market_data import QuoteTickEvent
-
 
 @runtime_checkable
 class QuoteProviderAdapter(Protocol):
