@@ -67,7 +67,7 @@ def test_higher_timeframe_ohlc_and_spread_are_derived_from_hourly_aggregates():
     assert price.timestamp_utc == START + timedelta(hours=4)
     assert spread.median_spread == Decimal("0.0002")
     assert spread.quote_count == 8
-    assert available == aggregates[-1].last_received_at_utc
+    assert available == START + timedelta(hours=4)
 
 
 def test_higher_timeframe_aggregation_fails_closed_when_one_hour_is_missing():
