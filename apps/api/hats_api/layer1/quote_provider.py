@@ -14,6 +14,7 @@ from hats_api.layer1.hourly_aggregation import (
 )
 from hats_api.market_data import QuoteTickEvent
 
+
 @runtime_checkable
 class QuoteProviderAdapter(Protocol):
     """Translate provider payloads without computing features or repairing quotes."""
