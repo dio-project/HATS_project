@@ -9,6 +9,7 @@ from hats_api.layer1.hourly_aggregation import (
     HourlyQuoteAggregator,
 )
 from hats_api.market_data import QuoteTickEvent
+from hats_api.layer1.quote_provider import canonical_envelopes_from_records, replay_completed_hour
 
 START = datetime(2026, 1, 5, 10, 0, tzinfo=UTC)
 
@@ -109,3 +110,34 @@ def test_finalized_hour_cannot_be_reopened():
     )
     with pytest.raises(HourlyAggregationError, match="finalized"):
         aggregator.add(envelope(40, "1.1", "1.1002", 3, "q3"))
+
+
+
+def test_historical_quote_records_replay_through_the_same_hourly_aggregator():
+    records = []
+    for minute, bid, ask, sequence in (
+        (0, "1.1000", "1.1002", 1),
+        (20, "1.1005", "1.1007", 2),
+        (40, "1.0995", "1.0997", 3),
+    ):
+        timestamp = START + timedelta(minutes=minute)
+        records.append({
+            "symbol": "EURUSD",
+            "source": "test-feed",
+            "timestamp_utc": timestamp.isoformat(),
+            "ingested_at": (timestamp + timedelta(milliseconds=5)).isoformat(),
+            "bid": bid,
+            "ask": ask,
+            "sequence": sequence,
+            "source_timestamp": None,
+            "source_timezone": None,
+        })
+    envelopes = canonical_envelopes_from_records(records, stream_epoch="history-import-1")
+    result = replay_completed_hour(
+        envelopes, symbol="EURUSD", source="test-feed",
+        stream_epoch="history-import-1",
+        close_time_utc=START + timedelta(hours=1),
+        feed_coverage_ratio=Decimal("1"),
+    )
+    assert result.quote_count == 3
+    assert result.midpoint_ohlc.high == Decimal("1.1006")
