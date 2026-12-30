@@ -95,7 +95,7 @@ def calculate_prior_realized_volatility(
         context.prec = 28
         returns = tuple(
             (current.close / previous.close).ln()
-            for previous, current in zip(selected, selected[1:])
+            for previous, current in pairwise(selected)
         )
         value = (sum((item * item for item in returns), Decimal(0)) / Decimal(lookback_bars)).sqrt()
     if not value.is_finite() or value <= 0:
