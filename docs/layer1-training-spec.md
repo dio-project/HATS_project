@@ -334,3 +334,33 @@ from the final hour, and the median of hourly median spreads. This preserves
 the price OHLC exactly while avoiding repeated scans of millions of raw ticks.
 Tick-derived path/spread/quote features remain attached to the Micro/1H row.
 The shared Layer1HourlyAggregateBatchFactory implements this projection path.
+
+
+## 8. Estimator and probability protocol
+
+The estimator implementations are CatBoostClassifier (multiclass), LightGBM
+LGBMClassifier (multiclass), and scikit-learn RidgeClassifier. XGBoost is not
+installed or evaluated. RidgeClassifier decision scores are not probabilities.
+All three estimators are trained independently for each of the 18 targets.
+
+Instrument identity is categorical: CatBoost receives the symbol column as a
+categorical feature; LightGBM uses a fold-fitted categorical encoding; Ridge
+uses fold-fitted one-hot encoding. Encoders and any numeric preprocessing are
+fitted only on the training partition.
+
+Probability calibration is fitted from chronological out-of-fold predictions
+generated entirely inside the training partition. Use multiclass temperature
+scaling as the common calibration method; validation predictions must never
+fit the calibrator. Ensemble comparison starts with equal weights. More complex
+weights are not introduced unless a separate, regularized out-of-fold
+experiment proves stable improvement. If a component is unavailable, the
+existing explicit ensemble policy determines whether a configured two-model
+fallback is permitted; weights are never silently redistributed.
+
+We do not download a pretrained Forex regime model. The target definitions,
+feature schema, quote source, and HATS decision contract are specific to this
+system, so the estimators are trained from scratch. The optional ml dependency
+group contains CatBoost, LightGBM, scikit-learn, Pandas, and PyArrow. Parquet is
+the preferred intermediate dataset format; CSV is retained for portable
+Kaggle interchange. These packages remain optional and are not required by the
+ordinary API runtime.
