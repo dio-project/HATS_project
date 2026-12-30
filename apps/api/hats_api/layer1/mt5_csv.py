@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import csv
 import hashlib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal, DecimalException
 from pathlib import Path
 from types import MappingProxyType
-from collections.abc import Mapping
 
 from hats_api.layer1.hourly_aggregation import CanonicalQuoteEnvelope
 from hats_api.market_data import QuoteTickEvent
