@@ -1,9 +1,9 @@
 """Fold-local target calibration and 18-column label assembly."""
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 
 from hats_api.layer1.labeling import (
