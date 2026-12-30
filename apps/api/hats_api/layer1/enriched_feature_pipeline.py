@@ -13,7 +13,12 @@ from hats_api.layer1.contracts import FeatureEligibility, Layer1Timeframe
 from hats_api.layer1.feature_pipeline import Layer1FeatureBatch
 from hats_api.layer1.hourly_aggregation import HourlyQuoteAggregate
 from hats_api.layer1.tick_features import calculate_tick_features
-from hats_api.layer1.training_schema import TRAINING_FEATURE_IDS, TRAINING_FEATURE_SCHEMA_VERSION
+from hats_api.layer1.training_schema import (
+    ANALYTICAL_SOURCE_TIMEFRAMES,
+    TRAINING_FEATURE_IDS,
+    TRAINING_FEATURE_METADATA,
+    TRAINING_FEATURE_SCHEMA_VERSION,
+)
 
 
 class EnrichedFeaturePipelineError(ValueError):
@@ -122,7 +127,13 @@ def build_training_feature_vector(
         missing, extra = set(TRAINING_FEATURE_IDS) - set(values), set(values) - set(TRAINING_FEATURE_IDS)
         raise EnrichedFeaturePipelineError(f"feature schema mismatch; missing={sorted(missing)}, extra={sorted(extra)}")
     ordered = {feature_id: values[feature_id] for feature_id in TRAINING_FEATURE_IDS}
-    schema_digest = hashlib.sha256(json.dumps([(key, "decimal") for key in TRAINING_FEATURE_IDS], separators=(",", ":")).encode("utf-8")).hexdigest()
+    schema_payload = json.dumps({
+        "version": TRAINING_FEATURE_SCHEMA_VERSION,
+        "source_timeframes": {key.value: value for key, value in ANALYTICAL_SOURCE_TIMEFRAMES.items()},
+        "columns": TRAINING_FEATURE_METADATA,
+        "categorical_metadata": ("symbol",),
+    }, separators=(",", ":"), sort_keys=True)
+    schema_digest = hashlib.sha256(schema_payload.encode("utf-8")).hexdigest()
     return Layer1TrainingFeatureVector(
         symbol=symbol, source=source, reference_time_utc=reference,
         available_at_utc=max((*availability, tick_aggregate.last_received_at_utc)),
